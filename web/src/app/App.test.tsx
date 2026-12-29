@@ -109,13 +109,23 @@ describe('mobile navigation', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Recent' })).toBeVisible()
   })
 
-  it('reaches every section through the drawer, which closes after navigation', async () => {
+  it('names the icons of the bottom bar without visible labels', async () => {
+    setViewport('mobile')
+    renderApp('/files')
+    const nav = await screen.findByRole('navigation', { name: 'Sections' })
+    const links = within(nav).getAllByRole('link')
+    expect(links.map((link) => link.getAttribute('aria-label'))).toEqual(['My Files', 'Shared', 'Recent', 'Starred'])
+    expect(nav).toHaveTextContent(/^$/)
+  })
+
+  it('keeps storage and the remaining pages in the account sheet', async () => {
     setViewport('mobile')
     renderApp('/files', admin)
-    await userEvent.click(await screen.findByRole('button', { name: 'Open navigation' }))
-    const drawer = await screen.findByRole('dialog', { name: 'Navigation' })
-    expect(within(drawer).getAllByRole('link')).toHaveLength(7)
-    await userEvent.click(within(drawer).getByRole('link', { name: 'Trash' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Account of ada' }))
+    const sheet = await screen.findByRole('dialog', { name: 'ada' })
+    expect(within(sheet).getByRole('group', { name: 'Storage' })).toBeVisible()
+    expect(within(sheet).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Trash', 'Settings', 'Administration', 'Sign out'])
+    await userEvent.click(within(sheet).getByRole('menuitem', { name: 'Trash' }))
     expect(await screen.findByRole('heading', { level: 1, name: 'Trash' })).toBeVisible()
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })

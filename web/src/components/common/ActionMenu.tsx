@@ -1,4 +1,5 @@
 import MoreIcon from '@mui/icons-material/MoreHoriz'
+import Box from '@mui/material/Box'
 import Divider from '@mui/material/Divider'
 import IconButton from '@mui/material/IconButton'
 import ListItemIcon from '@mui/material/ListItemIcon'
@@ -41,10 +42,12 @@ export interface ActionMenuProps {
   anchorPosition?: { top: number; left: number }
   /** A roomier menu that floats above its trigger. */
   above?: boolean
+  /** Shown between the heading and the actions of the mobile sheet. */
+  sheetHeader?: ReactNode
   id?: string
 }
 
-export function ActionMenu({ open, onClose, title, actions, anchorEl, anchorPosition, above = false, id }: ActionMenuProps) {
+export function ActionMenu({ open, onClose, title, actions, anchorEl, anchorPosition, above = false, sheetHeader, id }: ActionMenuProps) {
   const isMobile = useIsMobile()
   const items = actions.flatMap((action) => [
     action.dividerBefore && <Divider key={`${action.id}-divider`} component="li" />,
@@ -66,6 +69,7 @@ export function ActionMenu({ open, onClose, title, actions, anchorEl, anchorPosi
   if (isMobile) {
     return (
       <BottomSheet open={open} onClose={onClose} title={title}>
+        {sheetHeader && <Box sx={{ px: 2.5, pb: 1.5, flexShrink: 0 }}>{sheetHeader}</Box>}
         <MenuList id={id} aria-label={title} autoFocusItem={open} sx={{ overflowY: 'auto', py: 0 }}>
           {items}
         </MenuList>

@@ -22,22 +22,17 @@ export const app = {
   goToFiles: 'Go to My Files',
 
   accountOf: 'Account of {name}',
-  closeNavigation: 'Close navigation',
   closePanel: 'Close panel',
   collapseSidebar: 'Collapse sidebar',
   expandSidebar: 'Expand sidebar',
   home: 'Pavilion home',
   mainNavigation: 'Main',
-  navigation: 'Navigation',
-  openNavigation: 'Open navigation',
   sections: 'Sections',
   skipToContent: 'Skip to content',
   storage: 'Storage',
   storageOf: '{used} of {total}',
 
   navFiles: 'My Files',
-  // Below an icon on phones, where space is short
-  navFilesShort: 'Files',
   navShared: 'Shared',
   navRecent: 'Recent',
   navStarred: 'Starred',

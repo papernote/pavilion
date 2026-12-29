@@ -6,16 +6,19 @@ import { useLocation, useNavigate } from 'react-router'
 import { useCurrentUser } from '@/app/session'
 import { ActionMenu } from '@/components/common/ActionMenu'
 import { UserAvatar } from '@/components/common/UserAvatar'
-import { isActive, secondaryNavItems } from '@/components/navigation/navItems'
+import { accountSheetNavItems, isActive, secondaryNavItems } from '@/components/navigation/navItems'
+import { StorageMeter } from '@/components/navigation/StorageMeter'
 import { useConfirmedSignOut } from '@/features/auth/useConfirmedSignOut'
+import { useIsMobile } from '@/hooks/useIsMobile'
 import { useT } from '@/i18n'
 import { motion } from '@/theme/motion'
 import { iconSize, layout } from '@/theme/tokens'
 import { cleanText } from '@/utils/foreignText'
 
-/** The avatar, with settings, administration and sign-out in its menu. */
+/** The avatar, with settings, administration and sign-out in its menu, plus storage and trash on mobile. */
 export function AccountMenu() {
   const t = useT()
+  const isMobile = useIsMobile()
   const { username, role } = useCurrentUser()
   const { requestSignOut, dialog } = useConfirmedSignOut()
   const { pathname } = useLocation()
@@ -24,7 +27,7 @@ export function AccountMenu() {
   const menuId = useId()
   const open = anchorEl !== null
   const name = cleanText(username)
-  const pages = secondaryNavItems(role)
+  const pages = [...(isMobile ? accountSheetNavItems : []), ...secondaryNavItems(role)]
   const isMarked = open || pages.some((item) => isActive(item, pathname))
   return (
     <>
@@ -56,6 +59,7 @@ export function AccountMenu() {
         title={name}
         anchorEl={anchorEl}
         above
+        sheetHeader={<StorageMeter />}
         actions={[
           ...pages.map((item) => ({
             id: item.to,

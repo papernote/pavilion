@@ -49,7 +49,7 @@ export const layout = {
   sidebarCollapsedWidth: 72,
   topBarHeight: 64,
   mobileTopBarHeight: 56,
-  bottomNavHeight: 64,
+  bottomNavHeight: 56,
   rightPanelWidth: 360,
   contentMaxWidth: 1440,
   touchTarget: 44,

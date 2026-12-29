@@ -3,7 +3,7 @@ import Button from '@mui/material/Button'
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation } from 'react-router'
 import { schedulePagePreload } from '@/app/pages'
-import { BottomNav, NavigationDrawer } from '@/components/navigation/MobileNavigation'
+import { BottomNav } from '@/components/navigation/MobileNavigation'
 import { Sidebar } from '@/components/navigation/Sidebar'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { useStoredFlag } from '@/hooks/useStoredFlag'
@@ -17,7 +17,6 @@ export function AppShell({ children }: { children: ReactNode }) {
   const isMobile = useIsMobile()
   const { pathname } = useLocation()
   const [collapsed, setCollapsed] = useStoredFlag('pavilion-sidebar-collapsed')
-  const [drawerOpen, setDrawerOpen] = useState(false)
   const [topBar, setTopBar] = useState<HTMLElement | null>(null)
   const [panel, setPanel] = useState<HTMLElement | null>(null)
   const slots = useMemo(() => ({ topBar, panel }), [topBar, panel])
@@ -53,7 +52,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <Box sx={{ display: 'flex', height: '100dvh' }}>
         {!isMobile && <Sidebar collapsed={collapsed} onToggle={() => setCollapsed(!collapsed)} />}
         <Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-          <TopBar onMenuClick={isMobile ? () => setDrawerOpen(true) : undefined} menuExpanded={drawerOpen} slotRef={setTopBar} />
+          <TopBar slotRef={setTopBar} />
           <Box
             sx={{ flex: 1, minHeight: 0, display: 'flex', pl: { xs: safeArea.left, md: 0 }, pr: safeArea.right }}
           >
@@ -70,7 +69,6 @@ export function AppShell({ children }: { children: ReactNode }) {
           {isMobile && <BottomNav />}
         </Box>
       </Box>
-      {isMobile && <NavigationDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} />}
     </ShellSlotsContext>
   )
 }
