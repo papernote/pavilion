@@ -27,6 +27,7 @@ func registerFiles(rt *Router, d *Deps) {
 		read := g.With(RequireScope(identity.FilesRead))
 		read.Handle("GET", "/nodes", domain(nodes.list))
 		read.Handle("GET", "/nodes/{id}", domain(nodes.get))
+		read.Handle("GET", "/nodes/sizes", domain(nodes.sizes))
 		read.With(slow).Handle("GET", "/nodes/{id}/content/{contentId}/chunks/{index}", domain(nodes.chunk))
 
 		g.With(RequireScope(identity.FoldersWrite), changes).Handle("POST", "/nodes", domain(nodes.create))

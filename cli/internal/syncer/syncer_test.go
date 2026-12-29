@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/synctest"
+	"time"
 	"unicode/utf8"
 
 	"pavilion/cli/internal/api"
@@ -166,6 +168,43 @@ func TestStateIsSavedAfterFoldersAreDurable(t *testing.T) {
 	if _, err := os.Stat(name); err != nil {
 		t.Fatal(err)
 	}
+}
+
+func TestSavingSlowsDownWithItsCost(t *testing.T) {
+	for took, want := range map[time.Duration]time.Duration{
+		0: 2 * time.Second, 100 * time.Millisecond: 2 * time.Second, 250 * time.Millisecond: 5 * time.Second, time.Hour: 10 * time.Second,
+	} {
+		if got := savePause(took); got != want {
+			t.Errorf("after %v: %v, want %v", took, got, want)
+		}
+	}
+	dir, err := store.Open(t.TempDir() + "/config")
+	if err != nil {
+		t.Fatal(err)
+	}
+	synctest.Test(t, func(t *testing.T) {
+		saves := 0
+		r := &runner{
+			s: &remote.Session{Dir: dir}, state: &stateFile{Version: 1, Entries: map[string]Entry{}}, dirty: map[string]bool{},
+			saved: time.Now(), pause: minSavePause, notRenames: map[string]bool{},
+			opts: Options{Log: func(string) { time.Sleep(time.Second) }, Warn: func(string) {}},
+			// Every save costs one second here.
+			syncDir: func(*os.Root, string) error { saves++; time.Sleep(time.Second); return nil },
+		}
+		root, err := os.OpenRoot(t.TempDir())
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer root.Close()
+		r.root = root
+		// Each action takes one second and leaves one folder to synchronize.
+		if err := r.execute(t.Context(), slices.Repeat([]action{{kind: rmdirLocal, path: "gone"}}, 100)); err != nil {
+			t.Fatal(err)
+		}
+		if saves < 8 || saves > 10 {
+			t.Fatalf("saved %d times in 100 seconds", saves)
+		}
+	})
 }
 
 func TestSpellingDifferencesAreNoChanges(t *testing.T) {

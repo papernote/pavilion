@@ -2,7 +2,7 @@ import { api, ApiError } from '@/services/api/client'
 import type { Node, NodesResponse, NodeView } from '@/services/api/types'
 import { getVault, onVaultChange, peekVault, type Vault } from '@/services/vault/session'
 import { withRetry } from '@/utils/retry'
-import { decryptNode, type FileItem } from './item'
+import { decryptNode, type FileItem, updateItem } from './item'
 
 export type NodeQuery =
   | { type: 'folder'; parentId: string | null }
@@ -25,10 +25,18 @@ interface Entry {
   loading: AbortController | null
   /** Changes made while a request was on its way, whose answer may not include them yet. */
   pending: Change[]
+  /** When the listeners last heard of a change, and the timer for the changes since then. */
+  notified: number
+  notifying: ReturnType<typeof setTimeout> | null
+  expiry: ReturnType<typeof setTimeout> | undefined
 }
 
 const DECRYPT_BATCH = 500
 const MAX_DEPTH = 1000
+/** Lists follow a long upload in steps, because each update sorts and renders them. */
+const NOTIFY_INTERVAL = 300
+/** How long a list that is not on screen stays in memory. */
+const KEEP_TIME = 60_000
 const initial: QueryState = { status: 'loading', items: [], error: null }
 
 export function queryKey(query: NodeQuery): string {
@@ -69,6 +77,7 @@ function upsert(query: NodeQuery, changed: ReadonlyMap<string, FileItem>): Chang
 class NodeStore {
   private readonly entries = new Map<string, Entry>()
   private readonly cache = new Map<string, FileItem>()
+  private readonly watchers = new Set<() => void>()
   private vault: Vault | null = null
 
   constructor() {
@@ -94,11 +103,7 @@ class NodeStore {
       const size = known.node.content?.id === node.content?.id ? known.size : undefined
       if (size !== undefined) {
         const modified = known.readable ? (known.meta.modified ?? node.updated_at) : node.updated_at
-        const changes = { node, parentId: node.parent_id, modified }
-        // Spreading would freeze the translated label of an unreadable item.
-        const item: FileItem = known.readable
-          ? { ...known, ...changes }
-          : { ...known, ...changes, get label() { return known.label } }
+        const item = updateItem(known, { node, parentId: node.parent_id, modified })
         this.cache.set(node.id, item)
         return item
       }
@@ -153,9 +158,24 @@ class NodeStore {
       .then(({ nodes }) => this.decrypt(nodes))
   }
 
+  private notify(entry: Entry) {
+    if (entry.notifying) clearTimeout(entry.notifying)
+    entry.notifying = null
+    entry.notified = Date.now()
+    entry.listeners.forEach((listener) => listener())
+  }
+
   private update(entry: Entry, state: QueryState) {
     entry.state = state
-    entry.listeners.forEach((listener) => listener())
+    this.notify(entry)
+  }
+
+  private updateSoon(entry: Entry, state: QueryState) {
+    entry.state = state
+    if (entry.notifying) return
+    const wait = entry.notified + NOTIFY_INTERVAL - Date.now()
+    if (wait <= 0) this.notify(entry)
+    else entry.notifying = setTimeout(() => this.notify(entry), wait)
   }
 
   private async load(entry: Entry): Promise<void> {
@@ -187,7 +207,7 @@ class NodeStore {
     const key = queryKey(query)
     let entry = this.entries.get(key)
     if (!entry) {
-      entry = { query, state: initial, listeners: new Set(), loading: null, pending: [] }
+      entry = { query, state: initial, listeners: new Set(), loading: null, pending: [], notified: 0, notifying: null, expiry: undefined }
       this.entries.set(key, entry)
     }
     return entry
@@ -199,19 +219,41 @@ class NodeStore {
 
   subscribe(query: NodeQuery, listener: () => void): () => void {
     const entry = this.entry(query)
+    clearTimeout(entry.expiry)
     entry.listeners.add(listener)
     if (entry.listeners.size === 1) void this.load(entry)
     return () => {
       entry.listeners.delete(listener)
+      if (entry.listeners.size > 0) return
+      clearTimeout(entry.expiry)
+      entry.expiry = setTimeout(() => this.forget(entry), KEEP_TIME)
     }
+  }
+
+  private forget(entry: Entry) {
+    const key = queryKey(entry.query)
+    if (this.entries.get(key) !== entry || entry.listeners.size > 0) return
+    entry.loading?.abort()
+    this.entries.delete(key)
+    const used = new Set(Array.from(this.entries.values()).flatMap(({ state }) => state.items.map(({ id }) => id)))
+    for (const id of this.cache.keys()) if (!used.has(id)) this.cache.delete(id)
   }
 
   reload(query: NodeQuery): void {
     void this.load(this.entry(query))
   }
 
+  /** Calls the listener after changes and refreshes, for data that is derived from many nodes. */
+  watch(listener: () => void): () => void {
+    this.watchers.add(listener)
+    return () => {
+      this.watchers.delete(listener)
+    }
+  }
+
   /** Refreshes everything on screen and forgets the rest. */
   invalidate(): void {
+    this.watchers.forEach((listener) => listener())
     for (const [key, entry] of this.entries) {
       if (entry.listeners.size > 0) void this.load(entry)
       else this.entries.delete(key)
@@ -222,8 +264,9 @@ class NodeStore {
     for (const entry of this.entries.values()) {
       const change = build(entry.query)
       if (entry.loading) entry.pending.push(change)
-      if (entry.state.status === 'ready') this.update(entry, { ...entry.state, items: change(entry.state.items) })
+      if (entry.state.status === 'ready') this.updateSoon(entry, { ...entry.state, items: change(entry.state.items) })
     }
+    this.watchers.forEach((listener) => listener())
   }
 
   /** Shows nodes returned by the server without another request. */

@@ -6,7 +6,7 @@ import { useState } from 'react'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { ForeignText } from '@/components/common/ForeignText'
 import { ResponsiveDialog } from '@/components/common/ResponsiveDialog'
-import { SectionCard, SettingRow } from '@/components/common/SectionCard'
+import { SettingRow, SubSection } from '@/components/common/SectionCard'
 import { useAction } from '@/hooks/useAction'
 import { useResource } from '@/hooks/useResource'
 import { useT } from '@/i18n'
@@ -84,9 +84,8 @@ export function PasskeysCard() {
   const [removing, setRemoving] = useState<Passkey | null>(null)
 
   return (
-    <SectionCard
+    <SubSection
       title={t('settings.passkeys')}
-      description={t('settings.passkeysHelp')}
       actions={
         passkeysSupported() && (
           <Button variant="outlined" color="inherit" onClick={() => setAdding(true)}>
@@ -142,6 +141,6 @@ export function PasskeysCard() {
         }}
         onClose={() => setRemoving(null)}
       />
-    </SectionCard>
+    </SubSection>
   )
 }

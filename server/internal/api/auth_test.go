@@ -653,6 +653,8 @@ func TestVaultRotation(t *testing.T) {
 	second := p.elsewhere()
 	d := p.addDevice(second)
 	s.exec(`INSERT INTO api_tokens (id, user_id, device_id, name, secret_hash, created_at) VALUES ('t', ?, ?, 'cli', x'00', 0)`, p.id, d["id"])
+	withoutDevice := p.elsewhere()
+	s.exec(`INSERT INTO api_tokens (id, user_id, name, secret_hash, created_at) VALUES ('unclaimed', ?, 'cli', x'00', 0)`, p.id)
 
 	if keys := p.want(200, "GET", "/vault/keys", nil); keys["version"] != 1.0 || len(keys["nodes"].([]any)) != 2 {
 		t.Fatalf("keys = %v", keys)
@@ -679,6 +681,7 @@ func TestVaultRotation(t *testing.T) {
 		t.Fatalf("vault = %v", vault)
 	}
 	second.wantCode("unauthorized", "GET", "/session", nil)
+	withoutDevice.wantCode("unauthorized", "GET", "/session", nil)
 	if n := s.number(`SELECT count(*) FROM devices WHERE user_id = ?`, p.id) + s.number(`SELECT count(*) FROM api_tokens`); n != 1 {
 		t.Errorf("%d devices and tokens are left", n)
 	}

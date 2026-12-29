@@ -45,19 +45,32 @@ func (t ObjectTimes) of(id string) int64 {
 	return objectTime(t.store, id)
 }
 
-// ReleaseContent deletes the contents row when no node uses it and marks its objects for Purge.
-func ReleaseContent(ctx context.Context, tx *sql.Tx, userID, contentID string, times ObjectTimes) (bool, error) {
-	res, err := tx.ExecContext(ctx, `DELETE FROM contents WHERE id = ? AND user_id = ?
-		AND NOT EXISTS (SELECT 1 FROM nodes WHERE content_id = contents.id)`, contentID, userID)
+// ReleaseContents deletes the rows of contents that no node uses and marks their objects for Purge.
+func ReleaseContents(ctx context.Context, tx *sql.Tx, userID string, contentIDs []string, times ObjectTimes) (released []string, err error) {
+	list, _ := json.Marshal(contentIDs)
+	rows, err := tx.QueryContext(ctx, `DELETE FROM contents WHERE id IN (SELECT value FROM json_each(?)) AND +user_id = ?
+		AND NOT EXISTS (SELECT 1 FROM nodes WHERE content_id = contents.id) RETURNING id`, string(list), userID)
 	if err != nil {
-		return false, err
+		return nil, err
 	}
-	if n, err := res.RowsAffected(); err != nil || n == 0 {
-		return false, err
+	defer rows.Close()
+	objects := map[string]int64{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		released = append(released, id)
+		objects[id] = times.of(id)
 	}
-	_, err = tx.ExecContext(ctx, `INSERT INTO released_contents (id, object_time) VALUES (?, ?)
-		ON CONFLICT (id) DO UPDATE SET object_time = excluded.object_time`, contentID, times.of(contentID))
-	return true, err
+	if err := errors.Join(rows.Err(), rows.Close()); err != nil || len(released) == 0 {
+		return nil, err
+	}
+	list, _ = json.Marshal(objects)
+	// The condition only tells SQLite that ON CONFLICT does not belong to a join.
+	_, err = tx.ExecContext(ctx, `INSERT INTO released_contents (id, object_time) SELECT key, value FROM json_each(?) WHERE true
+		ON CONFLICT (id) DO UPDATE SET object_time = excluded.object_time`, string(list))
+	return released, err
 }
 
 // Purge deletes the objects of released contents; PurgeReleased retries whatever fails here.

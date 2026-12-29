@@ -21,7 +21,7 @@ import (
 	"pavilion/cli/internal/term"
 )
 
-// Exit codes are part of the documented interface in docs/cli.md.
+// Exit codes are a stable interface for scripts.
 const (
 	ExitOK = iota
 	ExitFailure

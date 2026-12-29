@@ -222,10 +222,14 @@ export interface RotateVaultRequest {
   account_private_envelope: EncodedBytes
 }
 
-export type NodeView = 'recent' | 'starred' | 'trash' | 'all'
+export type NodeView = 'recent' | 'starred' | 'trash' | 'shared' | 'all'
 
 export interface NodesResponse {
   nodes: Node[]
+}
+
+export interface FolderSizesResponse {
+  sizes: { id: string; size: number }[]
 }
 
 export interface CreateFolderRequest {

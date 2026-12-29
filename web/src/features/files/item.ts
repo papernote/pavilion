@@ -68,4 +68,9 @@ export async function decryptNode(vault: Vault, node: Node): Promise<FileItem> {
   }
 }
 
+/** Spreading alone would freeze the translated label of an unreadable item. */
+export function updateItem(item: FileItem, changes: Partial<Omit<ItemBase, 'label'>>): FileItem {
+  return item.readable ? { ...item, ...changes } : { ...item, ...changes, get label() { return item.label } }
+}
+
 export const isReadable = (item: FileItem): item is ReadableItem => item.readable

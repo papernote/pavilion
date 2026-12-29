@@ -151,6 +151,22 @@ describe('a forged vault', () => {
   })
 })
 
+it('refuses the vault from before a rotation, until the new one is back', async () => {
+  const { controller } = await signUp()
+  const old = await currentSession()
+  await sendRotation(await prepareRotation(PASSWORD))
+  intercept((path, honest) => (path === '/session' ? Promise.resolve(Response.json(old)) : honest()))
+  for (const browser of [controller, await server.open()]) {
+    await browser.refresh()
+    expect(browser.getState()).toMatchObject({ status: 'locked', reason: 'rolled-back' })
+    expect(peekVault()).toBeNull()
+  }
+  server.install()
+  await controller.refresh()
+  expect(controller.getState().status).toBe('authenticated')
+  expect(getVault().vaultVersion).toBe(2)
+})
+
 describe('a session of another account', () => {
   async function bobAndAda() {
     const bob = await signUp('bob', 'the password of bob')

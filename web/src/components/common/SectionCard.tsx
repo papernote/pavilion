@@ -74,3 +74,26 @@ export function SettingRow({ label, description, control }: SettingRowProps) {
     </Box>
   )
 }
+
+/** A titled group inside a SectionCard, separated from the group above it. */
+export function SubSection({ title, description, actions, children }: SectionCardProps) {
+  const titleId = useId()
+  return (
+    <Box component="section" aria-labelledby={titleId} sx={{ '& + &': { mt: 2.5, pt: 2.5, borderTop: 1, borderColor: 'divider' } }}>
+      <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2, alignItems: 'center', justifyContent: 'space-between' }}>
+        <Box sx={{ minWidth: 0 }}>
+          <Typography id={titleId} variant="h3">
+            {title}
+          </Typography>
+          {description && (
+            <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.25 }}>
+              {description}
+            </Typography>
+          )}
+        </Box>
+        {actions}
+      </Box>
+      {children && <Box sx={{ mt: 0.5 }}>{children}</Box>}
+    </Box>
+  )
+}

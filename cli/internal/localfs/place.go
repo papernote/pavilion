@@ -197,10 +197,22 @@ func RemoveDir(root *os.Root, dir string) error {
 	return nil
 }
 
+// The years 1 to 9999.
+const minModified, maxModified = -62135596799999, 253402300799999
+
 // ModTime converts untrusted metadata; an absent or absurd value gives the zero time.
 func ModTime(ms *int64) time.Time {
-	if ms == nil || *ms < -62135596799999 || *ms > 253402300799999 {
+	if ms == nil || *ms < minModified || *ms > maxModified {
 		return time.Time{}
 	}
 	return time.UnixMilli(*ms)
+}
+
+// Modified is the inverse of ModTime; an absurd time gives nil, because the web app rejects such metadata.
+func Modified(t time.Time) *int64 {
+	if t.Before(time.UnixMilli(minModified)) || t.After(time.UnixMilli(maxModified)) {
+		return nil
+	}
+	ms := t.UnixMilli()
+	return &ms
 }

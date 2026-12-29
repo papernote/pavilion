@@ -1,6 +1,6 @@
 import { equalBytes, type Bytes } from './bytes'
 import { assertId } from './contexts'
-import { AccountNameMismatchError, CryptoError, FormatError, PinnedKeyMismatchError } from './errors'
+import { AccountNameMismatchError, CryptoError, FormatError, PinnedKeyMismatchError, VaultRollbackError } from './errors'
 import type { DeviceKeyPair } from './keyPairs'
 import type { UploadState } from './upload'
 
@@ -24,6 +24,8 @@ interface PinRecord {
   publicKey: Bytes
   /** Missing until the account is proven to be the user's own. */
   username?: string
+  /** The newest vault version that was opened here. */
+  vaultVersion?: number
 }
 
 interface ChunkHashRecord {
@@ -167,6 +169,23 @@ export class KeyStore {
     })
   }
 
+  /** Throws for a vault that is older than one opened here before. */
+  async checkVaultVersion(userId: string, version: number): Promise<void> {
+    const pin = (await this.readPins()).find((known) => known.userId === userId)
+    if (version < (pin?.vaultVersion ?? 0)) throw new VaultRollbackError()
+  }
+
+  /** Call only after opening the vault, because until then the server could have made up the version. */
+  async advanceVaultVersion(userId: string, version: number): Promise<void> {
+    await this.run(['accountPins'], 'readwrite', async (store) => {
+      const pins = store('accountPins')
+      const pin = await request(pins.get(userId) as IDBRequest<PinRecord | undefined>)
+      if (!pin) throw new CryptoError('Unknown account')
+      if (version < (pin.vaultVersion ?? 0)) throw new VaultRollbackError()
+      await request(pins.put({ ...pin, vaultVersion: version } satisfies PinRecord))
+    })
+  }
+
   private readPins(): Promise<PinRecord[]> {
     return this.run(['accountPins'], 'readonly', (store) =>
       request(store('accountPins').getAll() as IDBRequest<PinRecord[]>),
@@ -192,9 +211,9 @@ export class KeyStore {
       const known = await request(pins.getAll() as IDBRequest<PinRecord[]>)
       if (!known.some((pin) => pin.userId === userId)) throw new CryptoError('Unknown account')
       if (!takeOver) checkNameConflict(known, userId, username)
-      for (const { userId: id, publicKey, username: name } of known) {
-        if (id === userId) await request(pins.put({ userId, publicKey, username } satisfies PinRecord))
-        else if (name === username) await request(pins.put({ userId: id, publicKey } satisfies PinRecord))
+      for (const { username: name, ...pin } of known) {
+        if (pin.userId === userId) await request(pins.put({ ...pin, username } satisfies PinRecord))
+        else if (name === username) await request(pins.put(pin satisfies PinRecord))
       }
     })
   }

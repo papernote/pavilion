@@ -446,11 +446,7 @@ func replaceContent(ctx context.Context, tx *sql.Tx, userID string, u Upload, c 
 		c.MetaEnvelope, u.ContentID, c.ContentKeyEnvelope, c.ManifestEnvelope, now, u.NodeID, userID); err != nil {
 		return nil, err
 	}
-	free, err := files.ReleaseContent(ctx, tx, userID, node.Content.ID, times)
-	if err != nil || !free {
-		return nil, err
-	}
-	return []string{node.Content.ID}, nil
+	return files.ReleaseContents(ctx, tx, userID, []string{node.Content.ID}, times)
 }
 
 func (s *Service) checkRecords(ctx context.Context, u Upload, want [sha256.Size]byte) error {

@@ -51,12 +51,20 @@ const selectNode = `SELECT n.id, n.parent_id, n.kind, n.key_envelope, n.meta_env
 	n.starred, n.revision, n.created_at, n.updated_at, n.trashed_at
 	FROM nodes n LEFT JOIN contents c ON c.id = n.content_id `
 
-// withLive selects nodes outside the trash; the CROSS JOINs keep SQLite from scanning all nodes for every step.
+// withLive selects only folders outside the trash, because a list of all files would fill the space for temporary files.
+// The CROSS JOINs keep SQLite from scanning all nodes for every step.
 const withLive = `WITH RECURSIVE live(id) AS (
-	SELECT id FROM nodes WHERE user_id = ?1 AND parent_id IS NULL AND trashed_at IS NULL
+	SELECT id FROM nodes WHERE user_id = ?1 AND parent_id IS NULL AND kind = 'folder' AND trashed_at IS NULL
 	UNION
-	SELECT n.id FROM live CROSS JOIN nodes n ON n.user_id = ?1 AND n.parent_id = live.id AND n.trashed_at IS NULL
+	SELECT n.id FROM live CROSS JOIN nodes n ON n.user_id = ?1 AND n.parent_id = live.id AND n.kind = 'folder' AND n.trashed_at IS NULL
 ) `
+
+// These conditions need withLive; a trashed node below another trashed folder comes and goes with that folder.
+const (
+	inLive     = `(n.parent_id IS NULL OR n.parent_id IN (SELECT id FROM live))`
+	isLive     = `n.trashed_at IS NULL AND ` + inLive
+	trashRoots = `n.trashed_at IS NOT NULL AND ` + inLive
+)
 
 // withPath walks from a node of the user up to the root.
 const withPath = `WITH RECURSIVE path(id, parent_id, kind, trashed_at, depth) AS (

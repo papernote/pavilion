@@ -1,9 +1,12 @@
 package web
 
 import (
+	"compress/gzip"
 	"crypto/tls"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -73,6 +76,55 @@ func TestServing(t *testing.T) {
 	h.ServeHTTP(w, r)
 	if w.Code != http.StatusNotModified {
 		t.Errorf("revalidation = %d", w.Code)
+	}
+}
+
+func TestCompression(t *testing.T) {
+	script := strings.Repeat("const a = 1;", 500)
+	h, err := newHandler(fstest.MapFS{"assets/app.js": {Data: []byte(script)}, "assets/tiny.js": {Data: []byte("x")}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	get := func(path string, header map[string]string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest("GET", path, nil)
+		for name, value := range header {
+			r.Header.Set(name, value)
+		}
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w
+	}
+	for accept, want := range map[string]string{
+		"": "", "gzip, deflate, br": "gzip", "br;q=1.0, GZIP;q=0.5": "gzip", "gzip;q=0": "", "gzip;q=0.000, br": "", "xgzip": "",
+	} {
+		w := get("/assets/app.js", map[string]string{"Accept-Encoding": accept})
+		if got := w.Header().Get("Content-Encoding"); got != want || w.Header().Get("Vary") != "Accept-Encoding" {
+			t.Errorf("%q: encoding %q, headers %v", accept, got, w.Header())
+		}
+	}
+	w := get("/assets/app.js", map[string]string{"Accept-Encoding": "gzip"})
+	if w.Header().Get("Content-Length") != strconv.Itoa(w.Body.Len()) || w.Body.Len() >= len(script)/2 {
+		t.Errorf("length %s for %d bytes", w.Header().Get("Content-Length"), w.Body.Len())
+	}
+	etag := w.Header().Get("ETag")
+	body, err := gzip.NewReader(w.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if plain, err := io.ReadAll(body); err != nil || string(plain) != script {
+		t.Errorf("wrong content: %v", err)
+	}
+	if etag == get("/assets/app.js", nil).Header().Get("ETag") {
+		t.Error("both forms share an ETag")
+	}
+	if w := get("/assets/app.js", map[string]string{"Accept-Encoding": "gzip", "If-None-Match": etag}); w.Code != http.StatusNotModified {
+		t.Errorf("revalidation = %d", w.Code)
+	}
+	if w := get("/assets/app.js", map[string]string{"Accept-Encoding": "gzip", "Range": "bytes=0-4"}); w.Code != 206 || w.Body.String() != script[:5] {
+		t.Errorf("range = %d %q", w.Code, w.Body)
+	}
+	if w := get("/assets/tiny.js", map[string]string{"Accept-Encoding": "gzip"}); w.Header().Get("Content-Encoding") != "" || w.Body.String() != "x" {
+		t.Errorf("tiny file = %v", w.Header())
 	}
 }
 

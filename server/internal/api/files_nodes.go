@@ -73,22 +73,32 @@ type nodeHandlers struct {
 	deps    *Deps
 }
 
-func (h nodeHandlers) list(w http.ResponseWriter, r *http.Request) error {
+// listQuery reads which nodes to list; without a view, a nil parent is the root.
+func listQuery(r *http.Request) (parent *string, view string, err error) {
 	q := r.URL.Query()
-	parent, view := q.Get("parent"), q.Get("view")
-	if (parent == "") == (view == "") {
-		return BadRequest("use either parent or view")
+	id, view := q.Get("parent"), q.Get("view")
+	if (id == "") == (view == "") {
+		return nil, "", BadRequest("use either parent or view")
+	}
+	if view != "" || id == "root" {
+		return nil, view, nil
+	}
+	return &id, "", nil
+}
+
+func (h nodeHandlers) list(w http.ResponseWriter, r *http.Request) error {
+	parent, view, err := listQuery(r)
+	if err != nil {
+		return err
 	}
 	return h.deps.sendSpooled(w, r, func(ctx context.Context, out io.Writer) error {
-		list := nodeList{out: out}
+		list := jsonList{out: out, name: "nodes"}
+		add := func(n files.Node) error { return list.add(newNodeJSON(n)) }
 		var err error
-		switch {
-		case view != "":
-			err = h.files.View(ctx, caller(r).UserID, view, list.add)
-		case parent == "root":
-			err = h.files.Children(ctx, caller(r).UserID, nil, list.add)
-		default:
-			err = h.files.Children(ctx, caller(r).UserID, &parent, list.add)
+		if view != "" {
+			err = h.files.View(ctx, caller(r).UserID, view, add)
+		} else {
+			err = h.files.Children(ctx, caller(r).UserID, parent, add)
 		}
 		if err != nil {
 			return err
@@ -97,20 +107,21 @@ func (h nodeHandlers) list(w http.ResponseWriter, r *http.Request) error {
 	})
 }
 
-// nodeList encodes one node at a time, so that memory does not depend on their number.
-type nodeList struct {
-	out io.Writer
-	any bool
+// jsonList encodes one item at a time, so that memory does not depend on their number.
+type jsonList struct {
+	out  io.Writer
+	name string
+	any  bool
 }
 
-func (l *nodeList) add(n files.Node) error {
-	item, err := json.Marshal(newNodeJSON(n))
+func (l *jsonList) add(v any) error {
+	item, err := json.Marshal(v)
 	if err != nil {
 		return err
 	}
 	before := ","
 	if !l.any {
-		before, l.any = `{"nodes":[`, true
+		before, l.any = `{"`+l.name+`":[`, true
 	}
 	if _, err := io.WriteString(l.out, before); err != nil {
 		return err
@@ -119,10 +130,10 @@ func (l *nodeList) add(n files.Node) error {
 	return err
 }
 
-func (l *nodeList) end() error {
+func (l *jsonList) end() error {
 	after := "]}"
 	if !l.any {
-		after = `{"nodes":[]}`
+		after = `{"` + l.name + `":[]}`
 	}
 	_, err := io.WriteString(l.out, after)
 	return err
@@ -131,6 +142,32 @@ func (l *nodeList) end() error {
 func (h nodeHandlers) get(w http.ResponseWriter, r *http.Request) error {
 	n, err := h.files.Get(r.Context(), caller(r).UserID, r.PathValue("id"))
 	return writeNode(w, n, err)
+}
+
+type folderSizeJSON struct {
+	ID   string `json:"id"`
+	Size int64  `json:"size"`
+}
+
+func (h nodeHandlers) sizes(w http.ResponseWriter, r *http.Request) error {
+	parent, view, err := listQuery(r)
+	if err != nil {
+		return err
+	}
+	return h.deps.sendSpooled(w, r, func(ctx context.Context, out io.Writer) error {
+		list := jsonList{out: out, name: "sizes"}
+		add := func(f files.FolderSize) error { return list.add(folderSizeJSON(f)) }
+		var err error
+		if view != "" {
+			err = h.files.ViewSizes(ctx, caller(r).UserID, view, add)
+		} else {
+			err = h.files.ChildSizes(ctx, caller(r).UserID, parent, add)
+		}
+		if err != nil {
+			return err
+		}
+		return list.end()
+	})
 }
 
 func (h nodeHandlers) create(w http.ResponseWriter, r *http.Request) error {

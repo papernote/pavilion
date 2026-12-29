@@ -43,7 +43,10 @@ async function openWithRecovery(
   scope: VaultScope,
 ): Promise<RecoveredKeys> {
   const vaultKey = await openVaultKeyWithRecovery(wrapKey, fromBase64Url(sealed.vault_recovery_envelope), scope)
-  const pin = await withKeyStore((store) => store.getPinnedAccountKey(scope.userId))
+  const pin = await withKeyStore(async (store) => {
+    await store.checkVaultVersion(scope.userId, scope.vaultVersion)
+    return store.getPinnedAccountKey(scope.userId)
+  })
   const envelope = fromBase64Url(sealed.account_private_envelope)
   const account = await openAccountKey(vaultKey, envelope, scope.userId, pin)
   if (!equalBytes(account.publicKey, fromBase64Url(sealed.account_public_key))) {

@@ -1,6 +1,7 @@
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 COMMIT ?= $(shell git rev-parse --verify -q HEAD 2>/dev/null || echo unknown)
 ARCHES ?= amd64 arm64
+ITEMS ?= pavilion-server:server pavilion:cli
 IMAGE ?= pavilion
 
 LDFLAGS = -s -w -X main.version=$(VERSION)
@@ -49,15 +50,14 @@ vectors: web/node_modules/.installed
 	cd web && PAVILION_INTEROP_IN=$(INTEROP_DIR)/go.json PAVILION_INTEROP_OUT=$(INTEROP_DIR)/ts.json bunx vitest run src/services/crypto
 	go test ./cli/internal/crypto -run TestInteropOpen -count=1 -interop-in=$(INTEROP_DIR)/ts.json
 
-release: web
+# Only the server embeds the web build.
+release: $(if $(filter %:server,$(ITEMS)),web)
 	rm -rf $(RELEASE_DIR) && mkdir -p $(RELEASE_DIR)
 	set -e; for arch in $(ARCHES); do \
-		for item in pavilion-server:server pavilion:cli; do \
+		for item in $(ITEMS); do \
 			name=$${item%%:*}; dir=$(RELEASE_DIR)/$${name}_$(VERSION)_linux_$$arch; \
 			mkdir -p $$dir; \
 			GOOS=linux GOARCH=$$arch $(GO_BUILD) -o $$dir/$$name ./$${item##*:}/cmd/pavilion; \
-			cp README.md CHANGELOG.md $$dir/; \
-			if [ $$name = pavilion-server ]; then cp docs/installation/pavilion.service docs/installation/config.example.json $$dir/; fi; \
 			tar -C $(RELEASE_DIR) --sort=name --owner=0 --group=0 --numeric-owner --mtime=@$${SOURCE_DATE_EPOCH:-0} -cf - $${dir##*/} | gzip -9n > $$dir.tar.gz; \
 			rm -r $$dir; \
 		done; \

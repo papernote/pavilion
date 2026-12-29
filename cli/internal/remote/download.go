@@ -30,10 +30,12 @@ func (s *Session) WriteContent(ctx context.Context, n *Node, w io.Writer) error 
 	if err != nil {
 		return err
 	}
-	fetch := func(index uint32) ([]byte, error) {
+	ahead := newReadAhead(ctx, m.ChunkCount, parallel(downloadWindow, m.ChunkSize, m.ChunkCount), func(ctx context.Context, index uint32) ([]byte, error) {
 		return s.Client.Chunk(ctx, n.ID, n.Content.ID, index, m.RecordSize(index))
-	}
-	return crypto.DecryptStream(key, n.Content.ID, m, fetch, w)
+	})
+	defer ahead.stop()
+	// DecryptStream asks for every index once and in order.
+	return crypto.DecryptStream(key, n.Content.ID, m, func(uint32) ([]byte, error) { return ahead.next() }, w)
 }
 
 // PlaintextSize is the authenticated size from the manifest.

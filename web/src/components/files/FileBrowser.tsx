@@ -11,7 +11,8 @@ import { TopBarContent } from '@/components/layout/TopBar'
 import { DetailsPanel } from '@/components/preview/DetailsPanel'
 import { FileViewer } from '@/components/preview/FileViewer'
 import { describeError } from '@/features/files/errors'
-import type { FileItem } from '@/features/files/item'
+import { sumFolderSizes, useFolderSizes } from '@/features/files/folderSizes'
+import { type FileItem, updateItem } from '@/features/files/item'
 import { nodeStore, type NodeQuery } from '@/features/files/nodeStore'
 import { clear, emptySelection, prune, selectOnly } from '@/features/files/selection'
 import { searchItems, type Sort, sortItems, type SortKey } from '@/features/files/sort'
@@ -112,12 +113,17 @@ export function FileBrowser({
   const listed = state?.items
   const sort = chosenSort ?? fixedSort ?? storedSort
 
+  const fetchedSizes = useFolderSizes(searchesAll ? null : query)
+  const sized = useMemo(() => {
+    const sizes = searchesAll ? sumFolderSizes(listed ?? []) : fetchedSizes
+    return (listed ?? []).map((item) => (item.kind === 'folder' ? updateItem(item, { size: sizes.get(item.id) ?? null }) : item))
+  }, [listed, searchesAll, fetchedSizes])
+
   const items = useMemo(() => {
-    const found = isSearch ? searchItems(listed ?? [], searchText) : (listed ?? [])
-    return sortItems(found, sort)
+    return sortItems(isSearch ? searchItems(sized, searchText) : sized, sort)
     // The order by type depends on the language.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [listed, isSearch, searchText, sort, t])
+  }, [sized, isSearch, searchText, sort, t])
   const selection = useMemo(() => prune(rawSelection, items.map((item) => item.id)), [rawSelection, items])
   const selected = useMemo(() => items.filter((item) => selection.ids.has(item.id)), [items, selection])
   const locationOf = useMemo(() => (searchesAll ? locationNames(listed ?? [], t('files.myFiles')) : undefined), [searchesAll, listed, t])

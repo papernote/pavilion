@@ -123,7 +123,7 @@ export function RegistrationFlow({ mode, invite: initialInvite = '', inviteRequi
   return (
     <AuthLayout
       title={t(TITLES[stage])}
-      description={stage === 'details' && (isSetup ? t('auth.setupDescription') : t('auth.registerDescription'))}
+      description={stage === 'details' && isSetup && t('auth.setupDescription')}
       footer={signInLink}
     >
       {stage === 'details' && (
@@ -149,7 +149,7 @@ export function RegistrationFlow({ mode, invite: initialInvite = '', inviteRequi
               disabled={busy}
               onChange={(event) => setCode(event.target.value)}
               error={showProblems && codeMissing}
-              helperText={isSetup ? t('auth.setupTokenHint') : t('auth.inviteCodeHint')}
+              helperText={isSetup ? t('auth.setupTokenHint') : undefined}
               slotProps={{ htmlInput: { autoComplete: 'off', autoCapitalize: 'none', spellCheck: false } }}
             />
           )}

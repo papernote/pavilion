@@ -20,6 +20,7 @@ import {
   fromBase64Url,
   generateDeviceKeyPair,
   generateNodeKey,
+  generateVaultKey,
   type NodeKey,
   newId,
   openNodeKey,
@@ -356,6 +357,19 @@ describe('vault rotation', () => {
     await signIn(other)
     expect(status(other)).toBe('authenticated')
     expect(getVault().vaultVersion).toBe(2)
+  })
+
+  it('keeps the envelope of a damaged item as it is', async () => {
+    await signUp()
+    const node = await addNode()
+    const { userId } = getVault()
+    const damaged = newId()
+    const envelope = toBase64Url(await sealNodeKey(generateVaultKey(), generateNodeKey(), userId, damaged))
+    server.nodes.set(damaged, { id: damaged, key_envelope: envelope })
+    await sendRotation(await prepareRotation(PASSWORD))
+    expect(getVault().vaultVersion).toBe(2)
+    expect(server.nodes.get(damaged)?.key_envelope).toBe(envelope)
+    await openAll([node], Array.from(server.nodes.values()).filter(({ id }) => id !== damaged))
   })
 
   it('recognizes a rotation whose answer was lost', async () => {

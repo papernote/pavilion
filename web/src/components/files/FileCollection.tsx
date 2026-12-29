@@ -67,7 +67,7 @@ const sizeOf = (item: FileItem) => (item.size === null ? '' : formatBytes(item.s
 
 function Name({ item, detail, lines }: { item: FileItem; detail: string | undefined; lines: 1 | 2 }) {
   const t = useT()
-  const facts = [item.kind === 'file' && sizeOf(item), formatDate(item.modified)].filter(Boolean).join(', ')
+  const facts = [sizeOf(item), formatDate(item.modified)].filter(Boolean).join(', ')
   return (
     <Box sx={{ minWidth: 0 }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, minWidth: 0 }}>

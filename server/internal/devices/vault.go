@@ -22,7 +22,8 @@ func VaultKeys(ctx context.Context, db *database.DB, userID string, begin func(v
 	if err := begin(version); err != nil {
 		return err
 	}
-	rows, err := tx.QueryContext(ctx, `SELECT id, key_envelope FROM nodes WHERE user_id = ? ORDER BY id`, userID)
+	// Unordered, because sorting every envelope would fill the space for temporary files.
+	rows, err := tx.QueryContext(ctx, `SELECT id, key_envelope FROM nodes WHERE user_id = ?`, userID)
 	if err != nil {
 		return err
 	}
@@ -49,6 +50,7 @@ func CountNodes(ctx context.Context, q users.Querier, userID string) (n int, err
 type Rotation struct {
 	UserID         string
 	DeviceID       string
+	SessionID      string
 	FromVersion    int64
 	Nodes          *NodeKeys // without repeated IDs
 	DeviceEnvelope []byte
@@ -58,7 +60,7 @@ type Rotation struct {
 	IP             string
 }
 
-// Rotate replaces everything sealed under the vault key and removes every device but the calling one.
+// Rotate replaces everything sealed under the vault key and removes every device, session and API token but the calling ones.
 func Rotate(ctx context.Context, tx *sql.Tx, r Rotation) error {
 	if err := users.CheckVersion(ctx, tx, r.UserID, r.FromVersion); err != nil {
 		return err
@@ -97,8 +99,14 @@ func Rotate(ctx context.Context, tx *sql.Tx, r Rotation) error {
 		r.AccountPrivate, r.UserID); err != nil {
 		return err
 	}
-	// Foreign keys end the sessions and API tokens of the removed devices.
+	// Foreign keys end the sessions and API tokens of the removed devices, but not those without a device.
 	if _, err := tx.ExecContext(ctx, `DELETE FROM devices WHERE user_id = ? AND id <> ?`, r.UserID, r.DeviceID); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM sessions WHERE user_id = ? AND id <> ?`, r.UserID, r.SessionID); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM api_tokens WHERE user_id = ? AND device_id IS NULL`, r.UserID); err != nil {
 		return err
 	}
 	if _, err := tx.ExecContext(ctx, `UPDATE devices SET envelope = ? WHERE id = ?`, r.DeviceEnvelope, r.DeviceID); err != nil {

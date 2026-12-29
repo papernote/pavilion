@@ -7,6 +7,7 @@ import {
   PasswordError,
   PinnedKeyMismatchError,
   UnsupportedVersionError,
+  VaultRollbackError,
 } from '@/services/crypto'
 import { VaultLockedError } from '@/services/vault/session'
 import { quotaMessage } from '@/utils/quotaMessage'
@@ -124,6 +125,7 @@ export function describeError(error: unknown, overrides: Partial<Record<ApiError
     return error.problem === 'too-short' ? t('errors.passwordTooShort') : t('errors.passwordCharacters')
   }
   if (error instanceof PinnedKeyMismatchError) return t('errors.pinnedKeyMismatch')
+  if (error instanceof VaultRollbackError) return t('errors.vaultRolledBack')
   if (error instanceof AccountNameMismatchError) return new WrongAccountError().message
   if (error instanceof UnsupportedVersionError) return t('errors.newerVersion')
   if (error instanceof DecryptionError || error instanceof FormatError) return t('errors.keysNotOpened')

@@ -532,6 +532,22 @@ describe('cancel and resume', () => {
     await expectContent(server.children(null)[0], data)
   })
 
+  it.each([
+    { status: 401, code: 'unauthorized', times: 1 },
+    { status: 429, code: 'rate_limited', times: 6 },
+  ] as const)('keeps what was sent when registering again fails with $code', async ({ times, ...failure }) => {
+    const data = pattern(CHUNK * 4)
+    await interrupt(makeFile('a.bin', data))
+    const before = server.sentRecords.length
+    server.fail('POST', /^\/uploads$/, failure, times)
+    expect(queue.resume(firstId(), makeFile('a.bin', data))).toBeNull()
+    await settled('failed')
+    queue.retry(firstId())
+    await settled('done')
+    expect(server.sentRecords.slice(before).map(({ index }) => index)).toEqual([2])
+    await expectContent(server.children(null)[0], data)
+  })
+
   it('starts over instead of mixing two versions of the same size and time', async () => {
     const changed = pattern(CHUNK * 4, 2)
     await interrupt(makeFile('volume.hc', pattern(CHUNK * 4, 1)))

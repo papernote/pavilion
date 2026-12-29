@@ -124,17 +124,22 @@ func TestDownloadIsVerifiedBeforePublishing(t *testing.T) {
 		"truncated": func() { records[2] = records[2][:100] },
 		"longer":    func() { records[2] = append(bytes.Clone(records[2]), 0) },
 	}
-	for name, apply := range tamper {
+	// The server may still answer a request that the last download gave up.
+	change := func(edit func()) {
+		f.mu.Lock()
+		defer f.mu.Unlock()
 		copy(records, original)
-		apply()
+		edit()
+	}
+	for name, apply := range tamper {
+		change(apply)
 		if got := e.run("download", "/a", e.path("out")); got.code == ExitOK {
 			t.Fatalf("%s: accepted", name)
 		}
 	}
-	copy(records, original)
-	n.Content.ChunkCount--
+	change(func() { n.Content.ChunkCount-- })
 	e.expect(ExitIntegrity, "download", "/a", e.path("out"))
-	n.Content.ChunkCount++
+	change(func() { n.Content.ChunkCount++ })
 	if files, _ := filepath.Glob(e.path(".pavilion-*")); len(files) != 0 {
 		t.Fatalf("temporary files were left: %v", files)
 	}
@@ -284,9 +289,10 @@ func TestMkdirRenameRemove(t *testing.T) {
 func TestChunkRetrySendsTheSameRecord(t *testing.T) {
 	e, f := setup(t)
 	path := e.write("a", pattern(chunk+5))
-	var sums []string
+	tries, sums := 0, map[string]bool{}
 	record := func(r *http.Request) {
-		sums = append(sums, r.URL.Path[len(r.URL.Path)-1:]+r.Header.Get("X-Chunk-SHA256"))
+		tries++
+		sums[r.URL.Path[len(r.URL.Path)-1:]+r.Header.Get("X-Chunk-SHA256")] = true
 	}
 	fails := 2
 	f.before = func(w http.ResponseWriter, r *http.Request) bool {
@@ -303,19 +309,33 @@ func TestChunkRetrySendsTheSameRecord(t *testing.T) {
 	}
 	f.dropAfter("POST", "/commit")
 	e.ok("upload", path, "/")
-	if len(sums) != 4 || sums[0] != sums[1] || sums[1] != sums[2] {
-		t.Fatalf("records %v", sums)
+	if tries != 4 || len(sums) != 2 {
+		t.Fatalf("%d tries with records %v", tries, sums)
 	}
 	wantTree(t, "remote", f.tree(), map[string]string{"a": pattern(chunk + 5)})
 }
 
-// interruptUpload stops the client at the given chunk.
+// interruptUpload stops the client at the given chunk, once it has recorded all others in its journal.
 func interruptUpload(e *env, f *fakeServer, index string, args ...string) {
 	e.t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
+	recorded := func() (lines int) {
+		journals, _ := filepath.Glob(filepath.Join(e.config, "uploads", "*"))
+		for _, name := range journals {
+			data, _ := os.ReadFile(name)
+			lines += max(0, bytes.Count(data, []byte("\n"))-1)
+		}
+		return lines
+	}
 	f.before = func(w http.ResponseWriter, r *http.Request) bool {
 		if r.Method == "PUT" && strings.HasSuffix(r.URL.Path, "/chunks/"+index) {
+			u := f.uploads[must(crypto.ParseID(strings.Split(r.URL.Path, "/")[5]))]
+			for deadline := time.Now().Add(10 * time.Second); recorded() < int(u.ChunkCount)-1 && time.Now().Before(deadline); {
+				f.mu.Unlock()
+				time.Sleep(time.Millisecond)
+				f.mu.Lock()
+			}
 			stopClient(cancel)
 		}
 		return false
@@ -340,7 +360,7 @@ func TestUploadResume(t *testing.T) {
 	}
 	f.puts = 0
 	e.ok("upload", path, "/")
-	if f.puts != 2 {
+	if f.puts != 1 {
 		t.Fatalf("resuming sent %d chunks", f.puts)
 	}
 	wantTree(t, "remote", f.tree(), map[string]string{"a": content})

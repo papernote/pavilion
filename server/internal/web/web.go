@@ -3,13 +3,17 @@ package web
 
 import (
 	"bytes"
+	"compress/gzip"
 	"crypto/sha256"
 	"embed"
 	"encoding/hex"
 	"io/fs"
 	"net/http"
 	"path"
+	"slices"
+	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -65,6 +69,8 @@ type asset struct {
 	data        []byte
 	etag        string
 	contentType string
+	// gzip returns the compressed file, or nil when that saves too little.
+	gzip func() []byte
 }
 
 type handler map[string]asset
@@ -102,10 +108,30 @@ func newHandler(dist fs.FS) (handler, error) {
 		if ctype == "" {
 			ctype = "application/octet-stream"
 		}
-		h["/"+name] = asset{data, `"` + hex.EncodeToString(sum[:16]) + `"`, ctype}
+		h["/"+name] = asset{data, `"` + hex.EncodeToString(sum[:16]) + `"`, ctype, sync.OnceValue(func() []byte { return compress(data) })}
 		return nil
 	})
 	return h, err
+}
+
+func compress(data []byte) []byte {
+	var out bytes.Buffer
+	w, _ := gzip.NewWriterLevel(&out, gzip.BestCompression)
+	w.Write(data)
+	w.Close()
+	if out.Len() > len(data)*9/10 {
+		return nil
+	}
+	return out.Bytes()
+}
+
+func acceptsGzip(r *http.Request) bool {
+	return slices.ContainsFunc(strings.Split(strings.Join(r.Header.Values("Accept-Encoding"), ","), ","), func(entry string) bool {
+		name, params, _ := strings.Cut(entry, ";")
+		q, hasQ := strings.CutPrefix(strings.TrimSpace(params), "q=")
+		weight, err := strconv.ParseFloat(q, 64)
+		return strings.EqualFold(strings.TrimSpace(name), "gzip") && (!hasQ || err == nil && weight > 0)
+	})
 }
 
 func (h handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -131,14 +157,24 @@ func (h handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		w.Header().Set("Vary", "Accept")
 	}
+	w.Header().Add("Vary", "Accept-Encoding")
 	cache := "no-cache"
 	if strings.HasPrefix(name, "/assets/") {
 		cache = "public, max-age=31536000, immutable"
 	}
 	w.Header().Set("Cache-Control", cache)
 	w.Header().Set("Content-Type", file.contentType)
-	w.Header().Set("ETag", file.etag)
-	http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(file.data))
+	data, etag := file.data, file.etag
+	// A range refers to the uncompressed file.
+	if acceptsGzip(r) && r.Header.Get("Range") == "" {
+		if small := file.gzip(); small != nil {
+			data, etag = small, strings.TrimSuffix(etag, `"`)+`-gzip"`
+			w.Header().Set("Content-Encoding", "gzip")
+			w.Header().Set("Content-Length", strconv.Itoa(len(data)))
+		}
+	}
+	w.Header().Set("ETag", etag)
+	http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(data))
 }
 
 // SecurityHeaders sets the browser security policy on every response.

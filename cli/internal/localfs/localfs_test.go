@@ -114,6 +114,14 @@ func TestModTime(t *testing.T) {
 	if ModTime(nil) != (time.Time{}) || ModTime(&ms).UnixMilli() != ms {
 		t.Fatal("wrong time")
 	}
+	if got := Modified(time.UnixMilli(ms)); got == nil || *got != ms {
+		t.Fatalf("Modified = %v", got)
+	}
+	for _, seconds := range []int64{-1 << 60, 1 << 60} {
+		if got := Modified(time.Unix(seconds, 0)); got != nil {
+			t.Errorf("%d seconds became %d", seconds, *got)
+		}
+	}
 }
 
 func TestRemoveDirRefusesFiles(t *testing.T) {

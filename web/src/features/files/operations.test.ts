@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Node } from '@/services/api/types'
 import { toHex } from '@/services/crypto'
 import { setVault } from '@/services/vault/session'
@@ -11,6 +11,7 @@ import {
   createFolder,
   deleteAll,
   emptyTrash,
+  loadTree,
   moveAll,
   rename,
   restoreAll,
@@ -185,6 +186,19 @@ describe('trash', () => {
     expect(await names(null)).toEqual(['a (1).txt', 'a.txt'])
   })
 
+  it('reads the target folder once for many restored items and keeps their names apart', async () => {
+    const files = await nodeStore.decrypt([await server.addFile('a.txt', '1'), await server.addFile('b.txt', '2')])
+    await trashAll(files)
+    const again = await nodeStore.decrypt([await server.addFile('a.txt', '3'), await server.addFile('c.txt', '4')])
+    await trashAll(again)
+    const listed = server.count('GET', /^\/nodes\?parent=root/)
+    const result = await restoreAll([...files, ...again])
+    expect(result.renamed).toBe(1)
+    expect(await names(null)).toEqual(['a (1).txt', 'a.txt', 'b.txt', 'c.txt'])
+    // One request comes from names().
+    expect(server.count('GET', /^\/nodes\?parent=root/) - listed).toBe(2)
+  })
+
   it('treats an item that is already gone as deleted and reports other failures', async () => {
     const gone = await read(await server.addFile('gone.txt', 'a'))
     const live = await read(await server.addFile('live.txt', 'a'))
@@ -195,7 +209,73 @@ describe('trash', () => {
   })
 })
 
+describe('folder trees', () => {
+  it('reads several folders at once, but only a few, and keeps the order', async () => {
+    const outer = await server.addFolder('Outer')
+    for (let index = 0; index < 10; index++) {
+      const inner = await server.addFolder(`Inner ${index}`, outer.id)
+      await server.addFile(`${index}.txt`, 'a', inner.id)
+    }
+    let running = 0
+    let most = 0
+    server.before = async () => {
+      most = Math.max(most, ++running)
+      await new Promise((resolve) => setTimeout(resolve, 5))
+      running--
+    }
+    const tree = await loadTree(await read(outer))
+    expect(most).toBe(4)
+    expect(tree.children.map(({ item }) => item.label)).toEqual(Array.from({ length: 10 }, (_, index) => `Inner ${index}`))
+    expect(tree.children.map(({ children }) => children[0]?.item.label)).toEqual(Array.from({ length: 10 }, (_, index) => `${index}.txt`))
+  })
+
+  it('stops reading after a failure', async () => {
+    const outer = await server.addFolder('Outer')
+    const [first] = await Promise.all(Array.from({ length: 20 }, (_, index) => server.addFolder(`Inner ${index}`, outer.id)))
+    server.fail('GET', new RegExp(`parent=${first?.id}`), { status: 403, code: 'forbidden', message: 'refused' })
+    await expect(loadTree(await read(outer))).rejects.toThrow('refused')
+    await new Promise((resolve) => setTimeout(resolve, 30))
+    expect(server.count('GET', /parent=/)).toBeLessThan(12)
+  })
+})
+
 describe('node store', () => {
+  it('tells listeners at once about one change and in steps about many', async () => {
+    const query = { type: 'folder', parentId: null } as const
+    let calls = 0
+    const stop = nodeStore.subscribe(query, () => calls++)
+    await expect.poll(() => nodeStore.getState(query).status).toBe('ready')
+    await new Promise((resolve) => setTimeout(resolve, 320))
+    calls = 0
+    for (let index = 0; index < 20; index++) await nodeStore.apply([await server.addFile(`${index}.txt`, 'a')])
+    expect(calls).toBeGreaterThan(0)
+    expect(calls).toBeLessThan(10)
+    expect(nodeStore.getState(query).items).toHaveLength(20)
+    const before = calls
+    await expect.poll(() => calls).toBeGreaterThan(before)
+    stop()
+  })
+
+  it('forgets a list some time after it left the screen', async () => {
+    const query = { type: 'view', view: 'all' } as const
+    await server.addFile('a.txt', 'a')
+    const stop = nodeStore.subscribe(query, () => undefined)
+    await expect.poll(() => nodeStore.getState(query).items).toHaveLength(1)
+    vi.useFakeTimers()
+    try {
+      stop()
+      vi.advanceTimersByTime(59_000)
+      expect(nodeStore.getState(query).items).toHaveLength(1)
+      nodeStore.subscribe(query, () => undefined)()
+      vi.advanceTimersByTime(59_000)
+      expect(nodeStore.getState(query).items).toHaveLength(1)
+      vi.advanceTimersByTime(2_000)
+      expect(nodeStore.getState(query).items).toHaveLength(0)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('keeps a folder usable when one item cannot be decrypted', async () => {
     await server.addFile('good.txt', 'a')
     const broken = await server.addFile('broken.txt', 'a')

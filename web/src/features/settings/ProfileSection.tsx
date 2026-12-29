@@ -52,10 +52,10 @@ export function ProfileSection() {
         />
       </SectionCard>
       <SectionCard title={t('settings.appearance')}>
-        <SettingRow label={t('common.theme')} description={t('settings.savedInBrowser')} control={<ThemeSelect />} />
+        <SettingRow label={t('common.theme')} control={<ThemeSelect />} />
         <SettingRow label={t('settings.animations')} control={<AnimationSwitch />} />
         {hasLocaleChoice() && (
-          <SettingRow label={t('common.language')} description={t('settings.savedInBrowser')} control={<LanguageSelect />} />
+          <SettingRow label={t('common.language')} control={<LanguageSelect />} />
         )}
       </SectionCard>
       <AppCard />

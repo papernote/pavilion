@@ -13,7 +13,7 @@ import {
   type NodeMetadata,
 } from '@/services/crypto'
 import { getVault } from '@/services/vault/session'
-import { forEachLimit } from '@/utils/pool'
+import { forEachLimit, Semaphore } from '@/utils/pool'
 import { withRetry } from '@/utils/retry'
 import { UserError } from './errors'
 import type { FileItem, ReadableItem } from './item'
@@ -23,6 +23,8 @@ import type { RemoteFile } from './remoteFile'
 
 const PARALLEL = 4
 const ATTEMPTS = 3
+/** The server answers only after it has deleted everything. */
+const DELETE_TIMEOUT = 15 * 60_000
 
 const isConflict = (error: unknown) => error instanceof ApiError && error.code === 'conflict'
 const isMissing = (error: unknown) => error instanceof ApiError && error.code === 'not_found'
@@ -203,6 +205,9 @@ export async function moveAll(items: readonly FileItem[], parentId: string | nul
   })
 }
 
+/** Shared by all trees, because a selection can hold many folders. */
+const listings = new Semaphore(PARALLEL)
+
 export interface TreeNode {
   item: FileItem
   children: TreeNode[]
@@ -213,17 +218,22 @@ export interface TreeNode {
 /** Reads a folder completely before anything is written, so a copy into itself stays finite. */
 export async function loadTree(item: FileItem, signal?: AbortSignal): Promise<TreeNode> {
   const seen = new Set<string>()
+  const failed = new AbortController()
+  const stop = signal ? AbortSignal.any([signal, failed.signal]) : failed.signal
   const visit = async (current: FileItem): Promise<TreeNode> => {
-    signal?.throwIfAborted()
+    stop.throwIfAborted()
     if (seen.has(current.id)) throw new UserError(t('files.folderStructureDamaged'))
     seen.add(current.id)
-    const children: TreeNode[] = []
-    if (current.kind === 'folder') {
-      for (const child of await retry(() => nodeStore.fetchChildren(current.id, signal))) children.push(await visit(child))
-    }
-    return { item: current, children }
+    if (current.kind !== 'folder') return { item: current, children: [] }
+    const children = await listings.use(() => retry(() => nodeStore.fetchChildren(current.id, stop)), stop)
+    return { item: current, children: await Promise.all(children.map(visit)) }
   }
-  return visit(item)
+  try {
+    return await visit(item)
+  } catch (error) {
+    failed.abort(error)
+    throw error
+  }
 }
 
 /** Copies exactly this version; the server refuses when the file has other content by now. */
@@ -309,6 +319,7 @@ export async function trashAll(items: readonly FileItem[]): Promise<BatchResult>
 
 export async function restoreAll(items: readonly FileItem[]): Promise<BatchResult> {
   const result: BatchResult = { done: [], failed: [], renamed: 0 }
+  const takenIn = new Map<string | null, Set<string>>()
   // One after another, because restored items can take each other's name.
   for (const item of items) {
     try {
@@ -317,9 +328,10 @@ export async function restoreAll(items: readonly FileItem[]): Promise<BatchResul
       const [restored] = await nodeStore.apply([node])
       result.done.push(restored as FileItem)
       if (!restored?.readable) continue
-      const taken = await takenNames(restored.parentId, restored.id)
-      if (!taken.has(nameKey(restored.meta.name))) continue
-      const name = uniqueName(restored.meta.name, taken)
+      const taken = takenIn.get(restored.parentId) ?? (await takenNames(restored.parentId, restored.id))
+      takenIn.set(restored.parentId, taken)
+      const name = reserveName(restored.meta.name, taken)
+      if (name === restored.meta.name) continue
       await patch(restored, async (latest) => ({ meta_envelope: await sealed(readable(latest), { ...readable(latest).meta, name }) }))
       result.renamed++
     } catch (error) {
@@ -333,7 +345,7 @@ export async function restoreAll(items: readonly FileItem[]): Promise<BatchResul
 export async function deleteAll(items: readonly FileItem[]): Promise<BatchResult> {
   const result = await batch(items, async (item) => {
     try {
-      await retry(() => api.delete(`/nodes/${item.id}`))
+      await retry(() => api.delete(`/nodes/${item.id}`, { timeout: DELETE_TIMEOUT }))
     } catch (error) {
       if (!isMissing(error)) throw error
     }
@@ -345,6 +357,6 @@ export async function deleteAll(items: readonly FileItem[]): Promise<BatchResult
 
 /** Deletes only what the user saw: items that were in the trash at this time. */
 export async function emptyTrash(before: number): Promise<void> {
-  await retry(() => api.post('/trash/empty', { before }))
+  await retry(() => api.post('/trash/empty', { before }, { timeout: DELETE_TIMEOUT }))
   nodeStore.invalidate()
 }

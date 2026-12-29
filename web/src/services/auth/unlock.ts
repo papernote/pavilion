@@ -12,6 +12,7 @@ import {
   openVaultKeyWithPassword,
   PinnedKeyMismatchError,
   type StoredDevice,
+  VaultRollbackError,
 } from '@/services/crypto'
 import type { Vault } from '@/services/vault/session'
 import { registerThisDevice } from './devices'
@@ -24,6 +25,8 @@ export type LockReason =
   | 'password'
   /** The server announced another account key than the pinned one. */
   | 'key-changed'
+  /** The server sent an older vault than the last one opened here. */
+  | 'rolled-back'
   /** The username and the user ID belong to different accounts known here. */
   | 'other-account'
   /** The envelopes could not be opened. */
@@ -45,6 +48,7 @@ async function openSealedVault(
   await withKeyStore(async (store) => {
     await store.pinAccountKey(userId, accountPublicKey)
     await store.nameAccount(userId, username)
+    await store.advanceVaultVersion(userId, sealed.version)
   })
   return { userId, vaultKey, vaultVersion: sealed.version, accountKeyPair, accountPublicKey }
 }
@@ -106,6 +110,7 @@ async function evaluate(session: Session, password: SignIn['password'] | undefin
     local: device && (await store.findDevice(user.id, device.id)),
   }))
   if (pin && !equalBytes(pin, accountPublicKey)) return { kind: 'locked', reason: 'key-changed' }
+  if (sealed) await withKeyStore((store) => store.checkVaultVersion(user.id, sealed.version))
   // Without a proven account key anyone could have sealed the envelope of this device.
   if (isNamed && local && sealed) {
     const vault = await openWithDevice(session, sealed, local, accountPublicKey)
@@ -120,6 +125,7 @@ export async function unlock(session: Session, password?: SignIn['password']): P
     return await evaluate(session, password)
   } catch (error) {
     if (error instanceof PinnedKeyMismatchError) return { kind: 'locked', reason: 'key-changed' }
+    if (error instanceof VaultRollbackError) return { kind: 'locked', reason: 'rolled-back' }
     if (error instanceof AccountNameMismatchError) return { kind: 'locked', reason: 'other-account' }
     if (error instanceof KeyStorageError) return { kind: 'locked', reason: 'no-storage' }
     if (error instanceof CryptoError) return { kind: 'locked', reason: 'damaged' }

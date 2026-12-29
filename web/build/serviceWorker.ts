@@ -11,8 +11,8 @@ export interface BuildFiles {
 
 const SOURCE = join(import.meta.dirname, '../src/sw/sw.ts')
 
-// Hundreds of small files that most users never need.
-const ON_DEMAND = [/pdfjs-dist\/(?:cmaps|standard_fonts|wasm)\//]
+// The PDF viewer is more than half of the application, and most users rarely need it.
+const ON_DEMAND = [/pdfjs-dist\//, /\/PdfPreview\.tsx$/]
 
 export async function compileServiceWorker(files: BuildFiles): Promise<string> {
   const { code } = await transformWithOxc(await readFile(SOURCE, 'utf8'), SOURCE, { sourcemap: false })

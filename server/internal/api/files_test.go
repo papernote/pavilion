@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"io"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -20,6 +21,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"pavilion/server/internal/admin"
 	"pavilion/server/internal/database"
@@ -419,6 +421,162 @@ func TestTreeAndTrash(t *testing.T) {
 	}
 }
 
+func TestFolderSizes(t *testing.T) {
+	c := newCloud(t)
+	u, other := c.user("anna"), c.user("bob")
+	a, empty := c.folder(u, nil), c.folder(u, nil)
+	b := c.folder(u, a)
+	c.file(other, c.folder(other, nil), 999)
+	wantSizes := func(query string, want map[string]int) {
+		t.Helper()
+		got := map[string]int{}
+		for _, v := range c.want(200, u, "GET", "/nodes/sizes?"+query, nil)["sizes"].([]any) {
+			got[v.(obj)["id"].(string)] = int(v.(obj)["size"].(float64))
+		}
+		if !maps.Equal(got, want) {
+			t.Fatalf("%s = %v, want %v", query, got, want)
+		}
+	}
+	c.file(u, nil, 500)
+	f := c.file(u, a, testChunk+28, 128)
+	nested := c.file(u, b, 228)
+	wantSizes("parent=root", map[string]int{a: testChunk + 300, empty: 0})
+	wantSizes("parent="+a, map[string]int{b: 200})
+	wantSizes("parent="+b, map[string]int{})
+	c.want(200, u, "POST", "/nodes/"+f.node+"/copy", copyBody(f, b))
+	wantSizes("parent=root", map[string]int{a: 2*testChunk + 400, empty: 0})
+
+	// Both a folder and its parent can be starred.
+	for _, id := range []string{a, b} {
+		c.want(200, u, "PATCH", "/nodes/"+id, obj{"revision": 1, "starred": true})
+	}
+	wantSizes("view=starred", map[string]int{a: 2*testChunk + 400, b: testChunk + 300})
+
+	c.want(200, u, "POST", "/nodes/"+nested.node+"/trash", nil)
+	wantSizes("parent="+a, map[string]int{b: testChunk + 100})
+	wantSizes("view=trash", map[string]int{})
+	c.want(200, u, "POST", "/nodes/"+b+"/trash", nil)
+	wantSizes("parent=root", map[string]int{a: testChunk + 100, empty: 0})
+	wantSizes("view=starred", map[string]int{a: testChunk + 100})
+	wantSizes("view=trash", map[string]int{b: testChunk + 300})
+
+	for _, id := range []string{b, f.node, testID()} {
+		c.want(404, u, "GET", "/nodes/sizes?parent="+id, nil)
+	}
+	for _, query := range []string{"", "view=all", "view=trash&parent=root"} {
+		c.want(400, u, "GET", "/nodes/sizes?"+query, nil)
+	}
+}
+
+func TestDeleteInBatches(t *testing.T) {
+	c := newCloud(t)
+	u := c.user("anna")
+	outer := c.folder(u, nil)
+	inner := c.folder(u, outer)
+	deep := c.folder(u, inner)
+	kept := c.folder(u, nil)
+	fill := func(parent, prefix string, n int) {
+		c.exec(`WITH RECURSIVE i(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM i WHERE n < ?3)
+			INSERT INTO contents (id, user_id, encrypted_size, chunk_size, chunk_count, created_at)
+			SELECT printf('%s%030d', ?2, n), ?1, 128, 65536, 1, 0 FROM i`, u.id, prefix, n)
+		c.exec(`WITH RECURSIVE i(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM i WHERE n < ?3)
+			INSERT INTO nodes (id, user_id, parent_id, kind, key_envelope, meta_envelope, content_id, content_key_envelope, manifest_envelope, created_at, updated_at)
+			SELECT printf('%s%030d', ?2, n), ?1, ?4, 'file', x'00', x'00', printf('%s%030d', ?2, n), x'00', x'00', 0, 0 FROM i`, u.id, prefix, n, parent)
+	}
+	fill(outer, "a1", 2500)
+	fill(inner, "a2", 1000)
+	fill(deep, "a3", 999)
+	fill(kept, "a4", 3)
+	f := c.file(u, deep)
+	copied := copyBody(f, kept)
+	c.want(200, u, "POST", "/nodes/"+f.node+"/copy", copied)
+
+	c.want(200, u, "POST", "/nodes/"+outer+"/trash", nil)
+	c.want(204, u, "DELETE", "/nodes/"+inner, nil)
+	if n := c.count(`SELECT count(*) FROM nodes`); n != 1+2500+1+4 {
+		t.Fatalf("%d nodes after deleting the inner folder", n)
+	}
+	c.want(204, u, "DELETE", "/nodes/"+outer, nil)
+	c.want(404, u, "DELETE", "/nodes/"+outer, nil)
+	if n, contents := c.count(`SELECT count(*) FROM nodes`), c.count(`SELECT count(*) FROM contents`); n != 5 || contents != 4 {
+		t.Fatalf("%d nodes and %d contents left", n, contents)
+	}
+	if n := c.count(`SELECT count(*) FROM events WHERE detail = ?`, "node "+outer+", 2501 items"); n != 1 {
+		t.Fatalf("%d events", n)
+	}
+	if !c.store.HasObject(f.content) {
+		t.Fatal("the copy lost its content")
+	}
+
+	// A folder trashed before its parent, single files and more files than one batch holds.
+	parent := c.folder(u, nil)
+	child := c.folder(u, parent)
+	fill(child, "b1", 1500)
+	c.want(200, u, "POST", "/nodes/"+child+"/trash", nil)
+	c.want(200, u, "POST", "/nodes/"+parent+"/trash", nil)
+	fill(kept, "b2", 1200)
+	c.exec(`UPDATE nodes SET trashed_at = 1 WHERE id LIKE 'b2%'`)
+	c.want(204, u, "POST", "/trash/empty", obj{"before": time.Now().UnixMilli()})
+	if n := c.count(`SELECT count(*) FROM nodes`); n != 5 {
+		t.Fatalf("%d nodes after emptying the trash", n)
+	}
+	if n := c.count(`SELECT count(*) FROM released_contents`); n != 0 {
+		t.Fatalf("%d contents wait for removal", n)
+	}
+}
+
+func TestDeleteWhileTreeChanges(t *testing.T) {
+	c := newCloud(t)
+	u := c.user("anna")
+	fill := func(parent, prefix string, n int) {
+		c.exec(`WITH RECURSIVE i(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM i WHERE n < ?3)
+			INSERT INTO nodes (id, user_id, parent_id, kind, key_envelope, meta_envelope, created_at, updated_at)
+			SELECT printf('%s%030d', ?2, n), ?1, ?4, 'folder', x'00', x'00', 0, 0 FROM i`, u.id, prefix, n, parent)
+	}
+	folder := c.folder(u, nil)
+	fill(folder, "a1", 4000)
+	c.want(200, u, "POST", "/nodes/"+folder+"/trash", nil)
+	replies := make(chan int, 2)
+	for range 2 {
+		go func() { replies <- c.call(u, "DELETE", "/nodes/"+folder, nil).status }()
+	}
+	first, second := <-replies, <-replies
+	if min(first, second) != 204 || max(first, second) != 204 && max(first, second) != 404 {
+		t.Fatalf("two deletions = %d and %d", first, second)
+	}
+	if n := c.count(`SELECT count(*) FROM nodes`); n != 0 {
+		t.Fatalf("%d nodes left", n)
+	}
+
+	folder = c.folder(u, nil)
+	fill(folder, "b1", 6000)
+	c.want(200, u, "POST", "/nodes/"+folder+"/trash", nil)
+	go func() { replies <- c.call(u, "DELETE", "/nodes/"+folder, nil).status }()
+	for c.count(`SELECT count(*) FROM nodes`) > 6000 {
+		time.Sleep(time.Millisecond)
+	}
+	restored := c.call(u, "POST", "/nodes/"+folder+"/restore", nil).status
+	status, left := <-replies, c.count(`SELECT count(*) FROM nodes WHERE trashed_at IS NULL`)
+	if restored == 200 && (status != 409 || left < 2) || restored == 404 && (status != 204 || left != 0) {
+		t.Fatalf("restore = %d, deletion = %d, %d nodes left", restored, status, left)
+	}
+}
+
+func TestSharedView(t *testing.T) {
+	c := newCloud(t)
+	u, other := c.user("anna"), c.user("bob")
+	folder := c.folder(u, nil)
+	inner, single := c.file(u, folder), c.file(u, nil)
+	c.file(u, nil)
+	c.wantIDs(u, "view=shared")
+	c.want(200, u, "POST", "/shares", obj{"id": testID(), "type": "link", "envelope": symmetric(32), "items": shareItems(folder, inner.node)})
+	c.want(200, u, "POST", "/shares", obj{"id": testID(), "type": "link", "envelope": symmetric(32), "items": shareItems(single.node)})
+	c.wantIDs(u, "view=shared", folder, single.node)
+	c.wantIDs(other, "view=shared")
+	c.want(200, u, "POST", "/nodes/"+single.node+"/trash", nil)
+	c.wantIDs(u, "view=shared", folder)
+}
+
 func TestCopyThenDelete(t *testing.T) {
 	c := newCloud(t)
 	u := c.user("anna")
@@ -470,6 +628,7 @@ func TestCrossUserAccess(t *testing.T) {
 	}{
 		{"GET", "/nodes/" + f.node, nil},
 		{"GET", "/nodes?parent=" + folder, nil},
+		{"GET", "/nodes/sizes?parent=" + folder, nil},
 		{"GET", f.chunk(0), nil},
 		{"PATCH", "/nodes/" + f.node, obj{"revision": 1, "starred": true}},
 		{"POST", "/nodes/" + f.node + "/copy", copyBody(f, nil)},
@@ -517,6 +676,7 @@ func TestExternalScopes(t *testing.T) {
 	}{
 		{identity.FilesRead, "GET", "/nodes?view=all", nil, 200},
 		{identity.FilesRead, "GET", "/nodes/" + f.node, nil, 200},
+		{identity.FilesRead, "GET", "/nodes/sizes?parent=root", nil, 200},
 		{identity.FilesRead, "GET", f.chunk(0), nil, 200},
 		{identity.FilesWrite, "PATCH", "/nodes/" + f.node, obj{"revision": 1, "starred": true}, 200},
 		{identity.FoldersWrite, "PATCH", "/nodes/" + folder, obj{"revision": 1, "starred": true}, 200},

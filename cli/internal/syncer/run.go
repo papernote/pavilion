@@ -78,14 +78,21 @@ const maxPasses = 3
 // nestedGuard is how many deletions below a folder that became empty stop the run.
 const nestedGuard = 3
 
+const (
+	minSavePause = 2 * time.Second
+	maxSavePause = 10 * time.Second
+)
+
 type runner struct {
-	s       *remote.Session
-	opts    Options
-	root    *os.Root
-	state   *stateFile
-	remote  *remoteView
-	trash   string
-	saved   time.Time
+	s      *remote.Session
+	opts   Options
+	root   *os.Root
+	state  *stateFile
+	remote *remoteView
+	trash  string
+	saved  time.Time
+	// pause is how long to wait after a save before the next one.
+	pause   time.Duration
 	result  Result
 	folders map[string]*remote.Node
 	// dirty holds folders whose names must be durable before the state may mention them.
@@ -134,7 +141,7 @@ func Run(ctx context.Context, s *remote.Session, o Options) (Result, error) {
 		return Result{}, err
 	}
 	r := &runner{
-		s: s, opts: o, root: root, state: state, saved: time.Now(), syncDir: localfs.SyncDir,
+		s: s, opts: o, root: root, state: state, saved: time.Now(), pause: minSavePause, syncDir: localfs.SyncDir,
 		dirty: map[string]bool{}, notices: map[string]bool{}, notRenames: map[string]bool{},
 	}
 	if state.TempOwner == (crypto.ID{}) && !o.DryRun {
@@ -214,14 +221,23 @@ func (r *runner) pass(ctx context.Context) error {
 
 // save makes every rename durable first; otherwise a power loss could leave old files that look like new changes.
 func (r *runner) save() error {
+	start := time.Now()
+	defer func() {
+		r.saved = time.Now()
+		r.pause = savePause(r.saved.Sub(start))
+	}()
 	for dir := range r.dirty {
 		if err := r.syncDir(r.root, dir); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return fmt.Errorf("the sync state was not saved: %w", err)
 		}
 	}
 	clear(r.dirty)
-	r.saved = time.Now()
 	return r.state.save(r.s.Dir)
+}
+
+// savePause aims at 5% of the run, because every save writes the whole state, but limits what a crash can lose.
+func savePause(took time.Duration) time.Duration {
+	return min(max(minSavePause, 20*took), maxSavePause)
 }
 
 // touch marks the folders that hold p, which may themselves be new.
@@ -345,8 +361,8 @@ func (r *runner) execute(ctx context.Context, actions []action) error {
 			r.result.QuotaExceeded = r.result.QuotaExceeded || api.IsCode(err, "quota_exceeded") || api.IsCode(err, "too_large")
 			r.opts.Warn("failed: " + term.Clean(a.String()+": "+err.Error()))
 		}
-		// Losing recent entries is harmless, because equal files are recognized again by content.
-		if time.Since(r.saved) > 2*time.Second {
+		// Equal files are recognized again without their entries, but a deletion made after a crash would be undone.
+		if time.Since(r.saved) > r.pause {
 			if err := r.save(); err != nil {
 				return err
 			}

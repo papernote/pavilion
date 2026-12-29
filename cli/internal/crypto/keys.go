@@ -1,4 +1,4 @@
-// Package crypto implements the Pavilion encryption protocol v1 (protocol/encryption/README.md).
+// Package crypto implements the Pavilion encryption protocol v1.
 package crypto
 
 import (

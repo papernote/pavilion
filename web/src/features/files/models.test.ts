@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Node } from '@/services/api/types'
+import { fileType } from './fileType'
 import type { FileItem } from './item'
 import { labelledName, nameProblem, toDisplayName, toLocalName, toStoredName, uniqueName } from './names'
 import { emptySelection, moveTo, prune, select, selectAll, type Selection, selectOnly, toggle } from './selection'
@@ -110,6 +111,15 @@ describe('sorting', () => {
     expect(sorted('size', 'asc')).toBe('3412')
     expect(sorted('modified', 'desc')).toBe('3142')
     expect(sorted('type', 'asc')).toBe('3421')
+  })
+
+  it('orders by the name of the type', () => {
+    const mixed = [item('1', 'b.txt'), item('2', 'a.zip'), item('3', 'a.png'), item('4', 'a.txt'), item('5', 'a.odd')]
+    const labels = sortItems(mixed, { key: 'type', direction: 'asc' }).map((entry) => fileType(entry).label)
+    expect(labels).toEqual(labels.toSorted((a, b) => a.localeCompare(b)))
+    const ids = (direction: 'asc' | 'desc') => sortItems(mixed, { key: 'type', direction }).map(({ id }) => id)
+    expect(ids('asc').indexOf('4')).toBe(ids('asc').indexOf('1') - 1)
+    expect(ids('desc')[0]).toBe(ids('asc').at(ids('asc').at(-1) === '1' ? -2 : -1))
   })
 
   it('mixes folders into activity', () => {

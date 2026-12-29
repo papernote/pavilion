@@ -13,7 +13,6 @@ export const settings = {
   roleUser: 'User',
   storage: 'Storage',
   appearance: 'Appearance',
-  savedInBrowser: 'Saved in this browser.',
   animations: 'Animations',
   fingerprint: 'Account fingerprint',
   fingerprintHelp: 'Others can compare this code to check that it is you.',
@@ -26,8 +25,7 @@ export const settings = {
   recoveryKey: 'Recovery key',
   recoveryKeyHelp: 'Gets you back in without your password or authenticator app.',
   vaultKey: 'Vault key',
-  vaultKeyHelp:
-    'Use this after you removed a lost or stolen device, or if someone may have seen your recovery key. All your other devices are removed.',
+  vaultKeyHelp: 'Removes your other devices. Use it if one was lost or someone saw your recovery key.',
   currentPassword: 'Current password',
   checkAgain: 'Check again',
   finish: 'Finish',
@@ -66,30 +64,31 @@ export const settings = {
   replaceVaultKeyEffectRecoveryKey: 'You get a new recovery key, and the old one stops working.',
   replaceVaultKeyEffectPassword: 'Your password stays the same.',
   replaceVaultKeyLimits:
-    'This protects files you add from now on. Someone who already had your old key may keep what they could open before, including later versions of those files. Upload a file again as a new file to shut them out.',
+    'Only new files are protected. Re-upload old files as new ones to shut out anyone with the old key.',
   replaceVaultKeySending: 'Sealing your keys again. Keep this page open.',
   replaceVaultKeyUnknown:
     'The server did not answer, so the change may or may not be done. Keep both recovery keys and this page open, and check again.',
   replaceVaultKeyDone:
     'The new vault key is active, and so is the new recovery key. Sign in again on your other devices.',
 
+  // Sign-in methods
+  signInMethods: 'Sign-in methods',
+
   // Two-factor sign-in
   twoFactor: 'Two-factor sign-in',
-  twoFactorHelp: 'Asks for a code from your phone after your password. Passkeys do not need a code.',
   authenticatorApp: 'Authenticator app',
   twoFactorOn: 'On. Every sign-in with your password needs a code.',
-  twoFactorOff: 'Off. Your password alone is enough to sign in.',
+  twoFactorOff: 'Off.',
   turnOn: 'Turn on',
   turnOff: 'Turn off',
   twoFactorTurnOn: 'Turn on two-factor sign-in',
   twoFactorTurnOff: 'Turn off two-factor sign-in',
   twoFactorTurnOnTitle: 'Turn on two-factor sign-in',
-  twoFactorScan: 'Scan this code with an authenticator app, or type the secret into it.',
+  twoFactorScan:
+    'Scan this code with an authenticator app, or type the secret into it. If you lose the app, your recovery key gets you back in. Make sure that you still have it.',
   twoFactorQrCode: 'QR code for your authenticator app',
   twoFactorSecret: 'Secret',
   twoFactorEnterCode: 'Then enter the code that the app shows, and your password.',
-  twoFactorLost:
-    'If you lose the app, your recovery key gets you back in. Make sure that you still have it.',
   twoFactorTurnedOn: 'Two-factor sign-in is on',
   twoFactorTurnOffTitle: 'Turn off two-factor sign-in?',
   twoFactorTurnOffText: 'Your password alone is then enough to sign in and to open your files on a new device.',
@@ -98,7 +97,6 @@ export const settings = {
 
   // Passkeys
   passkeys: 'Passkeys',
-  passkeysHelp: 'Sign in without your password. New browsers still ask for it once to unlock your files.',
   addPasskey: 'Add passkey',
   addPasskeyTitle: 'Add a passkey',
   addPasskeyHelp: 'Your browser then asks you to create the passkey.',

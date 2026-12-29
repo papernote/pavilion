@@ -33,7 +33,7 @@ function TargetAvatar({ share: { type, recipient } }: { share: Share }) {
 export function OutgoingList() {
   const t = useT()
   const { data, error, reload } = useResource(loadShares)
-  const { state: nodes } = useNodes({ type: 'view', view: 'all' })
+  const { state: nodes } = useNodes({ type: 'view', view: 'shared' })
   const [revoking, setRevoking] = useState<Share | null>(null)
   const items = useMemo(() => new Map(nodes?.items.map((item) => [item.id, item])), [nodes])
 

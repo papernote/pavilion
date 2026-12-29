@@ -33,7 +33,7 @@ import {
 } from '@/services/crypto'
 import { getVault, onVaultChange, peekVault, type Vault } from '@/services/vault/session'
 import { forEachLimit, Semaphore } from '@/utils/pool'
-import { withRetry } from '@/utils/retry'
+import { isRetryable, withRetry } from '@/utils/retry'
 import type { Collected } from './collect'
 import { fetchNode, preserve, trashCopy } from './replacedCopy'
 import { deleteUploadDetails,loadUploadDetails, saveUploadDetails, type UploadDetails } from './uploadDetails'
@@ -131,6 +131,9 @@ class StaleUploadError extends Error {
 }
 
 const hasCode = (error: unknown, code: ApiError['code']) => error instanceof ApiError && error.code === code
+/** Says nothing about the upload itself, which can continue after a pause or a new sign-in. */
+const isTemporary = (error: unknown) =>
+  isRetryable(error) || hasCode(error, 'unauthorized') || hasCode(error, 'device_required') || hasCode(error, 'csrf')
 const ended = (status: UploadStatus) => status === 'done' || status === 'skipped' || status === 'failed' || status === 'interrupted'
 
 const describeFile = (file: File): NodeMetadata => ({
@@ -515,7 +518,7 @@ export class UploadQueue {
     } catch (error) {
       signal.throwIfAborted()
       if (hasCode(error, 'conflict')) return null
-      if (!isOutcomeUnknown(error) && !job.unconfirmed) await this.discard(job)
+      if (!isTemporary(error) && !job.unconfirmed) await this.discard(job)
       throw error
     }
   }

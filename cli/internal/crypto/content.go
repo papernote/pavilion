@@ -3,7 +3,6 @@ package crypto
 import (
 	"crypto/sha256"
 	"encoding/binary"
-	"errors"
 	"fmt"
 	"io"
 )
@@ -233,7 +232,8 @@ func DecryptStream(contentKey Key, contentID ID, m Manifest, fetch func(index ui
 	root := sha256.New()
 	for index := uint32(0); index < m.ChunkCount; index++ {
 		record, err := fetch(index)
-		if errors.Is(err, io.EOF) {
+		// Only a bare io.EOF ends the records; a dropped connection wraps the same error.
+		if err == io.EOF {
 			return fmt.Errorf("%w: %d", ErrMissingChunk, index)
 		}
 		if err != nil {

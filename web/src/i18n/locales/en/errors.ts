@@ -55,6 +55,7 @@ export const errors = {
   passwordCharacters: 'The password contains characters that cannot be used.',
   pinnedKeyMismatch:
     'The account key sent by the server is not the one this browser trusts. Nothing was opened.',
+  vaultRolledBack: 'The server sent older keys than this browser has already used. Nothing was opened.',
   newerVersion: 'This data was written by a newer version of Pavilion. Reload the page to update.',
   keysNotOpened: 'The encrypted keys sent by the server could not be opened.',
   vaultLocked: 'Your vault is locked. Sign in again.',

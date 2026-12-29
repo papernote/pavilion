@@ -167,6 +167,10 @@ export class FakeFileServer {
     if (area === 'uploads') return this.routeUploads(method, id, action, path.split('/')[4], body, headers)
     if (area !== 'nodes') return {}
     if (method === 'GET' && !id) return { nodes: this.list(query) }
+    if (method === 'GET' && id === 'sizes') {
+      const folders = this.list(query).filter((node) => node.kind === 'folder')
+      return { sizes: folders.map((node) => ({ id: node.id, size: this.sizeOf(node, query.get('view') === 'trash') })) }
+    }
     if (method === 'POST' && !id) return this.createFolder(body as CreateFolderRequest)
     const node = this.nodes.get(id)
     if (!node) throw missing()
@@ -200,6 +204,13 @@ export class FakeFileServer {
     if (node.trashed_at !== null) return false
     const parent = node.parent_id === null ? undefined : this.nodes.get(node.parent_id)
     return node.parent_id === null || (parent !== undefined && this.isLive(parent))
+  }
+
+  private sizeOf({ id, content }: Node, withTrashed: boolean): number {
+    if (content) return content.encrypted_size - content.chunk_count * 28
+    return Array.from(this.nodes.values())
+      .filter((node) => node.parent_id === id && (withTrashed || node.trashed_at === null))
+      .reduce((sum, node) => sum + this.sizeOf(node, withTrashed), 0)
   }
 
   private list(query: URLSearchParams): Node[] {

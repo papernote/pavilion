@@ -112,11 +112,9 @@ function RotationDialog({ onClose }: DialogProps) {
               <li>{t('settings.replaceVaultKeyEffectDevices')}</li>
               <li>{t('settings.replaceVaultKeyEffectRecoveryKey')}</li>
               <li>{t('settings.replaceVaultKeyEffectPassword')}</li>
+              <li>{t('settings.replaceVaultKeyLimits')}</li>
             </ul>
           </Typography>
-          <Alert severity="info" variant="outlined">
-            {t('settings.replaceVaultKeyLimits')}
-          </Alert>
           <CurrentPassword value={password} onChange={setPassword} disabled={change.busy} />
         </>
       }
@@ -152,15 +150,15 @@ export function SecuritySection() {
           description={t('settings.recoveryKeyHelp')}
           control={opener('recovery', t('settings.replace'), t('settings.replaceRecoveryKey'))}
         />
-      </SectionCard>
-      <TwoFactorCard />
-      <PasskeysCard />
-      <SectionCard title={t('settings.vaultKey')}>
         <SettingRow
-          label={t('settings.replaceVaultKey')}
+          label={t('settings.vaultKey')}
           description={t('settings.vaultKeyHelp')}
           control={opener('rotation', t('settings.replace'), t('settings.replaceVaultKey'))}
         />
+      </SectionCard>
+      <SectionCard title={t('settings.signInMethods')}>
+        <TwoFactorCard />
+        <PasskeysCard />
       </SectionCard>
       {dialog === 'password' && <PasswordDialog onClose={close} />}
       {dialog === 'recovery' && <RecoveryKeyDialog onClose={close} />}

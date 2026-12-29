@@ -10,10 +10,12 @@ import (
 	"os"
 	"path"
 	"slices"
+	"sync"
 	"time"
 
 	"pavilion/cli/internal/api"
 	"pavilion/cli/internal/crypto"
+	"pavilion/cli/internal/localfs"
 )
 
 // errStale means that an upload cannot be continued and must restart with a new content ID.
@@ -223,39 +225,74 @@ func (s *Session) begin(ctx context.Context, j *journal, info fs.FileInfo, t Tar
 func (s *Session) sendChunks(ctx context.Context, f *os.File, j *journal, u *upload) (crypto.Manifest, error) {
 	h := u.header
 	hashes := make([]crypto.Hash, u.count)
-	buf := make([]byte, min(int64(h.ChunkSize), h.SourceSize))
-	for i := range u.count {
-		if hash, ok := j.hashes[i]; ok {
-			if u.received[i] {
-				hashes[i] = hash
+	sending, cancel := context.WithCancel(ctx)
+	defer cancel()
+	var (
+		// mu guards the journal, next and failed.
+		mu      sync.Mutex
+		next    uint32
+		failed  error
+		workers sync.WaitGroup
+	)
+	// claim returns the next chunk to send, whose old hash is no longer in the journal.
+	claim := func() (uint32, bool, error) {
+		mu.Lock()
+		defer mu.Unlock()
+		for ; next < u.count; next++ {
+			if err := sending.Err(); err != nil {
+				return 0, false, err
+			}
+			hash, ok := j.hashes[next]
+			if ok && u.received[next] {
+				hashes[next] = hash
 				continue
 			}
-			if err := j.invalidate(i); err != nil {
-				return crypto.Manifest{}, err
+			if ok {
+				if err := j.invalidate(next); err != nil {
+					return 0, false, err
+				}
+			}
+			next++
+			return next - 1, true, nil
+		}
+		return 0, false, nil
+	}
+	work := func() error {
+		buf := make([]byte, min(int64(h.ChunkSize), h.SourceSize))
+		for {
+			i, ok, err := claim()
+			if !ok {
+				return err
+			}
+			hash, err := s.sendChunk(sending, f, u, i, buf)
+			if err != nil {
+				return err
+			}
+			mu.Lock()
+			hashes[i] = hash
+			err = j.acknowledge(i, hash)
+			mu.Unlock()
+			if err != nil {
+				return err
 			}
 		}
-		offset := int64(i) * int64(h.ChunkSize)
-		chunk := buf[:min(int64(h.ChunkSize), h.SourceSize-offset)]
-		if n, err := f.ReadAt(chunk, offset); n < len(chunk) {
-			if errors.Is(err, io.EOF) {
-				return crypto.Manifest{}, ErrSourceChanged
+	}
+	for range parallel(uploadWorkers, h.ChunkSize, u.count) {
+		workers.Go(func() {
+			if err := work(); err != nil {
+				mu.Lock()
+				defer mu.Unlock()
+				// Later errors only follow from the cancellation.
+				if failed == nil {
+					failed = err
+				}
+				cancel()
 			}
-			return crypto.Manifest{}, err
-		}
-		record, err := crypto.EncryptChunk(u.contentKey, h.ContentID, i, h.ChunkSize, chunk)
-		if err != nil {
-			return crypto.Manifest{}, err
-		}
-		if err := s.Client.PutChunk(ctx, h.ContentID, i, record); err != nil {
-			if isMissing(err) {
-				return crypto.Manifest{}, fmt.Errorf("%w: %w", errStale, err)
-			}
-			return crypto.Manifest{}, err
-		}
-		hashes[i] = crypto.RecordHash(record)
-		if err := j.acknowledge(i, hashes[i]); err != nil {
-			return crypto.Manifest{}, err
-		}
+		})
+	}
+	workers.Wait()
+	if failed != nil {
+		return crypto.Manifest{}, failed
 	}
 	now, err := f.Stat()
 	if err != nil {
@@ -265,6 +302,30 @@ func (s *Session) sendChunks(ctx context.Context, f *os.File, j *journal, u *upl
 		return crypto.Manifest{}, ErrSourceChanged
 	}
 	return crypto.NewManifest(uint64(h.SourceSize), h.ChunkSize, hashes)
+}
+
+// sendChunk encrypts one chunk with a fresh nonce and returns the hash of the record that the server accepted.
+func (s *Session) sendChunk(ctx context.Context, f *os.File, u *upload, index uint32, buf []byte) (crypto.Hash, error) {
+	h := u.header
+	offset := int64(index) * int64(h.ChunkSize)
+	chunk := buf[:min(int64(h.ChunkSize), h.SourceSize-offset)]
+	if n, err := f.ReadAt(chunk, offset); n < len(chunk) {
+		if errors.Is(err, io.EOF) {
+			return crypto.Hash{}, ErrSourceChanged
+		}
+		return crypto.Hash{}, err
+	}
+	record, err := crypto.EncryptChunk(u.contentKey, h.ContentID, index, h.ChunkSize, chunk)
+	if err != nil {
+		return crypto.Hash{}, err
+	}
+	if err := s.Client.PutChunk(ctx, h.ContentID, index, record); err != nil {
+		if isMissing(err) {
+			return crypto.Hash{}, fmt.Errorf("%w: %w", errStale, err)
+		}
+		return crypto.Hash{}, err
+	}
+	return crypto.RecordHash(record), nil
 }
 
 func (s *Session) commit(ctx context.Context, info fs.FileInfo, t Target, u *upload, m crypto.Manifest) (*Node, error) {
@@ -277,13 +338,14 @@ func (s *Session) commit(ctx context.Context, info fs.FileInfo, t Target, u *upl
 	var meta *crypto.Metadata
 	if t.Replace != nil {
 		updated := *t.Replace.Meta
-		size, modified := info.Size(), info.ModTime().UnixMilli()
-		updated.Size, updated.Modified = &size, &modified
+		size := info.Size()
+		updated.Size = &size
 		meta, in.Revision = &updated, t.Replace.Revision
 	} else {
-		meta = crypto.NewFileMetadata(t.Name, mimeType(t.Name), info.Size(), info.ModTime().UnixMilli(), "")
+		meta = crypto.NewFileMetadata(t.Name, mimeType(t.Name), info.Size(), 0, "")
 		in.KeyEnvelope, in.VaultVersion = h.KeyEnvelope, h.VaultVersion
 	}
+	meta.Modified = localfs.Modified(info.ModTime())
 	if in.MetaEnvelope, err = crypto.SealMetadata(u.nodeKey, h.NodeID, meta); err != nil {
 		return nil, err
 	}

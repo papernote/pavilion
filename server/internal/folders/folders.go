@@ -6,11 +6,9 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"fmt"
 	"log/slog"
 	"time"
 
-	"pavilion/server/internal/admin"
 	"pavilion/server/internal/database"
 	"pavilion/server/internal/files"
 	"pavilion/server/internal/identity"
@@ -165,91 +163,4 @@ func (s *Service) change(ctx context.Context, p identity.Principal, id string, e
 		return err
 	})
 	return out, err
-}
-
-// Delete permanently removes a trashed node with everything below it.
-func (s *Service) Delete(ctx context.Context, actor files.Actor, id string) error {
-	return s.purge(ctx, actor, "node_deleted", "node "+id, func(tx *sql.Tx) error {
-		n, err := files.Load(ctx, tx, actor.UserID, id)
-		if err == nil && n.TrashedAt == nil {
-			return files.Errorf(files.Conflict, "only trashed files and folders can be deleted")
-		}
-		return err
-	}, `id = ?2`, id)
-}
-
-// EmptyTrash permanently removes what was trashed at or before the given time, so nothing the user has not seen is lost.
-func (s *Service) EmptyTrash(ctx context.Context, actor files.Actor, before int64) error {
-	return s.purge(ctx, actor, "trash_emptied", "trash", func(*sql.Tx) error { return nil }, `trashed_at <= ?2`, before)
-}
-
-func (s *Service) purge(ctx context.Context, actor files.Actor, event, what string, check func(*sql.Tx) error, roots string, args ...any) error {
-	doomed := `WITH RECURSIVE doomed(id) AS (
-		SELECT id FROM nodes WHERE user_id = ?1 AND ` + roots + `
-		UNION
-		SELECT n.id FROM doomed CROSS JOIN nodes n ON n.user_id = ?1 AND n.parent_id = doomed.id
-	) `
-	args = append([]any{actor.UserID}, args...)
-	contentQuery := doomed + `SELECT DISTINCT content_id FROM nodes
-		WHERE id IN (SELECT id FROM doomed) AND content_id IS NOT NULL`
-	expected, err := contentIDs(ctx, s.db.Read(), contentQuery, args)
-	if err != nil {
-		return err
-	}
-	times, err := files.ReadObjectTimes(ctx, s.store, expected)
-	if err != nil {
-		return err
-	}
-	var released []string
-	err = files.Write(ctx, s.db, actor.Principal, func(tx *sql.Tx) error {
-		if err := check(tx); err != nil {
-			return err
-		}
-		contents, err := contentIDs(ctx, tx, contentQuery, args)
-		if err != nil {
-			return err
-		}
-		// One statement, because parents and children refer to each other.
-		res, err := tx.ExecContext(ctx, doomed+`DELETE FROM nodes WHERE id IN (SELECT id FROM doomed)`, args...)
-		if err != nil {
-			return err
-		}
-		count, err := res.RowsAffected()
-		if err != nil || count == 0 {
-			return err
-		}
-		for _, id := range contents {
-			free, err := files.ReleaseContent(ctx, tx, actor.UserID, id, times)
-			if err != nil {
-				return err
-			}
-			if free {
-				released = append(released, id)
-			}
-		}
-		return admin.RecordTx(ctx, tx, admin.Event{UserID: actor.UserID, Type: event, IP: actor.IP,
-			Detail: fmt.Sprintf("%s, %d items", what, count)})
-	})
-	if err != nil {
-		return err
-	}
-	files.Purge(ctx, s.db, s.store, s.log, released)
-	return nil
-}
-
-func contentIDs(ctx context.Context, q files.Querier, query string, args []any) ([]string, error) {
-	rows, err := q.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []string
-	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		out = append(out, id)
-	}
-	return out, rows.Err()
 }

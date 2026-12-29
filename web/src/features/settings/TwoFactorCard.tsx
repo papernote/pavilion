@@ -9,7 +9,7 @@ import { useCurrentUser } from '@/app/session'
 import { useNotify } from '@/components/common/notifications'
 import { ResponsiveDialog } from '@/components/common/ResponsiveDialog'
 import { SecretDisplay } from '@/components/common/SecretDisplay'
-import { SectionCard, SettingRow } from '@/components/common/SectionCard'
+import { SettingRow, SubSection } from '@/components/common/SectionCard'
 import { ListSkeleton } from '@/components/common/Skeletons'
 import { TotpField } from '@/components/common/TotpField'
 import { useAction } from '@/hooks/useAction'
@@ -123,9 +123,6 @@ function TurnOnDialog(props: DialogProps) {
       <SecretDisplay label={t('settings.twoFactorSecret')} value={secret.text} />
       <Typography variant="body2">{t('settings.twoFactorEnterCode')}</Typography>
       <TotpField value={code} onValueChange={setCode} />
-      <Alert severity="info" variant="outlined">
-        {t('settings.twoFactorLost')}
-      </Alert>
     </TwoFactorDialog>
   )
 }
@@ -152,7 +149,7 @@ export function TwoFactorCard() {
   const props = { onClose: () => setDialog(null), onChanged: reload }
 
   return (
-    <SectionCard title={t('settings.twoFactor')} description={t('settings.twoFactorHelp')}>
+    <SubSection title={t('settings.twoFactor')}>
       {error && !data && (
         <Alert severity="error" variant="outlined">
           {error}
@@ -183,6 +180,6 @@ export function TwoFactorCard() {
       )}
       {dialog === 'on' && <TurnOnDialog {...props} />}
       {dialog === 'off' && <TurnOffDialog {...props} />}
-    </SectionCard>
+    </SubSection>
   )
 }

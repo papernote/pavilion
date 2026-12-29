@@ -22,7 +22,7 @@ export const auth = {
   // Passkeys
   signInWithPasskey: 'Sign in with a passkey',
   passkeyNotRegistered: 'This passkey is not registered here. Sign in with your password.',
-  noPasskeysHere: 'Passkeys need a server address with a domain name, and this server is configured with an IP address.',
+  noPasskeysHere: 'Passkeys not configured.',
   passkeyExists: 'This device already holds a passkey for your account.',
   passkeyWrongAddress: 'Passkeys do not work at this address. Open Pavilion at its configured public address.',
   passkeyCancelled: 'No passkey was used. The request was cancelled or timed out.',
@@ -46,7 +46,6 @@ export const auth = {
   creatingAccount: 'Creating your account',
   createAccount: 'Create account',
   setupDescription: 'This server has no users yet. The first account becomes the administrator.',
-  registerDescription: 'Your files are encrypted on your device before they reach the server.',
   haveAccount: 'I already have an account',
   usernameTaken: 'This username is already taken. Choose another one.',
   setupTokenWrong: 'The setup token is not correct.',
@@ -57,7 +56,6 @@ export const auth = {
   setupToken: 'Setup token',
   setupTokenHint: 'The server prints it in its log at start.',
   inviteCode: 'Invite code',
-  inviteCodeHint: 'You get it from the administrator.',
   usernameHint: '3 to 32 characters: letters, digits, dot, dash and underscore.',
   registrationUnknown:
     'Your account may or may not exist now. Keep your password and your recovery key. Checking again is safe and finishes the account if needed. If it keeps failing, try to sign in, or reload this page to start again.',
@@ -111,6 +109,11 @@ export const auth = {
     'The server sent a different account key than the one this browser trusts. Your files were not opened.',
   keyChangedAdvice:
     'This must not happen in normal use. The server may have been tampered with or restored from the wrong data. Do not enter your password or your recovery key until the person who runs this server has explained it.',
+  rolledBack: 'The server sent outdated keys',
+  rolledBackMessage:
+    'The vault key was replaced, but the server sent the old one again. Your files were not opened.',
+  rolledBackAdvice:
+    'Try again first. If it keeps happening, the server was restored from an old backup or tampered with. Only if the person who runs this server confirms the backup, clear the site data for this address in your browser, sign in and replace the vault key again.',
   otherAccount: 'This is another account',
   otherAccountMessage:
     'The server named a different account than the one this browser knows. Nothing was opened.',

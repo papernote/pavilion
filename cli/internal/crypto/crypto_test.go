@@ -236,6 +236,11 @@ func TestStreams(t *testing.T) {
 	_, err = EncryptStream(key, id, MinChunkSize, bytes.NewReader(plaintext), func(uint32, []byte) error { return boom })
 	wantError(t, err, boom)
 	wantError(t, DecryptStream(key, id, m, func(uint32) ([]byte, error) { return nil, boom }, io.Discard), boom)
+	wantError(t, DecryptStream(key, id, m, func(uint32) ([]byte, error) { return nil, io.EOF }, io.Discard), ErrMissingChunk)
+	dropped := fmt.Errorf("dropped connection: %w", io.EOF)
+	if err := DecryptStream(key, id, m, func(uint32) ([]byte, error) { return nil, dropped }, io.Discard); !errors.Is(err, dropped) || errors.Is(err, ErrMissingChunk) {
+		t.Fatalf("a dropped connection became %v", err)
+	}
 	r, w := io.Pipe()
 	r.CloseWithError(boom)
 	wantError(t, DecryptStream(key, id, m, fetch, w), boom)

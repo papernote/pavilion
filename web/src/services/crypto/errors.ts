@@ -30,6 +30,15 @@ export class PinnedKeyMismatchError extends CryptoError {
   override name = 'PinnedKeyMismatchError'
 }
 
+/** The server sent an older vault than this browser has already opened. */
+export class VaultRollbackError extends CryptoError {
+  override name = 'VaultRollbackError'
+
+  constructor() {
+    super('The vault is older than the last one opened here')
+  }
+}
+
 /** A username and a user ID that this browser knows from different accounts. */
 export class AccountNameMismatchError extends CryptoError {
   override name = 'AccountNameMismatchError'

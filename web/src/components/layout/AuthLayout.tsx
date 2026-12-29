@@ -38,7 +38,7 @@ export function AuthLayout({ title, description, children, footer }: AuthLayoutP
       </Box>
       <Box component="main" sx={{ width: '100%', maxWidth: 440, m: 'auto', px: 2, pb: 8 }}>
         <Box sx={{ display: 'flex', justifyContent: 'center', mb: 3 }}>
-          <Logo />
+          <Logo large />
         </Box>
         <Paper variant="outlined" sx={{ borderRadius: `${radius.surface}px`, p: { xs: 2.5, md: 4 }, ...motion.fade }}>
           <Typography variant="h1">{title}</Typography>

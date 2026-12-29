@@ -215,6 +215,59 @@ describe('pages', () => {
   })
 })
 
+describe('folder size', () => {
+  const showsSize = (name: string, size: string) => waitFor(() => expect(itemNamed(name)).toHaveTextContent(size))
+
+  beforeEach(async () => {
+    const [folder] = server.children(null).filter((node) => node.kind === 'folder')
+    const nested = await server.addFolder('Nested', folder?.id)
+    await server.addFile('deep.txt', 'x'.repeat(90), nested.id)
+  })
+
+  it.each(['list', 'grid'])('shows in the %s and in the details, and follows changes', async (view) => {
+    localStorage.setItem('pavilion-files-grid', String(view === 'grid'))
+    await openGrid()
+    await showsSize('Folder', '100 B')
+    fireEvent.contextMenu(itemNamed('Folder'), { clientX: 10, clientY: 10 })
+    await chooseItem('Details')
+    const panel = await screen.findByRole('complementary', { name: 'Folder' })
+    expect(within(panel).getByText('100 B')).toBeVisible()
+
+    const added = await server.addFile('more.txt', 'x'.repeat(100), itemNamed('Folder').dataset.id)
+    await act(() => nodeStore.apply([added]))
+    await showsSize('Folder', '200 B')
+    expect(within(panel).getByText('200 B')).toBeVisible()
+  })
+
+  it('shows for nested folders in search results without asking the server', async () => {
+    await openGrid()
+    await showsSize('Folder', '100 B')
+    const asked = server.count('GET', /^\/nodes\/sizes/)
+    await userEvent.type(screen.getByRole('textbox', { name: 'Search files' }), 'nested')
+    await screen.findByRole('grid', { name: 'Search results' })
+    await showsSize('Nested', '90 B')
+    expect(server.count('GET', /^\/nodes\/sizes/)).toBe(asked)
+  })
+
+  it('orders folders by size', async () => {
+    await server.addFile('big.txt', 'x'.repeat(500), (await server.addFolder('Zoo')).id)
+    const { grid } = await openGrid()
+    await showsSize('Zoo', '500 B')
+    // The narrow layout of the test hides the header.
+    const header = within(grid).getByRole('button', { name: 'Size', hidden: true })
+    fireEvent.click(header)
+    fireEvent.click(header)
+    expect(labels(grid).slice(0, 2)).toEqual(['Zoo', 'Folder'])
+  })
+
+  it('keeps the list usable when sizes cannot be loaded', async () => {
+    server.fail('GET', /^\/nodes\/sizes/, { status: 500, code: 'internal' })
+    const { grid } = await openGrid()
+    await waitFor(() => expect(server.count('GET', /^\/nodes\/sizes/)).toBe(1))
+    expect(labels(grid)).toEqual(['Folder', 'alpha.txt', 'beta.txt'])
+  })
+})
+
 describe('changes from elsewhere', () => {
   it('does not overwrite a description that another device saved while typing', async () => {
     const { grid } = await openGrid()

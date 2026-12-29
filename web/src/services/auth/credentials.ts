@@ -11,6 +11,7 @@ import type {
 import {
   createPasswordKeys,
   CryptoError,
+  DecryptionError,
   deriveRecoveryKeys,
   equalBytes,
   formatRecoveryKey,
@@ -173,6 +174,16 @@ export async function prepareRotation(password: string): Promise<PreparedRotatio
 
 const RESEAL_BATCH = 64
 
+/** Keeps an envelope that the old key cannot open, because one damaged item must not block the rotation. */
+async function resealOrKeep(from: VaultKey, to: VaultKey, envelope: string, userId: string, id: string): Promise<string> {
+  try {
+    return toBase64Url(await resealNodeKey(from, to, fromBase64Url(envelope), userId, id))
+  } catch (error) {
+    if (error instanceof DecryptionError) return envelope
+    throw error
+  }
+}
+
 async function resealNodes(
   nodes: NodeKeyEnvelope[],
   from: VaultKey,
@@ -184,7 +195,7 @@ async function resealNodes(
   for (let start = 0; start < nodes.length; start += RESEAL_BATCH) {
     const batch = nodes.slice(start, start + RESEAL_BATCH).map(async ({ id, key_envelope }) => ({
       id,
-      key_envelope: toBase64Url(await resealNodeKey(from, to, fromBase64Url(key_envelope), userId, id)),
+      key_envelope: await resealOrKeep(from, to, key_envelope, userId, id),
     }))
     resealed.push(...(await Promise.all(batch)))
     onProgress(resealed.length, nodes.length)
@@ -197,7 +208,9 @@ const ROTATION_ATTEMPTS = 3
 const ROTATION_TIMEOUT = 10 * 60_000
 
 /** Does nothing when the user signed out or changed the account in the meantime. */
-function adoptVault(vault: Vault, fromVersion: number): void {
+async function adoptVault(vault: Vault, fromVersion: number): Promise<void> {
+  // The rotation is already in effect, so a failing key store must not report it as failed.
+  await withKeyStore((store) => store.advanceVaultVersion(vault.userId, vault.vaultVersion)).catch(() => undefined)
   const current = peekVault()
   if (current?.userId === vault.userId && current.vaultVersion === fromVersion) setVault(vault)
 }
@@ -231,7 +244,7 @@ export async function sendRotation(prepared: PreparedRotation, onProgress: Progr
       if (!isCode(error, 'conflict') || attempt === ROTATION_ATTEMPTS) throw error
     }
   }
-  adoptVault(vault, fromVersion)
+  await adoptVault(vault, fromVersion)
 }
 
 /** After a lost answer: finds out whether this rotation was applied, and repeats it if not. */
@@ -248,5 +261,5 @@ export async function resolveRotation(prepared: PreparedRotation, onProgress?: P
     { userId: vault.userId, vaultVersion: vault.vaultVersion, deviceId: device.deviceId },
   )
   if (!equalBytes(applied, vault.vaultKey)) throw new ChangeNotAppliedError()
-  adoptVault(vault, fromVersion)
+  await adoptVault(vault, fromVersion)
 }

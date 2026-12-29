@@ -152,7 +152,9 @@ func New(o Options) (*Client, error) {
 		TLSHandshakeTimeout:   15 * time.Second,
 		ResponseHeaderTimeout: 2 * time.Minute,
 		IdleConnTimeout:       90 * time.Second,
-		ForceAttemptHTTP2:     true,
+		// Keeps a connection for each parallel chunk when HTTP/2 is not available.
+		MaxIdleConnsPerHost: 4,
+		ForceAttemptHTTP2:   true,
 	}
 	return &Client{opts: o, http: &http.Client{
 		Transport: transport,

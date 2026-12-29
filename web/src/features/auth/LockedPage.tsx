@@ -62,6 +62,11 @@ const PROBLEMS: Record<
     message: 'auth.keyChangedMessage',
     advice: 'auth.keyChangedAdvice',
   },
+  'rolled-back': {
+    title: 'auth.rolledBack',
+    message: 'auth.rolledBackMessage',
+    advice: 'auth.rolledBackAdvice',
+  },
   'other-account': {
     title: 'auth.otherAccount',
     message: 'auth.otherAccountMessage',

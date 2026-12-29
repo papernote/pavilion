@@ -40,6 +40,8 @@ type env struct {
 	config string
 	vars   map[string]string
 	slept  []time.Duration
+	// sleeping guards slept, because chunks are sent in parallel.
+	sleeping sync.Mutex
 	// foldCase imitates a case-insensitive filesystem.
 	foldCase bool
 	// onSleep runs whenever the client waits.
@@ -65,6 +67,8 @@ func (e *env) runContext(ctx context.Context, stdin io.Reader, args ...string) o
 		Version: "test", Stdin: stdin, Stdout: &out, Stderr: &errOut, FoldCase: e.foldCase,
 		Getenv: func(k string) string { return e.vars[k] },
 		Sleep: func(ctx context.Context, d time.Duration) error {
+			e.sleeping.Lock()
+			defer e.sleeping.Unlock()
 			e.slept = append(e.slept, d)
 			if e.onSleep != nil {
 				e.onSleep()
