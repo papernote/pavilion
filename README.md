@@ -22,7 +22,7 @@ Open <https://localhost:8443> and accept the certificate warning. For anything b
 
 ## Build from source
 
-Needs Go 1.27, Node.js 22.12 or newer, and GNU make. Node.js is not needed at runtime.
+Needs Go 1.27, Bun 1.5, Node.js 22.12 or newer, and GNU make. Bun and Node.js are not needed at runtime.
 
 ```sh
 make            # bin/pavilion-server and bin/pavilion (CLI)

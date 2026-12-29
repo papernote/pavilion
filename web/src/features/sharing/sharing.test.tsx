@@ -242,8 +242,9 @@ describe('files shared with me', () => {
         : answer
     renderAs(bob, '/shared')
     await userEvent.click(await screen.findByRole('button', { name: 'Actions for note.txt' }, find))
-    const list = screen.getByRole('list', { name: 'Shared with me', hidden: true })
-    expect(list).toHaveTextContent('The server names ada as the sender.')
+    const list = screen.getByRole('table', { name: 'Shared with me', hidden: true })
+    expect(list).toHaveTextContent('Sender (not verified)')
+    expect(screen.getByText('Sender names are not verified.')).toBeInTheDocument()
     expect(list).not.toHaveTextContent('From ada')
 
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Details and sender' }))
@@ -335,11 +336,11 @@ describe('files shared with me', () => {
     await shareWithBob()
     await server.as(ada, () => createLink([item], null))
     renderAs(ada, '/shared?view=by-me')
-    const list = await screen.findByRole('list', { name: 'Shared by me' }, find)
+    const list = await screen.findByRole('table', { name: 'Shared by me' }, find)
     expect(within(list).getByRole('button', { name: 'Revoke report.txt, bob' })).toBeVisible()
     await userEvent.click(within(list).getByRole('button', { name: 'Revoke report.txt, Public link' }))
     await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Revoke link' }))
-    await waitFor(() => expect(within(list).getAllByRole('listitem')).toHaveLength(1))
+    await waitFor(() => expect(within(list).getAllByRole('button').map((revoke) => revoke.getAttribute('aria-label'))).toEqual(['Revoke report.txt, bob']))
   })
 })
 

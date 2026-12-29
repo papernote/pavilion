@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { defaultExpiry, expiryOptions, expiryProblem, expiryTime, hasExpired } from './expiry'
+import { defaultExpiry, expiresSoon, expiryOptions, expiryProblem, expiryTime, hasExpired } from './expiry'
 
 const now = new Date('2026-05-10T12:00:00').getTime()
 const day = 86_400_000
@@ -27,5 +27,12 @@ describe('expiry', () => {
     expect(hasExpired(now, now)).toBe(true)
     expect(hasExpired(now + 1, now)).toBe(false)
     expect(hasExpired(null, now)).toBe(false)
+  })
+
+  it('knows when something expires soon', () => {
+    expect(expiresSoon(now + 3 * day, now)).toBe(true)
+    expect(expiresSoon(now + 4 * day, now)).toBe(false)
+    expect(expiresSoon(now, now)).toBe(false)
+    expect(expiresSoon(null, now)).toBe(false)
   })
 })

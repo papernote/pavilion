@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { darkColors, lightColors } from './tokens'
+import { avatarColors, darkColors, lightColors } from './tokens'
 
 function luminance(hex: string) {
   const channels = [1, 3, 5].map((start) => {
@@ -17,7 +17,7 @@ function contrast(a: string, b: string) {
 describe.each([
   ['light', lightColors],
   ['dark', darkColors],
-])('%s palette', (_name, colors) => {
+] as const)('%s palette', (scheme, colors) => {
   const surfaces = [colors.background, colors.surface, colors.elevated]
 
   it.each(['text', 'textMuted', 'primary', 'danger'] as const)('%s is AA text on every surface', (key) => {
@@ -30,6 +30,12 @@ describe.each([
     expect(contrast(colors.onSecondary, colors.secondary)).toBeGreaterThanOrEqual(4.5)
     expect(contrast(colors.onDanger, colors.danger)).toBeGreaterThanOrEqual(4.5)
     expect(contrast(colors.onDanger, colors.dangerHover)).toBeGreaterThanOrEqual(4.5)
+  })
+
+  it('has visible avatars', () => {
+    for (const color of avatarColors[scheme]) {
+      for (const surface of surfaces) expect(contrast(color, surface)).toBeGreaterThanOrEqual(3)
+    }
   })
 
   it('has visible control borders', () => {

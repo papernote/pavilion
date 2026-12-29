@@ -1,6 +1,6 @@
 # Development
 
-Needs Go 1.27, Node.js 22.12 or newer (CI and Docker use 26), GNU make, and a C compiler for the race detector. Read the [architecture](../architecture/README.md) and the [threat model](../security/threat-model.md) first. Current progress is in [status.md](status.md).
+Needs Go 1.27, Bun 1.5, Node.js 22.12 or newer (CI uses 26), GNU make, and a C compiler for the race detector. Read the [architecture](../architecture/README.md) and the [threat model](../security/threat-model.md) first. Current progress is in [status.md](status.md).
 
 ## Make targets
 
@@ -22,7 +22,7 @@ The version comes from `git describe`; override it with `make VERSION=1.2.3 ...`
 make server
 bin/pavilion-server cert
 PAVILION_TLS_CERT=data/tls/cert.pem PAVILION_TLS_KEY=data/tls/key.pem bin/pavilion-server
-cd web && npm run dev      # in another terminal
+cd web && bun run dev      # in another terminal
 ```
 
 Vite forwards `/api` to `https://localhost:8443`. Set `PAVILION_DEV_SERVER` to the public URL of another server to use that one instead. With `PAVILION_TLS_CERT` and `PAVILION_TLS_KEY` set, Vite serves HTTPS too, which browsers require for any address other than `localhost`. The session cookies need HTTPS or `localhost`. Test security headers and the content security policy against the built application on port 8443, because the Vite server does not send them.
@@ -67,7 +67,7 @@ Users may skip versions when upgrading, so all migrations stay in the binary. Do
 
 1. **Gate:** an independent, qualified human has reviewed the encryption protocol and its implementations. Without this, no release may be called production-ready.
 2. CI is green on the commit; `make lint test vectors` passes.
-3. Base images, Go, npm packages and actions are current: `npm audit`, `govulncheck`.
+3. Base images, Go, web packages and actions are current: `bun audit`, `govulncheck`.
 4. An upgrade from the previous release with real data works, and so does the documented rollback.
 5. Backup and restore work as documented, with the binary and with Docker.
 6. The web application works on desktop and mobile in current Firefox, Chrome and Safari.

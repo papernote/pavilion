@@ -1,32 +1,45 @@
 import LinkIcon from '@mui/icons-material/LinkOutlined'
+import RevokeLinkIcon from '@mui/icons-material/LinkOffOutlined'
 import SharedIcon from '@mui/icons-material/PeopleOutlined'
-import PersonIcon from '@mui/icons-material/PersonOutlined'
+import DeletedUserIcon from '@mui/icons-material/PersonOffOutlined'
+import RevokePersonIcon from '@mui/icons-material/PersonRemoveOutlined'
 import Alert from '@mui/material/Alert'
-import Button from '@mui/material/Button'
+import IconButton from '@mui/material/IconButton'
+import Tooltip from '@mui/material/Tooltip'
 import { useMemo, useState } from 'react'
 import { ListSkeleton } from '@/components/common/Skeletons'
 import { EmptyState, ErrorState } from '@/components/common/StateMessage'
+import { UserAvatar } from '@/components/common/UserAvatar'
+import { CategoryIcon, FileIcon } from '@/components/files/FileIcon'
+import type { FileItem } from '@/features/files/item'
 import { useNodes } from '@/features/files/useNodes'
 import { loadShares } from '@/features/sharing/createShare'
-import { describeShare, shareTarget } from '@/features/sharing/describeShare'
+import { shareTarget } from '@/features/sharing/describeShare'
 import { describeNames } from '@/features/sharing/sharedItems'
 import { useResource } from '@/hooks/useResource'
 import { useT } from '@/i18n'
 import type { Share } from '@/services/api/types'
+import { iconSize } from '@/theme/tokens'
+import { formatBytes } from '@/utils/formatBytes'
 import { RevokeDialog } from './RevokeDialog'
-import { ShareRow, ShareRows } from './ShareRow'
+import { ShareTable, ShareTableRow } from './ShareTable'
+
+function TargetAvatar({ share: { type, recipient } }: { share: Share }) {
+  if (type === 'user' && recipient) return <UserAvatar name={recipient.username} size={iconSize.medium} />
+  const Icon = type === 'link' ? LinkIcon : DeletedUserIcon
+  return <Icon aria-hidden sx={{ fontSize: iconSize.medium, color: 'text.secondary' }} />
+}
 
 export function OutgoingList() {
   const t = useT()
   const { data, error, reload } = useResource(loadShares)
   const { state: nodes } = useNodes({ type: 'view', view: 'all' })
   const [revoking, setRevoking] = useState<Share | null>(null)
-  const names = useMemo(() => new Map(nodes?.items.map(({ id, label }) => [id, label])), [nodes])
+  const items = useMemo(() => new Map(nodes?.items.map((item) => [item.id, item])), [nodes])
 
   // Items in the trash are missing from the list of nodes, and the server does not deliver them.
-  const nameOf = ({ node_ids: ids }: Share) => {
-    const known = ids.flatMap((id) => names.get(id) ?? [])
-    if (known.length > 0) return describeNames([...known, ...Array<string>(ids.length - known.length).fill('')])
+  const nameOf = (ids: readonly string[], known: readonly FileItem[]) => {
+    if (known.length > 0) return describeNames([...known.map(({ label }) => label), ...Array<string>(ids.length - known.length).fill('')])
     return t(nodes?.status === 'ready' ? 'sharing.inTrash' : 'sharing.itemsUnnamed')
   }
 
@@ -48,25 +61,38 @@ export function OutgoingList() {
           {t('sharing.ownLinksOff')}
         </Alert>
       )}
-      <ShareRows label={t('sharing.sharedByMe')}>
-        {data.shares.map((share) => (
-          <ShareRow
-            key={share.id}
-            icon={share.type === 'link' ? <LinkIcon aria-hidden /> : <PersonIcon aria-hidden />}
-            title={nameOf(share)}
-            details={t('sharing.targetAndDetails', { target: shareTarget(share), details: describeShare(share) })}
-            actions={
-              <Button
-                color="error"
-                aria-label={t('sharing.revokeItemFor', { name: nameOf(share), target: shareTarget(share) })}
-                onClick={() => setRevoking(share)}
-              >
-                {t('sharing.revoke')}
-              </Button>
-            }
-          />
-        ))}
-      </ShareRows>
+      <ShareTable label={t('sharing.sharedByMe')} personLabel={t('sharing.sharedWith')}>
+        {data.shares.map((share) => {
+          const known = share.node_ids.flatMap((id) => items.get(id) ?? [])
+          const [item] = known
+          const name = nameOf(share.node_ids, known)
+          const target = shareTarget(share)
+          const size = share.item_count === 1 ? item?.size : undefined
+          return (
+            <ShareTableRow
+              key={share.id}
+              icon={item ? <FileIcon item={item} size={26} /> : <CategoryIcon category="file" size={26} />}
+              name={name}
+              person={{ avatar: <TargetAvatar share={share} />, name: <bdi>{target}</bdi> }}
+              amount={typeof size === 'number' ? formatBytes(size) : t('common.items', { count: share.item_count })}
+              sharedAt={share.created_at}
+              expiresAt={share.expires_at}
+              summary="expiry"
+              actions={
+                <Tooltip title={t(share.type === 'link' ? 'sharing.revokeLink' : 'sharing.stopSharing')}>
+                  <IconButton
+                    aria-label={t('sharing.revokeItemFor', { name, target })}
+                    onClick={() => setRevoking(share)}
+                    sx={{ '&:hover': { color: 'error.main' } }}
+                  >
+                    {share.type === 'link' ? <RevokeLinkIcon /> : <RevokePersonIcon />}
+                  </IconButton>
+                </Tooltip>
+              }
+            />
+          )
+        })}
+      </ShareTable>
       <RevokeDialog share={revoking} onClose={() => setRevoking(null)} onRevoked={reload} />
     </>
   )

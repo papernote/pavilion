@@ -1,9 +1,10 @@
 import DownloadIcon from '@mui/icons-material/FileDownloadOutlined'
+import InfoIcon from '@mui/icons-material/InfoOutlined'
 import SharedIcon from '@mui/icons-material/PeopleOutlined'
+import RemoveIcon from '@mui/icons-material/PlaylistRemoveOutlined'
 import ProblemIcon from '@mui/icons-material/ReportGmailerrorredOutlined'
 import Box from '@mui/material/Box'
 import IconButton from '@mui/material/IconButton'
-import Link from '@mui/material/Link'
 import Tooltip from '@mui/material/Tooltip'
 import { useCallback, useState } from 'react'
 import { ActionMenuButton } from '@/components/common/ActionMenu'
@@ -13,26 +14,28 @@ import { useNotify } from '@/components/common/notifications'
 import { PreviewDialog } from '@/components/common/PreviewDialog'
 import { ListSkeleton } from '@/components/common/Skeletons'
 import { EmptyState, ErrorState } from '@/components/common/StateMessage'
+import { UserAvatar } from '@/components/common/UserAvatar'
 import { FileIcon } from '@/components/files/FileIcon'
 import { ZipDownloadIcon } from '@/components/files/ZipDownloadIcon'
 import { downloadQueue } from '@/features/downloads/downloadQueue'
 import type { Downloadable } from '@/features/downloads/targets'
 import { describeError, UserError } from '@/features/files/errors'
-import { describeExpiry } from '@/features/sharing/describeShare'
 import { type IncomingEntry, type IncomingProblem, loadIncomingShares, loadSharedItems } from '@/features/sharing/incomingShares'
 import { childrenOf, describeNames, sharedArchive } from '@/features/sharing/sharedItems'
+import { useIsMobile } from '@/hooks/useIsMobile'
 import { useResource } from '@/hooks/useResource'
 import { useRetained } from '@/hooks/useRetained'
 import { type PlainMessageKey, type Translate, useT } from '@/i18n'
 import { Trans } from '@/i18n/Trans'
 import { api } from '@/services/api/client'
 import { useVault } from '@/services/vault/session'
+import { iconSize } from '@/theme/tokens'
 import { explained } from '@/utils/explained'
 import { cleanText } from '@/utils/foreignText'
 import { formatBytes } from '@/utils/formatBytes'
 import { IncomingDetails } from './IncomingDetails'
 import { SharedBrowser, SharedPreview } from './SharedBrowser'
-import { ShareRow, ShareRows } from './ShareRow'
+import { ShareTable, ShareTableRow } from './ShareTable'
 
 const PROBLEMS: Record<IncomingProblem, PlainMessageKey> = {
   'not-authentic': 'sharing.notAuthentic',
@@ -77,6 +80,7 @@ export function IncomingList() {
   const t = useT()
   const vault = useVault()
   const notify = useNotify()
+  const isMobile = useIsMobile()
   const load = useCallback((signal: AbortSignal) => loadIncomingShares(vault, signal), [vault])
   const { data, error, reload } = useResource(load)
   const [viewing, setViewing] = useState<IncomingEntry | null>(null)
@@ -109,68 +113,59 @@ export function IncomingList() {
     )
   }
 
+  const renderEntry = (entry: IncomingEntry) => {
+    const { share, opened } = entry
+    const readable = typeof opened !== 'string'
+    const single = singleFile(entry)
+    const [root] = rootsOf(entry)
+    const name = nameOf(t, entry)
+    const startDownload = () => download(single ? single.file : packAll(entry))
+    const downloadLabel = t(single ? 'common.download' : 'sharing.downloadAsZip')
+    const downloadIcon = single ? <DownloadIcon /> : <ZipDownloadIcon />
+    return (
+      <ShareTableRow
+        key={share.id}
+        icon={root ? <FileIcon item={root.item} size={26} /> : <ProblemIcon aria-hidden color="error" />}
+        name={name}
+        {...(readable && { onOpen: () => setViewing(entry) })}
+        person={{
+          avatar: <UserAvatar name={share.owner.username} size={iconSize.medium} />,
+          name: <ForeignText>{share.owner.username}</ForeignText>,
+        }}
+        amount={single ? formatBytes(single.file.size) : t('sharing.fileCount', { count: share.file_count })}
+        sharedAt={share.created_at}
+        expiresAt={share.expires_at}
+        summary="amount"
+        problem={readable ? undefined : t(PROBLEMS[opened])}
+        actions={
+          <>
+            {readable && !isMobile && (
+              <Tooltip title={downloadLabel}>
+                <IconButton aria-label={t('sharing.downloadItem', { name })} onClick={startDownload}>
+                  {downloadIcon}
+                </IconButton>
+              </Tooltip>
+            )}
+            <ActionMenuButton
+              label={t('common.actionsFor', { name })}
+              title={name}
+              actions={[
+                ...(readable && isMobile ? [{ id: 'download', label: downloadLabel, icon: downloadIcon, onSelect: startDownload }] : []),
+                { id: 'details', label: t('sharing.detailsAndSender'), icon: <InfoIcon />, onSelect: () => setDetails(entry) },
+                { id: 'remove', label: t('sharing.removeFromList'), icon: <RemoveIcon />, destructive: true, onSelect: () => setRemoving(entry) },
+              ]}
+            />
+          </>
+        }
+      />
+    )
+  }
+
   return (
     <>
-      <ShareRows label={t('sharing.sharedWithMe')}>
-        {data.map((entry) => {
-          const { share, opened } = entry
-          const readable = typeof opened !== 'string'
-          const single = singleFile(entry)
-          const [root] = rootsOf(entry)
-          const name = nameOf(t, entry)
-          const expiry = describeExpiry(share.expires_at)
-          return (
-            <ShareRow
-              key={share.id}
-              icon={root ? <FileIcon item={root.item} size={28} /> : <ProblemIcon aria-hidden color="error" />}
-              title={
-                readable ? (
-                  <Link
-                    component="button"
-                    type="button"
-                    color="inherit"
-                    onClick={() => setViewing(entry)}
-                    sx={{ font: 'inherit', textAlign: 'left', overflowWrap: 'anywhere', minHeight: { xs: 44, md: 0 } }}
-                  >
-                    <ForeignText maxLength={255}>{name}</ForeignText>
-                  </Link>
-                ) : (
-                  name
-                )
-              }
-              details={
-                <>
-                  <Trans id="sharing.senderClaim" values={{ name: <ForeignText>{share.owner.username}</ForeignText> }} />{' '}
-                  {typeof opened === 'string'
-                    ? t(PROBLEMS[opened])
-                    : single
-                      ? t('sharing.sizeAndExpiry', { size: formatBytes(single.file.size), expiry })
-                      : t('sharing.filesAndExpiry', { count: share.file_count, expiry })}
-                </>
-              }
-              actions={
-                <>
-                  {readable && (
-                    <Tooltip title={t(single ? 'common.download' : 'sharing.downloadAsZip')}>
-                      <IconButton aria-label={t('sharing.downloadItem', { name })} onClick={() => download(single ? single.file : packAll(entry))}>
-                        {single ? <DownloadIcon /> : <ZipDownloadIcon />}
-                      </IconButton>
-                    </Tooltip>
-                  )}
-                  <ActionMenuButton
-                    label={t('common.actionsFor', { name })}
-                    title={name}
-                    actions={[
-                      { id: 'details', label: t('sharing.detailsAndSender'), onSelect: () => setDetails(entry) },
-                      { id: 'remove', label: t('sharing.removeFromList'), destructive: true, onSelect: () => setRemoving(entry) },
-                    ]}
-                  />
-                </>
-              }
-            />
-          )
-        })}
-      </ShareRows>
+      <ShareTable label={t('sharing.sharedWithMe')} personLabel={t('sharing.senderColumn')} narrowNote={t('sharing.sendersUnverified')}>
+        {data.map(renderEntry)}
+      </ShareTable>
       {viewing &&
         (viewedFile ? (
           <SharedPreview entry={viewedFile} onDownload={download} onClose={() => setViewing(null)} />

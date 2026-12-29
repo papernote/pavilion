@@ -1,6 +1,7 @@
 import { t } from '@/i18n'
 
 const DAY = 86_400_000
+const SOON_DAYS = 3
 const PRESETS = [1, 7, 30, 90, 365]
 
 export interface Expiry {
@@ -43,3 +44,6 @@ export function expiryProblem(expiry: Expiry, maxDays = 0, now = Date.now()): st
 }
 
 export const hasExpired = (expiresAt: number | null, now = Date.now()) => expiresAt !== null && expiresAt <= now
+
+export const expiresSoon = (expiresAt: number | null, now = Date.now()) =>
+  expiresAt !== null && expiresAt > now && expiresAt <= now + SOON_DAYS * DAY

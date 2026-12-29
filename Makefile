@@ -16,11 +16,12 @@ all: web build
 
 build: server cli
 
-web/node_modules/.package-lock.json: web/package.json web/package-lock.json
-	cd web && npm ci
+web/node_modules/.installed: web/package.json web/bun.lock web/bunfig.toml
+	cd web && bun install --frozen-lockfile
+	touch $@
 
-web: web/node_modules/.package-lock.json
-	cd web && npm run build
+web: web/node_modules/.installed
+	cd web && bun run build
 
 server:
 	$(GO_BUILD) -o bin/pavilion-server ./server/cmd/pavilion
@@ -33,19 +34,19 @@ test: test-go test-web
 test-go:
 	go test -race $(GO_PACKAGES)
 
-test-web: web/node_modules/.package-lock.json
-	cd web && npm test
+test-web: web/node_modules/.installed
+	cd web && bun run test
 
-lint: web/node_modules/.package-lock.json
+lint: web/node_modules/.installed
 	@files=$$(gofmt -l server cli); test -z "$$files" || { echo "gofmt needed:"; echo "$$files"; exit 1; }
 	go vet $(GO_PACKAGES)
-	cd web && npm run typecheck && npm run lint
+	cd web && bun run typecheck && bun run lint
 
-vectors: web/node_modules/.package-lock.json
+vectors: web/node_modules/.installed
 	rm -rf $(INTEROP_DIR) && mkdir -p $(INTEROP_DIR)
 	go test ./cli/internal/crypto -count=1
 	go test ./cli/internal/crypto -run TestInteropWrite -count=1 -interop-out=$(INTEROP_DIR)/go.json
-	cd web && PAVILION_INTEROP_IN=$(INTEROP_DIR)/go.json PAVILION_INTEROP_OUT=$(INTEROP_DIR)/ts.json npx vitest run src/services/crypto
+	cd web && PAVILION_INTEROP_IN=$(INTEROP_DIR)/go.json PAVILION_INTEROP_OUT=$(INTEROP_DIR)/ts.json bunx vitest run src/services/crypto
 	go test ./cli/internal/crypto -run TestInteropOpen -count=1 -interop-in=$(INTEROP_DIR)/ts.json
 
 release: web
