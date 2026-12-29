@@ -1,0 +1,36 @@
+import AdminIcon from '@mui/icons-material/AdminPanelSettingsOutlined'
+import TrashIcon from '@mui/icons-material/DeleteOutlined'
+import FilesIcon from '@mui/icons-material/FolderOutlined'
+import SharedIcon from '@mui/icons-material/PeopleOutlined'
+import RecentIcon from '@mui/icons-material/ScheduleOutlined'
+import SettingsIcon from '@mui/icons-material/SettingsOutlined'
+import StarredIcon from '@mui/icons-material/StarBorderOutlined'
+import type { SvgIconProps } from '@mui/material/SvgIcon'
+import type { ComponentType } from 'react'
+import { paths } from '@/app/paths'
+import type { SessionUser } from '@/app/session'
+import type { PlainMessageKey } from '@/i18n'
+
+export interface NavItem {
+  label: PlainMessageKey
+  shortLabel?: PlainMessageKey
+  to: string
+  icon: ComponentType<SvgIconProps>
+}
+
+const files: NavItem = { label: 'app.navFiles', shortLabel: 'app.navFilesShort', to: paths.files, icon: FilesIcon }
+const shared: NavItem = { label: 'app.navShared', to: paths.shared, icon: SharedIcon }
+const recent: NavItem = { label: 'app.navRecent', to: paths.recent, icon: RecentIcon }
+const starred: NavItem = { label: 'app.navStarred', to: paths.starred, icon: StarredIcon }
+const trash: NavItem = { label: 'app.navTrash', to: paths.trash, icon: TrashIcon }
+const settings: NavItem = { label: 'common.settings', to: paths.settings, icon: SettingsIcon }
+const admin: NavItem = { label: 'app.navAdmin', to: paths.admin, icon: AdminIcon }
+
+export const primaryNavItems = [files, shared, recent, starred, trash]
+export const bottomNavItems = [files, shared, recent, starred]
+
+export const secondaryNavItems = (role: SessionUser['role']) => (role === 'admin' ? [settings, admin] : [settings])
+
+export function isActive(item: NavItem, pathname: string) {
+  return pathname === item.to || pathname.startsWith(`${item.to}/`)
+}

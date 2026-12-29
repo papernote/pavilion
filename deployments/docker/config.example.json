@@ -1,0 +1,10 @@
+{
+  "listen": "0.0.0.0:8443",
+  "tls_cert": "/certs/cert.pem",
+  "tls_key": "/certs/key.pem",
+  "database_path": "/data/db/pavilion.db",
+  "storage_path": "/data/files/objects",
+  "uploads_path": "/data/files/uploads",
+  "backup_path": "/data/backups",
+  "log_path": "/data/logs/pavilion.log"
+}

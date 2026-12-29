@@ -1,0 +1,429 @@
+import type { Kdf } from '@/services/crypto'
+
+/** Base64url without padding. */
+export type EncodedBytes = string
+/** Unix milliseconds. */
+export type Timestamp = number
+
+export type { Kdf }
+
+export type Role = 'admin' | 'user'
+
+export interface User {
+  id: string
+  username: string
+  role: Role
+  /** 0 means unlimited. */
+  quota_bytes: number
+  used_bytes: number
+}
+
+export interface Device {
+  id: string
+  name: string
+  kind: 'web' | 'cli'
+  public_key: EncodedBytes
+  created_at: Timestamp
+  last_seen_at: Timestamp
+  last_ip: string
+  current: boolean
+}
+
+export interface NewDevice {
+  id: string
+  name: string
+  public_key: EncodedBytes
+  envelope: EncodedBytes
+}
+
+export interface SessionVault {
+  version: number
+  kdf: Kdf
+  password_envelope: EncodedBytes
+  /** Empty while the session has no device. */
+  device_envelope: EncodedBytes
+  account_private_envelope: EncodedBytes
+}
+
+export interface Session {
+  user: User
+  csrf_token: string
+  account_public_key: EncodedBytes
+  device: Device | null
+  /** Null without a device, unless this answer follows a proof of the password. */
+  vault: SessionVault | null
+}
+
+export interface Content {
+  id: string
+  encrypted_size: number
+  chunk_size: number
+  chunk_count: number
+  key_envelope: EncodedBytes
+  manifest_envelope: EncodedBytes
+}
+
+export interface Node {
+  id: string
+  parent_id: string | null
+  kind: 'file' | 'folder'
+  key_envelope: EncodedBytes
+  meta_envelope: EncodedBytes
+  content: Content | null
+  starred: boolean
+  revision: number
+  created_at: Timestamp
+  updated_at: Timestamp
+  trashed_at: Timestamp | null
+}
+
+export interface Share {
+  id: string
+  /** The shared items whose folder is not part of the share. */
+  node_ids: string[]
+  item_count: number
+  type: 'user' | 'link'
+  recipient: { id: string; username: string } | null
+  created_at: Timestamp
+  expires_at: Timestamp | null
+}
+
+export interface AccountEvent {
+  id: string | number
+  at: Timestamp
+  user_id: string | null
+  username: string | null
+  type: string
+  ip: string
+  detail: string
+}
+
+export interface ServerStatus {
+  initialized: boolean
+  registration_open: boolean
+  version: string
+}
+
+export interface PreloginResponse {
+  kdf: Kdf
+}
+
+export interface RegisterRequest {
+  user_id: string
+  username: string
+  setup_token?: string
+  invite?: string
+  kdf: Kdf
+  auth_key: EncodedBytes
+  vault_password_envelope: EncodedBytes
+  vault_recovery_envelope: EncodedBytes
+  recovery_auth: EncodedBytes
+  account_public_key: EncodedBytes
+  account_private_envelope: EncodedBytes
+  device: NewDevice
+}
+
+export interface LoginRequest {
+  username: string
+  auth_key: EncodedBytes
+  /** Only for accounts with two-factor sign-in. */
+  totp_code?: string
+}
+
+export interface PasskeyChallenge {
+  challenge_id: string
+  options: unknown
+}
+
+export interface RecoveryStartResponse {
+  recovery_token: string
+  user_id: string
+  vault_version: number
+  vault_recovery_envelope: EncodedBytes
+  account_public_key: EncodedBytes
+  account_private_envelope: EncodedBytes
+}
+
+export interface RecoveryFinishRequest {
+  recovery_token: string
+  vault_version: number
+  kdf: Kdf
+  auth_key: EncodedBytes
+  vault_password_envelope: EncodedBytes
+  vault_recovery_envelope: EncodedBytes
+  recovery_auth: EncodedBytes
+  device: NewDevice
+}
+
+export interface ChangePasswordRequest {
+  current_auth_key: EncodedBytes
+  vault_version: number
+  kdf: Kdf
+  auth_key: EncodedBytes
+  vault_password_envelope: EncodedBytes
+}
+
+export interface ReplaceRecoveryRequest {
+  current_auth_key: EncodedBytes
+  vault_version: number
+  vault_recovery_envelope: EncodedBytes
+  recovery_auth: EncodedBytes
+}
+
+export interface AccountSession {
+  id: string
+  created_at: Timestamp
+  last_seen_at: Timestamp
+  ip: string
+  user_agent: string
+  current: boolean
+}
+
+export interface Passkey {
+  id: string
+  name: string
+  created_at: Timestamp
+  last_used_at: Timestamp | null
+}
+
+export interface AddDeviceRequest {
+  current_auth_key: EncodedBytes
+  vault_version: number
+  device: NewDevice
+}
+
+export interface EnableTotpRequest {
+  current_auth_key: EncodedBytes
+  secret: EncodedBytes
+  code: string
+}
+
+export interface NodeKeyEnvelope {
+  id: string
+  key_envelope: EncodedBytes
+}
+
+export interface VaultKeysResponse {
+  version: number
+  /** Includes trashed nodes. */
+  nodes: NodeKeyEnvelope[]
+}
+
+export interface RotateVaultRequest {
+  current_auth_key: EncodedBytes
+  from_version: number
+  nodes: NodeKeyEnvelope[]
+  device_envelope: EncodedBytes
+  kdf: Kdf
+  auth_key: EncodedBytes
+  vault_password_envelope: EncodedBytes
+  vault_recovery_envelope: EncodedBytes
+  recovery_auth: EncodedBytes
+  account_private_envelope: EncodedBytes
+}
+
+export type NodeView = 'recent' | 'starred' | 'trash' | 'all'
+
+export interface NodesResponse {
+  nodes: Node[]
+}
+
+export interface CreateFolderRequest {
+  id: string
+  parent_id: string | null
+  vault_version: number
+  key_envelope: EncodedBytes
+  meta_envelope: EncodedBytes
+}
+
+export interface PatchNodeRequest {
+  revision: number
+  meta_envelope?: EncodedBytes
+  /** Null moves to the root; leave it out to keep the parent. */
+  parent_id?: string | null
+  starred?: boolean
+}
+
+export interface CopyNodeRequest {
+  id: string
+  parent_id: string | null
+  content_id: string
+  vault_version: number
+  key_envelope: EncodedBytes
+  meta_envelope: EncodedBytes
+  content_key_envelope: EncodedBytes
+}
+
+export interface CreateUploadRequest {
+  content_id: string
+  node_id: string
+  parent_id: string | null
+  chunk_size: number
+  chunk_count: number
+  encrypted_size: number
+}
+
+export interface Upload extends CreateUploadRequest {
+  received: number[]
+  expires_at: Timestamp
+}
+
+export interface CommitUploadRequest {
+  records_root: EncodedBytes
+  /** For new nodes, together with vault_version. */
+  key_envelope?: EncodedBytes
+  vault_version?: number
+  meta_envelope: EncodedBytes
+  content_key_envelope: EncodedBytes
+  manifest_envelope: EncodedBytes
+  /** For existing nodes. */
+  revision?: number
+}
+
+export interface LinkPolicy {
+  enabled: boolean
+  /** 0 means no limit. */
+  max_ttl_days: number
+}
+
+export interface SharesResponse {
+  shares: Share[]
+  link_policy: LinkPolicy
+}
+
+export interface UserLookup {
+  id: string
+  username: string
+  public_key: EncodedBytes
+}
+
+export interface CreateShareRequest {
+  id: string
+  type: Share['type']
+  recipient_id?: string
+  envelope: EncodedBytes
+  items: { node_id: string; key_envelope: EncodedBytes }[]
+  expires_at?: Timestamp
+}
+
+export interface SharedItem {
+  node_id: string
+  /** Null unless the folder is part of the share. */
+  parent_id: string | null
+  kind: Node['kind']
+  key_envelope: EncodedBytes
+  meta_envelope: EncodedBytes
+  content: Content | null
+}
+
+export interface IncomingShare {
+  id: string
+  owner: UserLookup
+  envelope: EncodedBytes
+  /** The list of shares holds only the top level; a single share holds everything. */
+  items: SharedItem[]
+  file_count: number
+  created_at: Timestamp
+  expires_at: Timestamp | null
+}
+
+export interface PublicShare {
+  id: string
+  envelope: EncodedBytes
+  items: SharedItem[]
+  expires_at: Timestamp | null
+}
+
+export type TokenScope =
+  'files:read' | 'files:write' | 'files:delete' | 'folders:write' | 'shares:read' | 'shares:write'
+
+export interface Token {
+  id: string
+  name: string
+  scopes: TokenScope[]
+  created_at: Timestamp
+  expires_at: Timestamp | null
+  last_used_at: Timestamp | null
+  device_id: string | null
+  user: { id: string; username: string }
+}
+
+export interface TokensResponse {
+  external_api_enabled: boolean
+  tokens: Token[]
+}
+
+export interface CreateTokenRequest {
+  name: string
+  scopes: TokenScope[]
+  expires_at?: Timestamp
+}
+
+export interface CreatedToken {
+  token: Token
+  secret: string
+}
+
+export interface AdminStatus {
+  version: string
+  go_version: string
+  uptime_seconds: number
+  schema_version: number
+  users: number
+  nodes: number
+  stored_bytes: number
+  disk_free_bytes: number
+  disk_total_bytes: number
+  tls_not_after: Timestamp | null
+}
+
+export interface AdminUser extends User {
+  disabled: boolean
+  created_at: Timestamp
+  last_login_at: Timestamp | null
+}
+
+export interface Invite {
+  id: string
+  created_by: string
+  created_at: Timestamp
+  expires_at: Timestamp | null
+  /** Username of the account created with it. */
+  used_by: string | null
+}
+
+export interface CreatedInvite {
+  id: string
+  code: string
+  expires_at: Timestamp | null
+}
+
+export interface ServerSettings {
+  external_api_enabled: boolean
+  registration_open: boolean
+  public_links_enabled: boolean
+  max_link_ttl_days: number
+  default_quota_bytes: number
+  max_file_bytes: number
+  backup_interval_hours: number
+  backup_keep: number
+}
+
+export interface ApiUsage {
+  days: { day: string; requests: number; denied: number }[]
+  recent: {
+    at: Timestamp
+    token_id: string | null
+    username: string | null
+    method: string
+    route: string
+    status: number
+    ip: string
+  }[]
+}
+
+export interface Backup {
+  name: string
+  size: number
+  created_at: Timestamp
+}

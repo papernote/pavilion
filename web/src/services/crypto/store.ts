@@ -1,0 +1,300 @@
+import { equalBytes, type Bytes } from './bytes'
+import { assertId } from './contexts'
+import { AccountNameMismatchError, CryptoError, FormatError, PinnedKeyMismatchError } from './errors'
+import type { DeviceKeyPair } from './keyPairs'
+import type { UploadState } from './upload'
+
+const DATABASE = 'pavilion-keys'
+const STORES = ['devices', 'accountPins', 'uploads', 'chunkHashes'] as const
+type StoreName = (typeof STORES)[number]
+
+export interface StoredDevice {
+  deviceId: string
+  keyPair: DeviceKeyPair
+}
+
+interface DeviceRecord {
+  userId: string
+  active?: StoredDevice
+  candidate?: StoredDevice
+}
+
+interface PinRecord {
+  userId: string
+  publicKey: Bytes
+  /** Missing until the account is proven to be the user's own. */
+  username?: string
+}
+
+interface ChunkHashRecord {
+  userId: string
+  contentId: string
+  index: number
+  hash: Bytes
+  /** Sealed under the node key. */
+  plaintextHash?: Bytes
+}
+
+function request<T>(pending: IDBRequest<T>): Promise<T> {
+  return new Promise((resolve, reject) => {
+    pending.onsuccess = () => resolve(pending.result)
+    pending.onerror = () => reject(pending.error ?? new CryptoError('Key store request failed'))
+  })
+}
+
+// An array sorts after every number, so this covers all indexes of one upload.
+const hashRange = (userId: string, contentId: string) =>
+  IDBKeyRange.bound([userId, contentId], [userId, contentId, []])
+
+const userRange = (userId: string) => IDBKeyRange.bound([userId], [userId, []])
+
+function checkNameConflict(pins: PinRecord[], userId: string, username: string): void {
+  const conflicts = pins.some((pin) =>
+    pin.userId === userId ? pin.username !== undefined && pin.username !== username : pin.username === username,
+  )
+  if (conflicts) throw new AccountNameMismatchError()
+}
+
+function checkDevice({ deviceId, keyPair }: StoredDevice): StoredDevice {
+  if (keyPair.keys.privateKey.extractable) {
+    throw new CryptoError('Device private key must not be extractable')
+  }
+  return { deviceId: assertId(deviceId), keyPair }
+}
+
+export class KeyStore {
+  private readonly database: IDBDatabase
+
+  private constructor(database: IDBDatabase) {
+    this.database = database
+  }
+
+  static async open(): Promise<KeyStore> {
+    const opening = indexedDB.open(DATABASE, 1)
+    opening.onupgradeneeded = () => {
+      const database = opening.result
+      database.createObjectStore('devices', { keyPath: 'userId' })
+      database.createObjectStore('accountPins', { keyPath: 'userId' })
+      database.createObjectStore('uploads', { keyPath: ['userId', 'contentId'] })
+      database.createObjectStore('chunkHashes', { keyPath: ['userId', 'contentId', 'index'] })
+    }
+    const database = await request(opening)
+    database.onversionchange = () => database.close()
+    return new KeyStore(database)
+  }
+
+  close(): void {
+    this.database.close()
+  }
+
+  private async run<T>(
+    names: readonly StoreName[],
+    mode: IDBTransactionMode,
+    work: (store: (name: StoreName) => IDBObjectStore) => Promise<T>,
+  ): Promise<T> {
+    const transaction = this.database.transaction(names, mode, { durability: 'strict' })
+    const committed = new Promise<void>((resolve, reject) => {
+      transaction.oncomplete = () => resolve()
+      transaction.onabort = () =>
+        reject(transaction.error ?? new CryptoError('Key store transaction aborted'))
+    })
+    committed.catch(() => undefined)
+    try {
+      const result = await work((name) => transaction.objectStore(name))
+      await committed
+      return result
+    } catch (error) {
+      try {
+        transaction.abort()
+      } catch {
+        // The transaction has already finished.
+      }
+      throw error
+    }
+  }
+
+  async findDevice(userId: string, deviceId: string): Promise<StoredDevice | null> {
+    const record = await this.run(['devices'], 'readonly', (store) =>
+      request(store('devices').get(userId) as IDBRequest<DeviceRecord | undefined>),
+    )
+    return [record?.active, record?.candidate].find((device) => device?.deviceId === deviceId) ?? null
+  }
+
+  private updateDevice(
+    userId: string,
+    update: (record: DeviceRecord) => DeviceRecord,
+  ): Promise<void> {
+    return this.run(['devices'], 'readwrite', async (store) => {
+      const devices = store('devices')
+      const found = await request(devices.get(userId) as IDBRequest<DeviceRecord | undefined>)
+      await request(devices.put(update(found ?? { userId })))
+    })
+  }
+
+  /** Never replaces the active key pair. */
+  async saveCandidateDevice(userId: string, device: StoredDevice): Promise<void> {
+    assertId(userId)
+    const candidate = checkDevice(device)
+    await this.updateDevice(userId, (record) => ({ ...record, candidate }))
+  }
+
+  /** Call once the server is known to have accepted the candidate device. */
+  async activateDevice(userId: string, deviceId: string): Promise<void> {
+    await this.updateDevice(userId, ({ active, candidate, ...record }) => {
+      if (candidate?.deviceId === deviceId) return { ...record, active: candidate }
+      if (active?.deviceId === deviceId) return { ...record, active, ...(candidate && { candidate }) }
+      throw new CryptoError('Unknown device')
+    })
+  }
+
+  async getPinnedAccountKey(userId: string): Promise<Bytes | null> {
+    const pin = await this.run(['accountPins'], 'readonly', (store) =>
+      request(store('accountPins').get(userId) as IDBRequest<PinRecord | undefined>),
+    )
+    return pin?.publicKey ?? null
+  }
+
+  async pinAccountKey(userId: string, publicKey: Bytes): Promise<void> {
+    assertId(userId)
+    if (publicKey.length !== 65) throw new FormatError('Invalid public key')
+    await this.run(['accountPins'], 'readwrite', async (store) => {
+      const pins = store('accountPins')
+      const pin = await request(pins.get(userId) as IDBRequest<PinRecord | undefined>)
+      if (pin && !equalBytes(pin.publicKey, publicKey)) {
+        throw new PinnedKeyMismatchError('A different account key is already pinned')
+      }
+      await request(pins.put({ ...pin, userId, publicKey } satisfies PinRecord))
+    })
+  }
+
+  private readPins(): Promise<PinRecord[]> {
+    return this.run(['accountPins'], 'readonly', (store) =>
+      request(store('accountPins').getAll() as IDBRequest<PinRecord[]>),
+    )
+  }
+
+  /** Whether this browser ever tied a username to an account. */
+  async knowsAccount(): Promise<boolean> {
+    return (await this.readPins()).some(({ username }) => username !== undefined)
+  }
+
+  /** Throws for a name or ID known from another account; false means that nothing ties the name to this account yet. */
+  async checkAccountName(userId: string, username: string): Promise<boolean> {
+    const pins = await this.readPins()
+    checkNameConflict(pins, userId, username)
+    return pins.some((pin) => pin.userId === userId && pin.username === username)
+  }
+
+  /** Ties the username to a pinned account; only registration and account recovery may take over a name. */
+  async nameAccount(userId: string, username: string, takeOver = false): Promise<void> {
+    await this.run(['accountPins'], 'readwrite', async (store) => {
+      const pins = store('accountPins')
+      const known = await request(pins.getAll() as IDBRequest<PinRecord[]>)
+      if (!known.some((pin) => pin.userId === userId)) throw new CryptoError('Unknown account')
+      if (!takeOver) checkNameConflict(known, userId, username)
+      for (const { userId: id, publicKey, username: name } of known) {
+        if (id === userId) await request(pins.put({ userId, publicKey, username } satisfies PinRecord))
+        else if (name === username) await request(pins.put({ userId: id, publicKey } satisfies PinRecord))
+      }
+    })
+  }
+
+  async saveUpload(state: UploadState): Promise<void> {
+    // Copied field by field so that no plaintext key or file name can slip in.
+    const record: UploadState = {
+      userId: assertId(state.userId),
+      contentId: assertId(state.contentId),
+      nodeId: assertId(state.nodeId),
+      vaultVersion: state.vaultVersion,
+      chunkSize: state.chunkSize,
+      sourceSize: state.sourceSize,
+      sourceModified: state.sourceModified,
+      nodeKeyEnvelope: state.nodeKeyEnvelope,
+      contentKeyEnvelope: state.contentKeyEnvelope,
+      ...(state.replaced && {
+        replaced: {
+          id: assertId(state.replaced.id),
+          parentId: state.replaced.parentId === null ? null : assertId(state.replaced.parentId),
+          contentId: assertId(state.replaced.contentId),
+        },
+      }),
+    }
+    await this.run(['uploads'], 'readwrite', (store) => request(store('uploads').put(record)))
+  }
+
+  async listUploads(userId: string): Promise<UploadState[]> {
+    return this.run(['uploads'], 'readonly', (store) =>
+      request(store('uploads').getAll(userRange(userId)) as IDBRequest<UploadState[]>),
+    )
+  }
+
+  /** Call after the server acknowledged the record with this hash. */
+  async saveChunkHash(
+    userId: string,
+    contentId: string,
+    index: number,
+    hash: Bytes,
+    plaintextHash?: Bytes,
+  ): Promise<void> {
+    if (hash.length !== 32) throw new FormatError('Invalid chunk hash')
+    await this.run(['uploads', 'chunkHashes'], 'readwrite', async (store) => {
+      if (!(await request(store('uploads').get([userId, contentId])))) {
+        throw new CryptoError('Unknown upload')
+      }
+      const record: ChunkHashRecord = { userId, contentId, index, hash, ...(plaintextHash && { plaintextHash }) }
+      await request(store('chunkHashes').put(record))
+    })
+  }
+
+  private chunkRecords(userId: string, contentId: string): Promise<ChunkHashRecord[]> {
+    return this.run(['chunkHashes'], 'readonly', (store) =>
+      request(
+        store('chunkHashes').getAll(hashRange(userId, contentId)) as IDBRequest<ChunkHashRecord[]>,
+      ),
+    )
+  }
+
+  async getChunkHashes(userId: string, contentId: string): Promise<Map<number, Bytes>> {
+    const records = await this.chunkRecords(userId, contentId)
+    return new Map(records.map(({ index, hash }) => [index, hash]))
+  }
+
+  /** The sealed hashes of what each acknowledged chunk contained. */
+  async getPlaintextHashes(userId: string, contentId: string): Promise<Map<number, Bytes>> {
+    const records = await this.chunkRecords(userId, contentId)
+    return new Map(records.flatMap(({ index, plaintextHash }) => (plaintextHash ? [[index, plaintextHash] as const] : [])))
+  }
+
+  async deleteUpload(userId: string, contentId: string): Promise<void> {
+    await this.run(['uploads', 'chunkHashes'], 'readwrite', async (store) => {
+      await request(store('uploads').delete([userId, contentId]))
+      await request(store('chunkHashes').delete(hashRange(userId, contentId)))
+    })
+  }
+
+  /** Destroys the device key; the user then needs the password or the recovery key. */
+  async forgetUser(userId: string): Promise<void> {
+    await this.run(STORES, 'readwrite', async (store) => {
+      await request(store('devices').delete(userId))
+      await request(store('accountPins').delete(userId))
+      await request(store('uploads').delete(userRange(userId)))
+      await request(store('chunkHashes').delete(userRange(userId)))
+    })
+  }
+}
+
+/** Resolves to false without running the work when another tab already drives this upload. */
+export async function withUploadLock(
+  contentId: string,
+  work: () => Promise<void>,
+): Promise<boolean> {
+  return navigator.locks.request(
+    `pavilion-upload-${assertId(contentId)}`,
+    { ifAvailable: true },
+    async (lock) => {
+      if (!lock) return false
+      await work()
+      return true
+    },
+  )
+}

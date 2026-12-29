@@ -1,0 +1,16 @@
+html {
+  background: #f7f7f7;
+  color: #0c0c0c;
+}
+
+html[data-unsupported] #root {
+  max-width: 28rem;
+  margin: 20vh auto 0;
+  padding: 1rem;
+  font: 1rem/1.5 system-ui, sans-serif;
+}
+
+html[data-color-scheme='dark'] {
+  background: #0c0c0c;
+  color: #f7f7f7;
+}

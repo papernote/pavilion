@@ -1,0 +1,11 @@
+{
+  "listen": "0.0.0.0:8443",
+  "public_url": "https://files.example.com:8443",
+  "tls_cert": "/etc/pavilion/tls/cert.pem",
+  "tls_key": "/etc/pavilion/tls/key.pem",
+  "database_path": "/var/lib/pavilion/db/pavilion.db",
+  "storage_path": "/var/lib/pavilion/objects",
+  "uploads_path": "/var/lib/pavilion/uploads",
+  "backup_path": "/var/lib/pavilion/backups",
+  "log_path": "/var/log/pavilion/pavilion.log"
+}
