@@ -21,7 +21,7 @@ const pickers = () => window as unknown as FileSystemPickers
 /** Smaller files are collected in memory and saved without a dialog. */
 export const DIRECT_LIMIT = 64 * 1024 * 1024
 /** Used where the browser cannot write to disk while decrypting. */
-export const MEMORY_LIMIT = 1024 * 1024 * 1024
+const MEMORY_LIMIT = 1024 * 1024 * 1024
 
 export type Downloadable = RemoteFile | Archive
 export type Save = (source: Downloadable, options: ReadOptions) => Promise<void>

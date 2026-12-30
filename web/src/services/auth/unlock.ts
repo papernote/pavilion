@@ -34,7 +34,7 @@ export type LockReason =
   /** The browser refuses to store keys. */
   | 'no-storage'
 
-export type UnlockResult = { kind: 'unlocked'; vault: Vault } | { kind: 'locked'; reason: LockReason }
+type UnlockResult = { kind: 'unlocked'; vault: Vault } | { kind: 'locked'; reason: LockReason }
 
 async function openSealedVault(
   session: Session,

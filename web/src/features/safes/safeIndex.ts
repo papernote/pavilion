@@ -36,7 +36,7 @@ export interface SafeEntry {
 /** Everything in a safe by ID; changes always produce a new tree. */
 export type SafeTree = ReadonlyMap<string, SafeEntry>
 
-export interface SafeChange {
+interface SafeChange {
   tree: SafeTree
   add?: readonly SafeFile[]
   remove?: readonly SafeFile[]
@@ -138,7 +138,7 @@ export function groupByParent(tree: SafeTree): ReadonlyMap<string | null, readon
 }
 
 /** The entries with everything below them. */
-export function withDescendants(tree: SafeTree, ids: Iterable<string>): SafeEntry[] {
+function withDescendants(tree: SafeTree, ids: Iterable<string>): SafeEntry[] {
   const byParent = groupByParent(tree)
   const found = new Map<string, SafeEntry>()
   const visit = (entry: SafeEntry | undefined) => {

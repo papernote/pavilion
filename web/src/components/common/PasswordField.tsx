@@ -7,7 +7,7 @@ import { useState } from 'react'
 import { useT } from '@/i18n'
 import { iconSize } from '@/theme/tokens'
 
-export interface PasswordFieldProps extends Omit<TextFieldProps, 'value' | 'onChange' | 'type' | 'slotProps'> {
+interface PasswordFieldProps extends Omit<TextFieldProps, 'value' | 'onChange' | 'type' | 'slotProps'> {
   label: string
   value: string
   onValueChange: (value: string) => void

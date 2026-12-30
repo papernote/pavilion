@@ -26,7 +26,7 @@ function download(recoveryKey: string) {
 
 const sameGroup = (entered: string, group: string | undefined) => entered.trim().toUpperCase() === group
 
-export interface RecoveryKeyStepProps {
+interface RecoveryKeyStepProps {
   recoveryKey: string
   /** What happens to an older key, where there is one. */
   note?: ReactNode

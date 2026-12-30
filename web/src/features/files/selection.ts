@@ -8,7 +8,7 @@ export interface Selection {
 
 export const emptySelection: Selection = { ids: new Set(), anchor: null, active: null }
 
-export interface Modifiers {
+interface Modifiers {
   /** Ctrl, or Command on a Mac. */
   toggle?: boolean
   range?: boolean

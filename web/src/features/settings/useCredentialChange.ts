@@ -4,11 +4,11 @@ import { useAction } from '@/hooks/useAction'
 import { t } from '@/i18n'
 import { AccountError, ChangeNotAppliedError, isNotApplied, VaultChangedError } from '@/services/auth/errors'
 
-export type ChangeStage = 'form' | 'recovery-key' | 'sending' | 'unknown' | 'done'
+type ChangeStage = 'form' | 'recovery-key' | 'sending' | 'unknown' | 'done'
 
 type Progress = (done: number, total: number) => void
 
-export interface CredentialChange<P> {
+interface CredentialChange<P> {
   prepare: () => Promise<P>
   send: (prepared: P, onProgress: Progress) => Promise<void>
   /** Runs after a lost answer: finds out what happened and completes the change. */

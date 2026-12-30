@@ -7,7 +7,7 @@ import { type ReactNode, useId } from 'react'
 import { useT } from '@/i18n'
 import { layout } from '@/theme/tokens'
 
-export interface PreviewDialogProps {
+interface PreviewDialogProps {
   open: boolean
   onClose: () => void
   title: string

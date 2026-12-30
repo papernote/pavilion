@@ -26,7 +26,7 @@ const PREVIEWS = new Map<string, PreviewKind>([
   ['application/json', 'text'],
 ])
 
-export interface SafePreview {
+interface SafePreview {
   kind: PreviewKind | null
   /** The only type a Blob of this file may be given. */
   blobType: string

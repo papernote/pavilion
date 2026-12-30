@@ -1,6 +1,6 @@
 import LinearProgress from '@mui/material/LinearProgress'
 
-export interface UsageBarProps {
+interface UsageBarProps {
   /** Percent. */
   value: number
   label: string

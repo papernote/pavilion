@@ -1,7 +1,7 @@
 import { en } from './locales/en'
 import type { Messages } from './translate'
 
-export interface LocaleEntry {
+interface LocaleEntry {
   /** The language's own name for itself. */
   name: string
   load: () => Promise<Messages>

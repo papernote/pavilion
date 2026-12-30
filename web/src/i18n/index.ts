@@ -4,7 +4,7 @@ import { formatLanguage, matchLocale } from './match'
 import { DEFAULT_LOCALE, locales } from './registry'
 import { createTranslator, type Messages, type Translate, type Translator } from './translate'
 
-export type { MessageKey, PlainMessageKey, Translate } from './translate'
+export type { PlainMessageKey, Translate } from './translate'
 
 export const LOCALE_STORAGE_KEY = 'pavilion-locale'
 

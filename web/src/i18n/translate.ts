@@ -1,7 +1,7 @@
 import type { en } from './locales/en'
 
 /** Every language needs `other`; the remaining forms depend on its plural rules. */
-export type PluralForms = Readonly<{ other: string } & Partial<Record<Intl.LDMLPluralRule, string>>>
+type PluralForms = Readonly<{ other: string } & Partial<Record<Intl.LDMLPluralRule, string>>>
 export type Message = string | PluralForms
 export type Namespace = Readonly<Record<string, Message>>
 

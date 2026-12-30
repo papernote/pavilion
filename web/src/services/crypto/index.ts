@@ -10,7 +10,7 @@ export {
   toHex,
   type Bytes,
 } from './bytes'
-export { contexts, newId, type Context } from './contexts'
+export { contexts, newId } from './contexts'
 export {
   assertKeyLength,
   generateContentKey,
@@ -30,9 +30,7 @@ export {
   checkNewPassword,
   createPasswordKeys,
   derivePasswordKeys,
-  MIN_PASSWORD_LENGTH,
   type Kdf,
-  type PasswordKeys,
 } from './password'
 export {
   deriveRecoveryKeys,
@@ -41,10 +39,10 @@ export {
   parseRecoveryKey,
   type RecoveryKeys,
 } from './recoveryKey'
-export { generateDeviceKeyPair, type AccountKeyPair, type DeviceKeyPair } from './keyPairs'
+export { generateDeviceKeyPair, type AccountKeyPair } from './keyPairs'
 export { accountFingerprint } from './codes'
 export { isValidName, type NodeMetadata } from './metadata'
-export { DOWNLOAD_MIME, safePreview, type PreviewKind, type SafePreview } from './previewMime'
+export { DOWNLOAD_MIME, safePreview, type PreviewKind } from './previewMime'
 export * from './vault'
 export * from './content'
 export * from './safe'

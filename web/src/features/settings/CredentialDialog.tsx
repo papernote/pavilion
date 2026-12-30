@@ -10,7 +10,7 @@ import { useT } from '@/i18n'
 import { useHoldUpdates } from '@/services/pwa/updates'
 import type { CredentialChangeState } from './useCredentialChange'
 
-export interface CredentialDialogProps {
+interface CredentialDialogProps {
   onClose: () => void
   title: string
   change: CredentialChangeState

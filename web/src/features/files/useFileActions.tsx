@@ -47,7 +47,7 @@ type OpenDialog =
   | { type: 'move' | 'copy' | 'delete'; items: readonly FileItem[] }
   | { type: 'empty'; before: number }
 
-export interface FileActionsOptions {
+interface FileActionsOptions {
   isTrash: boolean
   onOpen: (item: FileItem) => void
   onDetails: (item: FileItem) => void

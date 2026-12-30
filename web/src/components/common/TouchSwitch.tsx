@@ -1,6 +1,6 @@
 import Switch from '@mui/material/Switch'
 
-export interface TouchSwitchProps {
+interface TouchSwitchProps {
   label: string
   checked: boolean
   onChange: (checked: boolean) => void

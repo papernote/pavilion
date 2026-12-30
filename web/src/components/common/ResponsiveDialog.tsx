@@ -10,7 +10,7 @@ import { type ReactNode, type SubmitEvent, useId } from 'react'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { useT } from '@/i18n'
 
-export interface ResponsiveDialogProps {
+interface ResponsiveDialogProps {
   open: boolean
   onClose: () => void
   title: ReactNode

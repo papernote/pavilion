@@ -40,7 +40,7 @@ function Panel({ id, tabId, hidden, maxWidth, onReady, children }: PanelProps) {
   )
 }
 
-export interface TabPanelProps<T extends string> {
+interface TabPanelProps<T extends string> {
   /** The selected tab. */
   value: T
   /** Tabs need the id `{name}-tab-{value}` and control `{name}-panel-{value}`. */

@@ -1,14 +1,12 @@
 import type { FileItem, ReadableItem } from '@/features/files/item'
 import { labelledName } from '@/features/files/names'
 import { nodeStore } from '@/features/files/nodeStore'
-import { copyVersion } from '@/features/files/operations'
+import { copyVersion, isMissing } from '@/features/files/operations'
 import { t } from '@/i18n'
-import { api, ApiError } from '@/services/api/client'
+import { api } from '@/services/api/client'
 import type { Node } from '@/services/api/types'
 import { type KeyStore, newId, type ReplacedCopy, type UploadState } from '@/services/crypto'
 import { withRetry } from '@/utils/retry'
-
-const isMissing = (error: unknown) => error instanceof ApiError && error.code === 'not_found'
 
 export async function fetchNode(id: string, attempts?: number): Promise<FileItem | null> {
   try {

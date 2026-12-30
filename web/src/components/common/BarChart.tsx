@@ -3,7 +3,7 @@ import Tooltip from '@mui/material/Tooltip'
 import Typography from '@mui/material/Typography'
 import { currentLanguage } from '@/i18n'
 
-export interface Bar {
+interface Bar {
   id: string
   value: number
   /** Shown while pointing at the bar. */

@@ -9,7 +9,7 @@ import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { motion } from '@/theme/motion'
 import { radius, safeArea } from '@/theme/tokens'
 
-export interface AuthLayoutProps {
+interface AuthLayoutProps {
   title: string
   description?: ReactNode
   children?: ReactNode

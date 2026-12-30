@@ -65,7 +65,7 @@ export function chunkRange(layout: ContentLayout, index: number): { start: numbe
   return { start, end: Math.min(start + layout.chunkSize, layout.plaintextSize) }
 }
 
-export function recordLength(layout: ContentLayout, index: number): number {
+function recordLength(layout: ContentLayout, index: number): number {
   const { start, end } = chunkRange(layout, index)
   return NONCE_LENGTH + (end - start) + TAG_LENGTH
 }
@@ -156,7 +156,7 @@ function parseManifest(contentId: string, plaintext: Bytes): Manifest {
   return { ...layout, root: plaintext.slice(24) }
 }
 
-export interface EncryptedContent {
+interface EncryptedContent {
   contentId: string
   manifestEnvelope: Bytes
   /** Values claimed by the API, which must agree with the manifest. */

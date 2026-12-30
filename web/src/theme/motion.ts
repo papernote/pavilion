@@ -1,6 +1,6 @@
 import { keyframes } from '@mui/material/styles'
 
-export const duration = { fast: 120, normal: 200 } as const
+const duration = { fast: 120, normal: 200 } as const
 
 const EASE_OUT = 'cubic-bezier(0.2, 0, 0, 1)'
 

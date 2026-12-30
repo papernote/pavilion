@@ -19,7 +19,7 @@ interface OpenDialog {
   safe: SafeSummary
 }
 
-export interface VaultActions {
+interface VaultActions {
   /** Asks for the password in a dialog if the vault is locked. */
   open: (safe: SafeSummary) => void
   actionsFor: (safe: SafeSummary) => Action[]

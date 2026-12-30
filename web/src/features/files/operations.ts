@@ -27,7 +27,7 @@ const ATTEMPTS = 3
 const DELETE_TIMEOUT = 15 * 60_000
 
 const isConflict = (error: unknown) => error instanceof ApiError && error.code === 'conflict'
-const isMissing = (error: unknown) => error instanceof ApiError && error.code === 'not_found'
+export const isMissing = (error: unknown) => error instanceof ApiError && error.code === 'not_found'
 const retry = <T>(work: () => Promise<T>) => withRetry(work, { attempts: ATTEMPTS })
 
 const nameKeys = (items: readonly FileItem[], exceptId?: string) =>
@@ -269,7 +269,7 @@ async function copyFile(item: ReadableItem, parentId: string | null, name: strin
   }
 }
 
-export interface CopyResult extends BatchResult {
+interface CopyResult extends BatchResult {
   /** Items inside copied folders that are missing from the copy, with everything below them. */
   skipped: number
 }

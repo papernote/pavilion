@@ -4,7 +4,7 @@ import Typography from '@mui/material/Typography'
 import { type ReactNode, useId } from 'react'
 import { radius } from '@/theme/tokens'
 
-export interface BottomSheetProps {
+interface BottomSheetProps {
   open: boolean
   onClose: () => void
   title: string

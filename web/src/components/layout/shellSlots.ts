@@ -1,6 +1,6 @@
 import { createContext, use } from 'react'
 
-export interface ShellSlots {
+interface ShellSlots {
   topBar: HTMLElement | null
   panel: HTMLElement | null
 }

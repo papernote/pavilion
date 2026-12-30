@@ -4,7 +4,7 @@ import Typography from '@mui/material/Typography'
 import { type ReactNode, useId } from 'react'
 import { radius } from '@/theme/tokens'
 
-export interface SectionCardProps {
+interface SectionCardProps {
   title: string
   description?: ReactNode
   actions?: ReactNode
@@ -38,7 +38,7 @@ export function SectionCard({ title, description, actions, children }: SectionCa
   )
 }
 
-export interface SettingRowProps {
+interface SettingRowProps {
   label: ReactNode
   description?: ReactNode
   /** The control needs its own accessible name. */

@@ -4,7 +4,7 @@ import { t } from '@/i18n'
 import { AccountError } from '@/services/auth/errors'
 
 /** Also the limit of the server. */
-export const MAX_ITEMS = 2000
+const MAX_ITEMS = 2000
 
 export interface ShareSelection {
   items: readonly ReadableItem[]

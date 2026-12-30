@@ -31,7 +31,7 @@ import { FileToolbar } from './FileToolbar'
 
 const REFRESH_AFTER = 30_000
 
-export interface FileBrowserProps {
+interface FileBrowserProps {
   label: string
   query: NodeQuery
   /** Receives the actions, so that page buttons share the same dialogs. */

@@ -8,7 +8,7 @@ import { iconSize } from '@/theme/tokens'
 import { TransferStateIcon } from './TransferStateIcon'
 import { TILE } from './tile'
 
-export interface TransferHeadProps {
+interface TransferHeadProps {
   summary: TransferSummary
   /** Buttons at the end. */
   children?: ReactNode

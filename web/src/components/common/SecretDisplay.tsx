@@ -18,7 +18,7 @@ interface CopyButtonProps {
   onCopied?: () => void
 }
 
-export function CopyButton({ value, label, onCopied }: CopyButtonProps) {
+function CopyButton({ value, label, onCopied }: CopyButtonProps) {
   const t = useT()
   const notify = useNotify()
   const [copied, setCopied] = useState(false)
@@ -53,7 +53,7 @@ export function CopyButton({ value, label, onCopied }: CopyButtonProps) {
   )
 }
 
-export interface SecretDisplayProps {
+interface SecretDisplayProps {
   label: string
   value: string
   /** Starts hidden behind a reveal button. */

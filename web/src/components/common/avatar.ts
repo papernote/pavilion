@@ -56,7 +56,7 @@ const scenes: Record<string, (pick: Pick) => Shape[]> = {
 
 export const sceneNames = Object.keys(scenes)
 
-export interface Avatar {
+interface Avatar {
   /** Index into the avatar colors of both schemes. */
   color: number
   scene: string

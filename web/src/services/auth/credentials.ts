@@ -73,7 +73,7 @@ async function postVersioned(path: string, body: unknown): Promise<void> {
   }
 }
 
-export interface PreparedPasswordChange {
+interface PreparedPasswordChange {
   recoveryKey?: undefined
   body: ChangePasswordRequest
 }
@@ -102,7 +102,7 @@ export async function resolvePasswordChange(prepared: PreparedPasswordChange): P
   if (session.vault.kdf.salt !== prepared.body.kdf.salt) await sendPasswordChange(prepared)
 }
 
-export interface PreparedRecoveryKey {
+interface PreparedRecoveryKey {
   recoveryKey: string
   body: ReplaceRecoveryRequest
 }
@@ -134,7 +134,7 @@ export async function resolveRecoveryKey(prepared: PreparedRecoveryKey): Promise
   await sendRecoveryKey(prepared)
 }
 
-export interface PreparedRotation {
+interface PreparedRotation {
   recoveryKey: string
   vault: Vault
   fromVersion: number

@@ -26,7 +26,7 @@ type OpenDialog =
   | { type: 'rename'; item: FileItem }
   | { type: 'move' | 'delete'; items: readonly FileItem[] }
 
-export interface SafeActionsOptions {
+interface SafeActionsOptions {
   safe: OpenSafe
   folderId: string | null
   onOpen: (item: FileItem) => void
@@ -34,7 +34,7 @@ export interface SafeActionsOptions {
 }
 
 /** What can be done with files and folders inside an open vault. */
-export interface SafeActions {
+interface SafeActions {
   actionsFor: (items: readonly FileItem[]) => Action[]
   startCreate: () => void
   /** Renames the item if exactly one is given. */

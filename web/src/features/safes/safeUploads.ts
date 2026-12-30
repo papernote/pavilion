@@ -28,7 +28,7 @@ const FILES = 3
 const BLOCKS = 8
 const EMIT_DELAY = 50
 
-export type SafeSource = { type: 'local'; file: File } | { type: 'remote'; file: RemoteFile }
+type SafeSource = { type: 'local'; file: File } | { type: 'remote'; file: RemoteFile }
 
 interface NewFile {
   source: SafeSource
@@ -82,7 +82,7 @@ const addFile =
     return addEntries([...folders, { ...entry, parentId }])(tree)
   }
 
-export class SafeUploads {
+class SafeUploads {
   private jobs: Job[] = []
   private snapshot: readonly UploadItem[] = []
   private readonly listeners = new Set<() => void>()

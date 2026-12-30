@@ -31,7 +31,7 @@ export interface ReadableItem extends ItemBase {
   meta: NodeMetadata
 }
 
-export interface UnreadableItem extends ItemBase {
+interface UnreadableItem extends ItemBase {
   readable: false
   problem: 'damaged' | 'unsupported'
 }

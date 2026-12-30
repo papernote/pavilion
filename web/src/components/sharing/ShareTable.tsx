@@ -24,7 +24,7 @@ const columns = {
   [wide]: { gridTemplateColumns: 'minmax(0, 1fr) 160px 80px 120px 170px 80px' },
 }
 
-export interface ShareTableProps {
+interface ShareTableProps {
   label: string
   /** Heads the column with the people. */
   personLabel: string
@@ -61,7 +61,7 @@ export function ShareTable({ label, personLabel, narrowNote, children }: ShareTa
   )
 }
 
-export interface ShareTableRowProps {
+interface ShareTableRowProps {
   icon: ReactNode
   name: string
   /** Makes the whole row open the share. */

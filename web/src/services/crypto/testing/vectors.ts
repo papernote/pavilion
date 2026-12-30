@@ -3,7 +3,7 @@ import type { ContentSink } from '../content'
 import { contexts, type Context } from '../contexts'
 import { importAccountKeyPair, type DeviceKeyPair } from '../keyPairs'
 
-export interface PasswordVector {
+interface PasswordVector {
   name: string
   password: string
   salt: string
@@ -24,7 +24,7 @@ export type ContextArgs =
   | { kind: 'device'; user_id: string; device_id: string; vault_version: number }
   | { kind: 'share'; share_id: string; owner_id: string; recipient_id: string }
 
-export interface EnvelopeVector {
+interface EnvelopeVector {
   name: string
   key: string
   context_args: ContextArgs
@@ -35,7 +35,7 @@ export interface EnvelopeVector {
   error?: string
 }
 
-export interface HpkeVector {
+interface HpkeVector {
   name: string
   recipient_private_pkcs8: string
   recipient_public: string
@@ -48,7 +48,7 @@ export interface HpkeVector {
   error?: string
 }
 
-export interface MetadataFields {
+interface MetadataFields {
   name: string
   mime?: string
   size?: number

@@ -11,7 +11,7 @@ const directions = { up: UpIcon, down: DownIcon, both: BothIcon }
 const ends = { done: DoneIcon, attention: ErrorIcon, skipped: SkippedIcon }
 const colors = { active: 'primary.main', waiting: 'text.secondary', done: 'success.main', attention: 'error.main', skipped: 'text.secondary' }
 
-export interface TransferStateIconProps {
+interface TransferStateIconProps {
   state: TransferState
   direction: TransferDirection
   size: number

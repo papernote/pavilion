@@ -3,7 +3,7 @@ import { describeError } from '@/features/files/errors'
 import type { RemoteFile } from '@/features/files/remoteFile'
 import { loadPreview, previewSupport, type PreviewSize } from './loadPreview'
 
-export type PreviewState =
+type PreviewState =
   | { status: 'loading'; progress: number }
   | { status: 'unsupported'; reason: 'type' | 'size' }
   | { status: 'error'; message: string }

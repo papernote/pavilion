@@ -35,7 +35,7 @@ function Loading({ progress = 0 }: { progress?: number }) {
   )
 }
 
-export interface PreviewContentProps {
+interface PreviewContentProps {
   file: RemoteFile
   item: ReadableItem
   size: PreviewSize

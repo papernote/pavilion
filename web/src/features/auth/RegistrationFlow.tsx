@@ -29,7 +29,7 @@ import { RecoveryKeyStep } from './RecoveryKeyStep'
 
 const USERNAME = /^[a-z0-9._-]{3,32}$/
 
-export interface RegistrationFlowProps {
+interface RegistrationFlowProps {
   mode: 'setup' | 'register'
   invite?: string
   /** Without open registration an invite is required. */

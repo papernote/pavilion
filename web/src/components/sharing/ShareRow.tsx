@@ -3,7 +3,7 @@ import Typography from '@mui/material/Typography'
 import type { ReactNode } from 'react'
 import { frame } from '@/theme/tokens'
 
-export interface ShareRowProps {
+interface ShareRowProps {
   icon: ReactNode
   title: ReactNode
   details: ReactNode

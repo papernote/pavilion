@@ -12,7 +12,7 @@ function decode(text: string): string {
 }
 
 /** Moves the code of an invite link out of the address bar and the history, into memory only. */
-export function captureInvite(): void {
+function captureInvite(): void {
   const { pathname, search, hash } = window.location
   if (pathname.replace(/\/$/, '') !== paths.register || hash.length < 2) return
   invite = decode(hash.slice(1))

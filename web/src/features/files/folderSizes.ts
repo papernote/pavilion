@@ -7,7 +7,7 @@ import { withRetry } from '@/utils/retry'
 import type { FileItem } from './item'
 import { nodeStore, type NodeQuery, queryKey } from './nodeStore'
 
-export type FolderSizes = ReadonlyMap<string, number>
+type FolderSizes = ReadonlyMap<string, number>
 
 /** Keeps an upload of many files from starting a request for each of them. */
 const SETTLE_TIME = 300

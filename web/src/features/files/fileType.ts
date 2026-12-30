@@ -6,7 +6,7 @@ export type FileCategory =
   | 'folder' | 'image' | 'video' | 'audio' | 'pdf' | 'document' | 'spreadsheet' | 'presentation' | 'archive' | 'code'
   | 'text' | 'file' | 'unreadable' | 'locked-vault' | 'open-vault'
 
-export interface FileType {
+interface FileType {
   category: FileCategory
   label: string
 }

@@ -131,7 +131,7 @@ export async function readFirstChunk(file: RemoteFile, signal: AbortSignal): Pro
   return withoutPadding(file, await decryptChunk(key, manifest, 0, record), 0)
 }
 
-export class ContentTooLargeError extends Error {
+class ContentTooLargeError extends Error {
   override name = 'ContentTooLargeError'
 }
 

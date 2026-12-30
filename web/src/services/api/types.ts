@@ -1,7 +1,7 @@
 import type { Kdf } from '@/services/crypto'
 
 /** Base64url without padding. */
-export type EncodedBytes = string
+type EncodedBytes = string
 /** Unix milliseconds. */
 export type Timestamp = number
 

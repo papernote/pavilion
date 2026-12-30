@@ -63,7 +63,7 @@ export interface RequestOptions {
   timeout?: number
 }
 
-export type AccessLoss = 'unauthorized' | 'device_required' | 'csrf'
+type AccessLoss = 'unauthorized' | 'device_required' | 'csrf'
 type AccessLossListener = (loss: AccessLoss) => void
 
 let csrfToken: string | null = null

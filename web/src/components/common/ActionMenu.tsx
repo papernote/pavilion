@@ -31,7 +31,7 @@ export interface Action {
   dividerBefore?: boolean
 }
 
-export interface ActionMenuProps {
+interface ActionMenuProps {
   open: boolean
   onClose: () => void
   /** Names the menu, and is shown as the sheet heading on mobile. */
@@ -99,7 +99,7 @@ export function ActionMenu({ open, onClose, title, actions, anchorEl, anchorPosi
   )
 }
 
-export interface ActionMenuButtonProps {
+interface ActionMenuButtonProps {
   /** Accessible name of the trigger, for example "Actions for report.pdf". */
   label: string
   title?: string

@@ -10,7 +10,7 @@ export type NodeQuery =
   /** The folder with its ancestors, starting at the root. */
   | { type: 'path'; folderId: string }
 
-export interface QueryState {
+interface QueryState {
   status: 'loading' | 'ready' | 'error'
   items: readonly FileItem[]
   error: unknown

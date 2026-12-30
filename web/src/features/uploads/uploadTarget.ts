@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import type { Collected } from './collect'
 
-export interface UploadTarget {
+interface UploadTarget {
   /** Null stands for My Files. */
   folderId: string | null
   /** Null while the name of the folder is not known. */

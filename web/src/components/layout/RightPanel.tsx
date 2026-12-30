@@ -11,7 +11,7 @@ import { motion } from '@/theme/motion'
 import { layout } from '@/theme/tokens'
 import { useShellSlots } from './shellSlots'
 
-export interface RightPanelProps {
+interface RightPanelProps {
   open: boolean
   onClose: () => void
   title: string

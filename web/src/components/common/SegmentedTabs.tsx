@@ -3,7 +3,7 @@ import Tabs from '@mui/material/Tabs'
 import { motion } from '@/theme/motion'
 import { layout, radius } from '@/theme/tokens'
 
-export interface SegmentedTabsProps<T extends string> {
+interface SegmentedTabsProps<T extends string> {
   value: T
   onChange: (value: T) => void
   label: string

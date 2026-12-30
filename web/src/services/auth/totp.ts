@@ -5,7 +5,7 @@ import { confirmPassword, postCredentials } from './credentials'
 
 export const TOTP_CODE_LENGTH = 6
 
-export interface TotpSecret {
+interface TotpSecret {
   bytes: Bytes
   /** For typing it into an app by hand. */
   text: string

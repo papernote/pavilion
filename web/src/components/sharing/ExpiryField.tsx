@@ -4,7 +4,7 @@ import TextField from '@mui/material/TextField'
 import { type Expiry, expiryOptions } from '@/features/sharing/expiry'
 import { useT } from '@/i18n'
 
-export interface ExpiryFieldProps {
+interface ExpiryFieldProps {
   value: Expiry
   onChange: (value: Expiry) => void
   /** 0 means no limit. */

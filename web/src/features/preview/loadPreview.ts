@@ -12,11 +12,11 @@ export const previewLimits: Record<PreviewSize, Record<Exclude<PreviewKind, 'tex
   viewer: { image: 100 * MB, pdf: 200 * MB, audio: 300 * MB, video: 500 * MB },
 }
 
-export type LoadedPreview =
+type LoadedPreview =
   | { kind: 'text'; text: string; truncated: boolean }
   | { kind: Exclude<PreviewKind, 'text'>; blob: Blob }
 
-export type PreviewSupport = { kind: PreviewKind } | { kind: null; reason: 'type' | 'size' }
+type PreviewSupport = { kind: PreviewKind } | { kind: null; reason: 'type' | 'size' }
 
 export function previewSupport(file: RemoteFile, size: PreviewSize): PreviewSupport {
   const { kind } = safePreview(file.mime)

@@ -11,12 +11,12 @@ export interface Kdf {
   salt: string
 }
 
-export interface PasswordKeys {
+interface PasswordKeys {
   authKey: Bytes
   wrapKey: CryptoKey
 }
 
-export const MIN_PASSWORD_LENGTH = 12
+const MIN_PASSWORD_LENGTH = 12
 
 const LIMITS = { m: [65536, 262144], t: [3, 10], p: [1, 4] } as const
 

@@ -42,7 +42,7 @@ const columns = {
 const onlyWide = { display: 'none', [wide]: { display: 'block' } }
 const onlyNarrow = { [wide]: { display: 'none' } }
 
-export interface FileCollectionProps {
+interface FileCollectionProps {
   label: string
   items: readonly FileItem[]
   view: FileView

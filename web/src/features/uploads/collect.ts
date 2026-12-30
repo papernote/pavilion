@@ -1,6 +1,6 @@
 import { toStoredName } from '@/features/files/names'
 
-export interface CollectedFile {
+interface CollectedFile {
   file: File
   /** Names of the folders above the file, relative to the upload target. */
   path: string[]

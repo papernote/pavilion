@@ -7,7 +7,7 @@ import type { ComponentType, ReactNode } from 'react'
 import { useT } from '@/i18n'
 import { iconSize } from '@/theme/tokens'
 
-export interface EmptyStateProps {
+interface EmptyStateProps {
   icon: ComponentType<SvgIconProps>
   title: string
   description?: ReactNode
@@ -29,7 +29,7 @@ export function EmptyState({ icon: Icon, title, description, action }: EmptyStat
   )
 }
 
-export interface ErrorStateProps {
+interface ErrorStateProps {
   title?: string
   description?: ReactNode
   onRetry?: () => void

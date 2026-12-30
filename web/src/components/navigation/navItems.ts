@@ -11,7 +11,7 @@ import { paths } from '@/app/paths'
 import type { SessionUser } from '@/app/session'
 import type { PlainMessageKey } from '@/i18n'
 
-export interface NavItem {
+interface NavItem {
   label: PlainMessageKey
   to: string
   icon: ComponentType<SvgIconProps>

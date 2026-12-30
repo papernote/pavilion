@@ -2,7 +2,7 @@ import TextField, { type TextFieldProps } from '@mui/material/TextField'
 import { useT } from '@/i18n'
 import { TOTP_CODE_LENGTH } from '@/services/auth/totp'
 
-export interface TotpFieldProps extends Omit<TextFieldProps, 'label' | 'value' | 'onChange' | 'slotProps'> {
+interface TotpFieldProps extends Omit<TextFieldProps, 'label' | 'value' | 'onChange' | 'slotProps'> {
   value: string
   onValueChange: (value: string) => void
 }

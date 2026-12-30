@@ -2,7 +2,7 @@ import Box from '@mui/material/Box'
 import CircularProgress from '@mui/material/CircularProgress'
 import type { ReactNode } from 'react'
 
-export interface ProgressRingProps {
+interface ProgressRingProps {
   /** Percent. */
   value: number
   /** Announced as the name of the progress; without it, the ring is only decoration. */

@@ -6,7 +6,7 @@ import { getVault } from '@/services/vault/session'
 import { AccountError, WrongAccountError } from './errors'
 import { refuse } from './registration'
 
-export class PasskeyCancelledError extends AccountError {
+class PasskeyCancelledError extends AccountError {
   override name = 'PasskeyCancelledError'
 }
 

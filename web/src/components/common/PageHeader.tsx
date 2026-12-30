@@ -3,7 +3,7 @@ import Typography from '@mui/material/Typography'
 import type { ReactNode } from 'react'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 
-export interface PageHeaderProps {
+interface PageHeaderProps {
   title: string
   /** Replaces the title in the browser history, which must not contain decrypted names. */
   documentTitle?: string

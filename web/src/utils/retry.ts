@@ -2,7 +2,7 @@ import { ApiError, isOutcomeUnknown } from '@/services/api/client'
 
 export const retryDefaults = { attempts: 6, baseDelay: 1000, maxDelay: 30_000 }
 
-export interface RetryOptions {
+interface RetryOptions {
   signal?: AbortSignal
   attempts?: number
   /** Waits out rate limits for as long as they last; needs a signal to stop it. */

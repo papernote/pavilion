@@ -6,7 +6,7 @@ import OutlinedInput from '@mui/material/OutlinedInput'
 import { useT } from '@/i18n'
 import { iconSize } from '@/theme/tokens'
 
-export interface SearchFieldProps {
+interface SearchFieldProps {
   value: string
   onChange: (value: string) => void
   label: string
