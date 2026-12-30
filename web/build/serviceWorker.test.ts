@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { runInNewContext } from 'node:vm'
 import { beforeEach, describe, expect, it } from 'vitest'
+import { FakeIndexedDb, FakeKeyRange } from '../src/services/crypto/testing/fakeIndexedDb.ts'
 import { compileServiceWorker } from './serviceWorker.ts'
 
 const ORIGIN = 'https://pavilion.example'
@@ -33,6 +34,10 @@ class Host {
   readonly stores = new Map<string, Map<string, Response>>()
   readonly handlers = new Map<string, Handler>()
   readonly fetched: string[] = []
+  readonly database = new FakeIndexedDb()
+  readonly calls: { call: string; body: unknown; headers: unknown }[] = []
+  readonly messages: unknown[] = []
+  answers: Record<string, { status: number; json?: unknown }> = {}
   online = true
   full = false
   cacheControl = 'no-cache'
@@ -50,7 +55,7 @@ class Host {
     }
     const self = {
       location: { origin: ORIGIN },
-      clients: { claim: () => Promise.resolve() },
+      clients: { claim: () => Promise.resolve(), matchAll: () => Promise.resolve([this.client]) },
       addEventListener: (type: string, handler: Handler) => this.handlers.set(type, handler),
     }
     const caches = {
@@ -62,7 +67,24 @@ class Host {
     const Request = function (path: string, init: { integrity: string }) {
       return { url: ORIGIN + path, integrity: init.integrity }
     }
-    runInNewContext(script, { self, caches, Request, URL, fetch: (request: FakeRequest) => this.fetch(request) })
+    runInNewContext(script, {
+      self,
+      caches,
+      Request,
+      Response,
+      URL,
+      indexedDB: this.database,
+      IDBKeyRange: FakeKeyRange,
+      navigator: { locks: { request: (_name: string, work: () => Promise<void>) => work() } },
+      fetch: (request: FakeRequest | string, init?: RequestInit) =>
+        typeof request === 'string' ? this.api(request, init) : this.fetch(request),
+    })
+  }
+
+  private api(path: string, { method = 'GET', body, headers }: RequestInit = {}): Promise<Response> {
+    this.calls.push({ call: `${method} ${path.replace('/api/v1', '')}`, body, headers })
+    const { status, json } = this.answers[path.replace('/api/v1', '')] ?? { status: 204 }
+    return Promise.resolve(new Response(json === undefined ? null : JSON.stringify(json), { status }))
   }
 
   private fetch(request: FakeRequest): Promise<Response> {
@@ -93,7 +115,9 @@ class Host {
     return answer ? answer.text() : null
   }
 
-  paths = () => [...(this.stores.get('pavilion-static-v2')?.keys() ?? [])].sort()
+  readonly client = { postMessage: (message: unknown) => this.messages.push(message) }
+
+  paths = () =>[...(this.stores.get('pavilion-static-v2')?.keys() ?? [])].sort()
 }
 
 const navigate = { mode: 'navigate' }
@@ -172,5 +196,94 @@ describe('service worker', () => {
     host.stores.set('other', new Map())
     await host.run('activate')
     expect([...host.stores.keys()].sort()).toEqual(['other', 'pavilion-static-v2'])
+  })
+})
+
+describe('background uploads', () => {
+  const keys = { staged: ['userId', 'contentId'], stagedChunks: ['userId', 'contentId', 'index'] }
+
+  beforeEach(() => {
+    const rows = {
+      staged: [{ userId: 'ada', contentId: 'c', chunkCount: 3, commit: '{"root":1}' }],
+      stagedChunks: [0, 1, 2].map((index) => ({
+        userId: 'ada',
+        contentId: 'c',
+        index,
+        record: new Uint8Array([index]),
+        hash: new Uint8Array([index, 255]),
+      })),
+    }
+    for (const name of ['staged', 'stagedChunks'] as const) {
+      const keyPath = keys[name]
+      const entries = rows[name].map((value) => ({ key: keyPath.map((part) => Reflect.get(value, part) as string), value }))
+      host.database.stores.set(name, { keyPath, rows: entries })
+    }
+    host.database.created = true
+    host.answers = {
+      '/session': { status: 200, json: { user: { id: 'ada' }, csrf_token: 'token' } },
+      '/uploads/c': { status: 200, json: { received: [1] } },
+    }
+  })
+
+  const sync = () => host.run('sync', { tag: 'uploads' })
+  const left = () => [...host.database.stores.values()].map(({ rows }) => rows.length)
+
+  it('sends only missing records, commits and tells the page', async () => {
+    await sync()
+    expect(host.calls.map(({ call }) => call)).toEqual([
+      'GET /session',
+      'GET /uploads/c',
+      'PUT /uploads/c/chunks/0',
+      'PUT /uploads/c/chunks/2',
+      'POST /uploads/c/commit',
+    ])
+    expect(host.calls[3]?.headers).toMatchObject({ 'X-CSRF-Token': 'token', 'X-Chunk-SHA256': '02ff' })
+    expect(host.calls[4]?.body).toBe('{"root":1}')
+    expect(left()).toEqual([0, 0])
+    expect(host.messages).toEqual(['uploads-finished'])
+  })
+
+  it('keeps everything for the next attempt when the server is not available', async () => {
+    host.answers['/uploads/c/chunks/2'] = { status: 503 }
+    await expect(sync()).rejects.toThrow('503')
+    expect(left()).toEqual([1, 3])
+  })
+
+  it('gives up a refused upload and waits for a new sign-in without a session', async () => {
+    host.answers['/session'] = { status: 401 }
+    await sync()
+    expect(left()).toEqual([1, 3])
+    host.answers['/session'] = { status: 200, json: { user: { id: 'ada' }, csrf_token: 'token' } }
+    host.answers['/uploads/c/chunks/0'] = { status: 413 }
+    await sync()
+    expect(host.calls.at(-1)?.call).toBe('PUT /uploads/c/chunks/0')
+    expect(left()).toEqual([0, 0])
+  })
+
+  it('leaves the uploads of other users alone', async () => {
+    host.answers['/session'] = { status: 200, json: { user: { id: 'eve' }, csrf_token: 'token' } }
+    await sync()
+    expect(host.calls).toHaveLength(1)
+    expect(left()).toEqual([1, 3])
+  })
+})
+
+describe('share target', () => {
+  it('hands the files to the page that asks for them', async () => {
+    const data = new FormData()
+    data.append('files', new File(['x'], 'photo.jpg'))
+    data.append('files', 'text')
+    const answers: Response[] = []
+    let done: Promise<unknown> = Promise.resolve()
+    host.handlers.get('fetch')?.({
+      request: { url: `${ORIGIN}/share-target`, method: 'POST', mode: 'navigate', formData: () => Promise.resolve(data) },
+      respondWith: (response: Response) => answers.push(response),
+      waitUntil: (work: Promise<unknown>) => (done = work),
+    })
+    expect(answers[0]?.status).toBe(303)
+    expect(answers[0]?.headers.get('Location')).toBe(`${ORIGIN}/files?shared`)
+    host.handlers.get('message')?.({ data: 'share-ready', source: host.client })
+    await done
+    expect(host.messages).toMatchObject([{ sharedFiles: [{ name: 'photo.jpg' }] }])
   })
 })

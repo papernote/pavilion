@@ -109,7 +109,9 @@ export function CreateTokenDialog({ onClose, onCreated }: CreateTokenDialogProps
           slotProps={{ htmlInput: { maxLength: 100, autoComplete: 'off' } }}
         />
         <FormControl component="fieldset" error={submitted && selected.length === 0}>
-          <FormLabel component="legend">{t('tokens.permissions')}</FormLabel>
+          <FormLabel component="legend" sx={{ '&.Mui-focused:not(.Mui-error)': { color: 'text.secondary' } }}>
+            {t('tokens.permissions')}
+          </FormLabel>
           <FormHelperText sx={{ mx: 0 }}>
             {submitted && selected.length === 0 ? t('tokens.permissionsMissing') : t('tokens.permissionsHelp')}
           </FormHelperText>

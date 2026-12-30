@@ -149,6 +149,9 @@ export const theme = createTheme({
             borderColor: lightColors.controlBorder,
             ...theme.applyStyles('dark', { borderColor: darkColors.controlBorder }),
           },
+          // Rounded corners of a thinner line look jagged on screens with a low resolution.
+          '& .MuiOutlinedInput-notchedOutline': { borderWidth: 2 },
+          '&.Mui-focused .MuiOutlinedInput-notchedOutline': { borderWidth: 3 },
           [theme.breakpoints.down('md')]: { fontSize: '1rem', minHeight: layout.touchTarget },
         }),
       },

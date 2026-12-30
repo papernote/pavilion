@@ -4,7 +4,7 @@ import { t } from '@/i18n'
 import { summarize, uploadRow } from './transfers'
 
 const upload = (id: string, status: UploadItem['status'], sent: number, batch = 'new'): UploadItem => ({
-  id, batch, name: `${id}.pdf`, size: 100, modified: 0, sent, status, waiting: false, error: null, conflict: null, replaced: false,
+  id, batch, name: `${id}.pdf`, size: 100, modified: 0, sent, status, waiting: false, error: null, conflict: null, replaced: false, background: false,
 })
 const summaryOf = (...uploads: UploadItem[]) => summarize(uploads, [], uploads.map((item) => uploadRow(item, t)), t)
 

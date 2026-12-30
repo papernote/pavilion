@@ -9,6 +9,7 @@ import { type Action, ActionMenuButton } from './ActionMenu'
 import { ConfirmDialog } from './ConfirmDialog'
 import { ErrorBoundary } from './ErrorBoundary'
 import { useNotify } from './notifications'
+import { PreviewDialog } from './PreviewDialog'
 import { ResponsiveDialog } from './ResponsiveDialog'
 import { SecretDisplay } from './SecretDisplay'
 
@@ -46,6 +47,18 @@ describe('ActionMenu', () => {
     await userEvent.click(within(sheet).getByRole('menuitem', { name: 'Rename' }))
     expect(onSelect).toHaveBeenCalledOnce()
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+
+  it('opens its sheet above a preview', async () => {
+    setViewport('mobile')
+    const actions = <ActionMenuButton label="Actions" title="Menu" actions={[{ id: 'rename', label: 'Rename', onSelect: vi.fn() }]} />
+    renderUi(<PreviewDialog open title="report.pdf" actions={actions} onClose={vi.fn()}>Text</PreviewDialog>)
+    const layerOf = (dialog: HTMLElement) => getComputedStyle(dialog.closest('.MuiModal-root') as HTMLElement).zIndex
+    const preview = layerOf(screen.getByRole('dialog', { name: 'report.pdf' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Actions' }))
+    // Within one layer the element that was opened last is on top.
+    expect(preview).not.toBe('')
+    expect(layerOf(await screen.findByRole('dialog', { name: 'Menu' }))).toBe(preview)
   })
 })
 
@@ -120,7 +133,7 @@ describe('ResponsiveDialog', () => {
 })
 
 describe('notifications', () => {
-  it('shows queued messages one at a time and runs actions', async () => {
+  it('shows messages together, closes each on its own and runs actions', async () => {
     const undo = vi.fn()
     function Trigger() {
       const notify = useNotify()
@@ -138,10 +151,11 @@ describe('notifications', () => {
     renderUi(<Trigger />)
     await userEvent.click(screen.getByRole('button', { name: 'Go' }))
     expect(await screen.findByRole('status')).toHaveTextContent('Moved to trash')
-    expect(screen.queryByText('Upload failed')).not.toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('Upload failed')
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
     expect(undo).toHaveBeenCalledOnce()
-    expect(await screen.findByRole('alert')).toHaveTextContent('Upload failed')
+    await waitFor(() => expect(screen.queryByText('Moved to trash')).not.toBeInTheDocument())
+    expect(screen.getByRole('alert')).toHaveTextContent('Upload failed')
     await userEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
     await waitFor(() => expect(screen.queryByText('Upload failed')).not.toBeInTheDocument())
   })
@@ -190,7 +204,7 @@ describe('notifications', () => {
     renderUi(<Notifier />)
     await userEvent.click(screen.getByRole('button', { name: 'Notify' }))
     await userEvent.click(screen.getByRole('button', { name: 'Notify' }))
-    expect(screen.getByRole('status')).toHaveTextContent('secret.txt')
+    expect(screen.getAllByText(/secret.txt/)).toHaveLength(2)
     act(() => setVault(null))
     expect(screen.queryByText(/secret.txt/)).not.toBeInTheDocument()
   })

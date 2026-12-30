@@ -29,11 +29,13 @@ import {
   type ContentLayout,
   type NodeMetadata,
   type PreparedUpload,
+  type StagedChunk,
   type UploadState,
 } from '@/services/crypto'
 import { getVault, onVaultChange, peekVault, type Vault } from '@/services/vault/session'
 import { forEachLimit, Semaphore } from '@/utils/pool'
 import { isRetryable, withRetry } from '@/utils/retry'
+import { canUploadInBackground, requestBackgroundUploads } from './backgroundUploads'
 import type { Collected } from './collect'
 import { fetchNode, preserve, trashCopy } from './replacedCopy'
 import { deleteUploadDetails,loadUploadDetails, saveUploadDetails, type UploadDetails } from './uploadDetails'
@@ -44,6 +46,8 @@ export const uploadLimits = {
   chunks: 4,
   /** Undefined uses the protocol default. */
   chunkSize: undefined as number | undefined,
+  /** Sealed copies kept on this device, and browsers stop the service worker after a few minutes. */
+  background: { files: 50, bytes: 256 * 1024 * 1024 },
 }
 
 const COMMIT_ATTEMPTS = 3
@@ -85,6 +89,8 @@ export interface UploadItem {
   conflict: FileItem['kind'] | null
   /** The previous version of the file is in the trash. */
   replaced: boolean
+  /** Continues without this page. */
+  background: boolean
 }
 
 type Target = { type: 'new'; parentId: string | null; metadata: NodeMetadata } | { type: 'replace'; item: ReadableItem; metadata: NodeMetadata }
@@ -113,6 +119,8 @@ interface Job {
   batch: Batch
   controller: AbortController
   running: boolean
+  /** Counts towards the limits for background uploads. */
+  staging: boolean
   target: Target | null
   prepared: PreparedUpload | null
   interrupted: Interrupted | null
@@ -159,6 +167,32 @@ async function readChunk(file: File, layout: ContentLayout, index: number): Prom
   return plaintext
 }
 
+async function sealChunk(file: File, { layout, nodeKey, contentKey }: PreparedUpload, index: number): Promise<StagedChunk> {
+  const plaintext = await readChunk(file, layout, index)
+  const { record, hash } = await encryptChunk(contentKey, layout, index, plaintext)
+  return { record, hash, plaintextHash: await sealPlaintextHash(nodeKey, layout.contentId, index, plaintext) }
+}
+
+/** The base is the version to replace, or null for a new file. */
+async function sealCommit(
+  { state, layout, nodeKey, contentKey }: PreparedUpload,
+  hashes: ReadonlyMap<number, Bytes>,
+  metadata: NodeMetadata,
+  base: ReadableItem | null,
+): Promise<CommitUploadRequest> {
+  const ordered = Array.from({ length: layout.chunkCount }, (_, index) => hashes.get(index)).filter((hash) => hash !== undefined)
+  const { envelope, root } = await sealManifest(contentKey, layout, ordered)
+  return {
+    records_root: toBase64Url(root),
+    manifest_envelope: toBase64Url(envelope),
+    content_key_envelope: toBase64Url(state.contentKeyEnvelope),
+    meta_envelope: toBase64Url(await sealMetadata(nodeKey, metadata, state.nodeId)),
+    ...(base
+      ? { revision: base.node.revision }
+      : { key_envelope: toBase64Url(state.nodeKeyEnvelope), vault_version: state.vaultVersion }),
+  }
+}
+
 export class UploadQueue {
   private jobs: Job[] = []
   private snapshot: readonly UploadItem[] = []
@@ -175,7 +209,7 @@ export class UploadQueue {
   private readonly adding = new Set<Batch>()
   /** Files per user that were waiting when the session ended. */
   private readonly lost = new Map<string, number>()
-  private restoring: Promise<void> | null = null
+  private restoring: Promise<number> | null = null
 
   constructor() {
     onVaultChange(() => {
@@ -246,6 +280,7 @@ export class UploadQueue {
         id: newId(),
         batch: batch.id,
         replaced: false,
+        background: false,
         name: file && toDisplayName(toStoredName(file.name)),
         size: file?.size ?? 0,
         modified: file?.lastModified ?? 0,
@@ -261,6 +296,7 @@ export class UploadQueue {
       batch,
       controller: new AbortController(),
       running: false,
+      staging: false,
       target: null,
       prepared: null,
       interrupted: null,
@@ -290,7 +326,8 @@ export class UploadQueue {
   }
 
   private pump() {
-    let running = this.jobs.filter((job) => job.running).length
+    // Files that continue without the page make room, so that as many as possible get that far.
+    let running = this.jobs.filter((job) => job.running && !job.item.background).length
     for (const job of this.jobs) {
       if (running >= uploadLimits.files) return
       if (job.item.status !== 'queued' || job.running) continue
@@ -325,6 +362,8 @@ export class UploadQueue {
       }
     } finally {
       job.running = false
+      job.staging = false
+      if (job.item.background) this.update(job, { background: false })
       this.release(job)
       this.pump()
     }
@@ -543,8 +582,43 @@ export class UploadQueue {
     )
   }
 
+  /** Stores the sealed file, so that the service worker can finish the upload without keys. */
+  private async stage(job: Job, file: File, prepared: PreparedUpload, target: Target, store: KeyStore, isFresh: boolean) {
+    const { layout, state } = prepared
+    const { contentId, userId } = state
+    const { signal } = job.controller
+    if (!(await store.isStaged(userId, contentId))) {
+      const others = this.jobs.filter((other) => other.staging)
+      const bytes = others.reduce((sum, { item }) => sum + item.size, file.size)
+      const { background } = uploadLimits
+      const hasRoom = others.length < background.files && bytes <= background.bytes
+      if (!isFresh || target.type !== 'new' || !hasRoom || !canUploadInBackground()) return
+      job.staging = true
+      try {
+        const hashes = new Map<number, Bytes>()
+        for (let index = 0; index < layout.chunkCount; index++) {
+          signal.throwIfAborted()
+          const chunk = await sealChunk(file, prepared, index)
+          await store.stageChunk(userId, contentId, index, chunk)
+          hashes.set(index, chunk.hash)
+        }
+        const commit = JSON.stringify(await sealCommit(prepared, hashes, target.metadata, null))
+        await store.stageUpload({ userId, contentId, chunkCount: layout.chunkCount, commit })
+      } catch {
+        // For example a full disk; the page can still upload the file itself.
+        job.staging = false
+        await store.unstage(userId, contentId).catch(() => undefined)
+        signal.throwIfAborted()
+        return
+      }
+    }
+    job.staging = true
+    this.update(job, { background: true })
+    this.pump()
+  }
+
   private async transfer(job: Job, file: File, prepared: PreparedUpload, target: Target, signal: AbortSignal) {
-    const { layout, state, nodeKey, contentKey } = prepared
+    const { layout, state } = prepared
     const { contentId, userId } = state
     const store = await this.keyStore()
     const hashes = await store.getChunkHashes(userId, contentId)
@@ -565,21 +639,23 @@ export class UploadQueue {
       const pending = new Set(pendingChunks(layout, hashes, received))
       await this.checkSource(file, prepared, await store.getPlaintextHashes(userId, contentId), pending, signal)
     }
+    await this.stage(job, file, prepared, target, store, hashes.size === 0 && received.length === 0)
     const failed = new AbortController()
     const stop = AbortSignal.any([signal, failed.signal])
     const onWaiting = (waiting: boolean) => this.update(job, { waiting })
 
     const sendChunk = (index: number) =>
       this.chunkSlots.use(async () => {
-        const plaintext = await readChunk(file, layout, index)
+        const staged = job.item.background ? await store.getStagedChunk(userId, contentId, index) : null
         // The record stays in this scope, so that every attempt sends the same bytes.
-        const { record, hash } = await encryptChunk(contentKey, layout, index, plaintext)
+        const { record, hash, plaintextHash } = staged ?? (await sealChunk(file, prepared, index))
         const headers = { 'X-Chunk-SHA256': toHex(hash) }
         const path = `/uploads/${contentId}/chunks/${index}`
         await withRetry(() => api.putBytes(path, record, { signal: stop, headers }), { signal: stop, onWaiting, patient: true })
-        await store.saveChunkHash(userId, contentId, index, hash, await sealPlaintextHash(nodeKey, contentId, index, plaintext))
+        await store.saveChunkHash(userId, contentId, index, hash, plaintextHash)
         hashes.set(index, hash)
-        this.update(job, { sent: job.item.sent + plaintext.length })
+        const { start, end } = chunkRange(layout, index)
+        this.update(job, { sent: job.item.sent + end - start })
       }, stop)
 
     for (let attempt = 1; ; attempt++) {
@@ -627,28 +703,19 @@ export class UploadQueue {
   /** Returns null when the server refuses the content itself. */
   private async commit(
     job: Job,
-    { state, layout, nodeKey, contentKey }: PreparedUpload,
+    prepared: PreparedUpload,
     target: Target,
     hashes: ReadonlyMap<number, Bytes>,
   ): Promise<Node | null> {
+    const { state } = prepared
     const { contentId, nodeId } = state
-    const ordered = Array.from({ length: layout.chunkCount }, (_, index) => hashes.get(index)).filter((hash) => hash !== undefined)
-    const { envelope, root } = await sealManifest(contentKey, layout, ordered)
     let { metadata } = target
     let base = target.type === 'replace' ? target.item : null
     const store = await this.keyStore()
     const onWaiting = (waiting: boolean) => this.update(job, { waiting })
 
     for (let attempt = 1; ; attempt++) {
-      const body: CommitUploadRequest = {
-        records_root: toBase64Url(root),
-        manifest_envelope: toBase64Url(envelope),
-        content_key_envelope: toBase64Url(state.contentKeyEnvelope),
-        meta_envelope: toBase64Url(await sealMetadata(nodeKey, metadata, nodeId)),
-        ...(base
-          ? { revision: base.node.revision }
-          : { key_envelope: toBase64Url(state.nodeKeyEnvelope), vault_version: state.vaultVersion }),
-      }
+      const body = await sealCommit(prepared, hashes, metadata, base)
       try {
         if (base) await preserve(store, state, base)
         const send = async () => {
@@ -747,27 +814,42 @@ export class UploadQueue {
     await this.forget(job)
   }
 
-  /** Lists uploads that were running when the page was closed. */
-  restore(): Promise<void> {
+  /** Lists uploads that were running when the page was closed, and counts those that continue without it. */
+  restore(): Promise<number> {
     this.restoring ??= this.findInterrupted().catch(() => {
       this.restoring = null
+      return 0
     })
     return this.restoring
   }
 
-  private async findInterrupted() {
+  private async findInterrupted(): Promise<number> {
     const vault = getVault()
     this.userId = vault.userId
     const store = await this.keyStore()
     const states = await store.listUploads(vault.userId)
-    if (states.length === 0) return
+    if (states.length === 0) return 0
     const { uploads } = await api.get<{ uploads: Upload[] }>('/uploads')
     const onServer = new Map(uploads.map((upload) => [upload.content_id, upload]))
+    let continued = 0
     for (const state of states) {
       if (this.jobs.some((job) => job.prepared?.state.contentId === state.contentId)) continue
       // An upload whose lock is taken belongs to another tab.
-      await withUploadLock(state.contentId, () => this.addInterrupted(vault, store, state, onServer.get(state.contentId)))
+      await withUploadLock(state.contentId, async () => {
+        const upload = onServer.get(state.contentId)
+        const isCurrent = upload !== undefined && state.vaultVersion === vault.vaultVersion
+        if (isCurrent && (await this.continueInBackground(store, state))) continued++
+        else await this.addInterrupted(vault, store, state, upload)
+      })
     }
+    return continued
+  }
+
+  private async continueInBackground(store: KeyStore, { userId, contentId }: UploadState): Promise<boolean> {
+    if (!(await store.isStaged(userId, contentId))) return false
+    if (await requestBackgroundUploads()) return true
+    await store.unstage(userId, contentId)
+    return false
   }
 
   private async addInterrupted(vault: Vault, store: KeyStore, state: UploadState, upload: Upload | undefined) {

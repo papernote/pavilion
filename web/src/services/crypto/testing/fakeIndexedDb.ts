@@ -40,7 +40,8 @@ interface StoreData {
 /** Covers only what KeyStore uses: key paths, ranges, structured clones and rollback on abort. */
 export class FakeIndexedDb {
   readonly stores = new Map<string, StoreData>()
-  private created = false
+  /** Set it after filling the stores by hand. */
+  created = false
 
   private request(run: () => unknown, after?: () => void) {
     const request: Record<string, unknown> & Waiter = { error: null }
@@ -61,7 +62,7 @@ export class FakeIndexedDb {
     }
     const request = this.request(() => {
       request.result = database
-      if (!this.created) (request.onupgradeneeded as () => void)()
+      if (!this.created) (request.onupgradeneeded as (event: { oldVersion: number }) => void)({ oldVersion: 0 })
       this.created = true
       return database
     })
@@ -78,7 +79,7 @@ export class FakeIndexedDb {
       setTimeout(() => {
         if (pending > 0 || finished) return
         finished = true
-        ;(transaction.oncomplete as () => void)()
+        ;(transaction.oncomplete as (() => void) | undefined)?.()
       })
     }
     const track = (run: () => unknown) => {

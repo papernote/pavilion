@@ -313,6 +313,34 @@ func TestUsageIsBoundedAndThrottled(t *testing.T) {
 	}
 }
 
+func TestUsageDaysOfOneUser(t *testing.T) {
+	db := openForTest(t)
+	u := NewUsage(db, slog.New(slog.DiscardHandler))
+	now := time.Now()
+	for _, r := range []APIRequest{
+		{At: now.UnixMilli(), UserID: "a", Status: 200},
+		{At: now.UnixMilli(), UserID: "a", Status: 429},
+		{At: now.UnixMilli(), UserID: "b", Status: 200},
+		{At: now.UnixMilli(), Status: 401},
+		{At: now.AddDate(0, 0, -usageDays).UnixMilli(), UserID: "a", Status: 200},
+	} {
+		u.Record(r)
+	}
+	if err := u.Flush(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	for user, want := range map[string]UsageDay{"a": {Requests: 2, Denied: 1}, "b": {Requests: 1}, "": {Requests: 4, Denied: 2}} {
+		want.Day = now.UTC().Format(time.DateOnly)
+		days, err := u.Days(t.Context(), user)
+		if err != nil || len(days) != 1 || days[0] != want {
+			t.Errorf("%q: %+v %v", user, days, err)
+		}
+	}
+	if days, err := u.Days(t.Context(), "c"); err != nil || days == nil || len(days) != 0 {
+		t.Errorf("unknown user: %#v %v", days, err)
+	}
+}
+
 func TestAnonymousRequestsKeepTokenUsage(t *testing.T) {
 	db := openForTest(t)
 	u := NewUsage(db, slog.New(slog.DiscardHandler))

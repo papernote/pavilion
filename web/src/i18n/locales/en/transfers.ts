@@ -26,6 +26,10 @@ export const transfers = {
     other: '{count} items could not be read by the browser.',
   },
 
+  // Files sent from another app through the share menu of the device
+  saveShared: { one: 'Upload {count} shared file', other: 'Upload {count} shared files' },
+  uploadHere: 'Upload here',
+
   // State of one transfer
   amount: '{part} of {size}',
   connectionProblem: 'Connection problem, trying again',
@@ -71,6 +75,10 @@ export const transfers = {
   collapse: 'Collapse transfers',
   expand: 'Expand transfers',
 
+  continuingUploads: {
+    one: '{count} upload continues in the background.',
+    other: '{count} uploads continue in the background.',
+  },
   lostUploads: {
     one: '{count} file was not uploaded because your session ended. Add it again.',
     other: '{count} files were not uploaded because your session ended. Add them again.',

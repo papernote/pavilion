@@ -172,6 +172,7 @@ export class SafeUploads {
         error: null,
         conflict: null,
         replaced: false,
+        background: false,
       },
       safeId,
       controller: new AbortController(),

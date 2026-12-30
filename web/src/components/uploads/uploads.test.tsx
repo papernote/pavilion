@@ -67,14 +67,14 @@ it('ignores a quick second click and never answers for all with Escape', async (
 }, 20_000)
 
 const item = (id: string, status: UploadItem['status']): UploadItem => ({
-  id, batch: 'batch', name: `${id}.pdf`, size: 100, modified: 0, sent: 0, status, waiting: false, error: null, conflict: null, replaced: false,
+  id, batch: 'batch', name: `${id}.pdf`, size: 100, modified: 0, sent: 0, status, waiting: false, error: null, conflict: null, replaced: false, background: false,
 })
 const advance = (time: number) =>
   act(() => {
     vi.advanceTimersByTime(time)
   })
 
-it('disappears 15 seconds after everything succeeded', () => {
+it('disappears 8 seconds after everything succeeded', () => {
   vi.useFakeTimers()
   const clear = vi.spyOn(uploadQueue, 'clearFinished').mockImplementation(() => undefined)
   const { rerender } = renderUi(<TransferPanel uploads={[item('a', 'done'), item('b', 'uploading')]} downloads={[]} />)
@@ -82,7 +82,7 @@ it('disappears 15 seconds after everything succeeded', () => {
   expect(clear).not.toHaveBeenCalled()
 
   rerender(wrapUi(<TransferPanel uploads={[item('a', 'done'), item('b', 'done')]} downloads={[]} />))
-  advance(14_900)
+  advance(7_900)
   expect(clear).not.toHaveBeenCalled()
   advance(200)
   expect(clear).toHaveBeenCalledOnce()

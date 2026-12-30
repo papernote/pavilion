@@ -175,24 +175,31 @@ type UsageSummary struct {
 	Recent []UsageEntry `json:"recent"`
 }
 
+// Days counts requests per UTC day, newest first; an empty userID counts everyone's.
+func (u *Usage) Days(ctx context.Context, userID string) ([]UsageDay, error) {
+	since := time.Now().UTC().Truncate(24*time.Hour).AddDate(0, 0, 1-usageDays).UnixMilli()
+	rows, err := u.db.Read().QueryContext(ctx, `SELECT strftime('%Y-%m-%d', at / 1000, 'unixepoch') AS day, count(*), sum(status IN (401, 403, 429))
+		FROM api_requests WHERE at >= ?1 AND (?2 = '' OR user_id = ?2) GROUP BY day ORDER BY day DESC`, since, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []UsageDay{}
+	for rows.Next() {
+		var d UsageDay
+		if err := rows.Scan(&d.Day, &d.Requests, &d.Denied); err != nil {
+			return nil, err
+		}
+		out = append(out, d)
+	}
+	return out, rows.Err()
+}
+
 // Summary counts requests per UTC day, newest first, and lists the latest ones.
 func (u *Usage) Summary(ctx context.Context) (UsageSummary, error) {
 	out := UsageSummary{Days: []UsageDay{}, Recent: []UsageEntry{}}
-	since := time.Now().UTC().Truncate(24*time.Hour).AddDate(0, 0, 1-usageDays).UnixMilli()
-	days, err := u.db.Read().QueryContext(ctx, `SELECT strftime('%Y-%m-%d', at / 1000, 'unixepoch') AS day, count(*), sum(status IN (401, 403, 429))
-		FROM api_requests WHERE at >= ? GROUP BY day ORDER BY day DESC`, since)
-	if err != nil {
-		return out, err
-	}
-	defer days.Close()
-	for days.Next() {
-		var d UsageDay
-		if err := days.Scan(&d.Day, &d.Requests, &d.Denied); err != nil {
-			return out, err
-		}
-		out.Days = append(out.Days, d)
-	}
-	if err := days.Err(); err != nil {
+	var err error
+	if out.Days, err = u.Days(ctx, ""); err != nil {
 		return out, err
 	}
 	recent, err := u.db.Read().QueryContext(ctx, `SELECT r.at, r.token_id, u.username, r.method, r.route, r.status, r.ip

@@ -18,6 +18,7 @@ import { cleanText } from '@/utils/foreignText'
 import { formatBytes } from '@/utils/formatBytes'
 import { formatDateTime } from '@/utils/formatDate'
 import { QuotaDialog } from './QuotaDialog'
+import { UserUsageDialog } from './UserUsageDialog'
 
 type Change = 'disable' | 'enable' | 'promote' | 'demote'
 
@@ -79,6 +80,7 @@ export function UsersSection() {
   const { data, error, reload } = useResource(loadUsers)
   const [changing, setChanging] = useState<{ user: AdminUser; change: Change } | null>(null)
   const [quotaOf, setQuotaOf] = useState<AdminUser | null>(null)
+  const [usageOf, setUsageOf] = useState<AdminUser | null>(null)
   const shown = useRetained(changing)
   const change = shown && CHANGES[shown.change]
 
@@ -88,30 +90,41 @@ export function UsersSection() {
     reload()
   }
 
-  const actionsFor = (user: AdminUser): Action[] => [
-    { id: 'quota', label: t('admin.changeStorageLimit'), onSelect: () => setQuotaOf(user) },
-    user.role === 'admin'
-      ? {
-          id: 'demote',
-          label: t('admin.removeAdministratorRights'),
-          onSelect: () => setChanging({ user, change: 'demote' }),
-        }
-      : { id: 'promote', label: t('admin.makeAdministrator'), onSelect: () => setChanging({ user, change: 'promote' }) },
-    user.disabled
-      ? {
-          id: 'enable',
-          label: t('admin.enableAccount'),
-          dividerBefore: true,
-          onSelect: () => setChanging({ user, change: 'enable' }),
-        }
-      : {
-          id: 'disable',
-          label: t('admin.disableAccount'),
-          dividerBefore: true,
-          destructive: true,
-          onSelect: () => setChanging({ user, change: 'disable' }),
-        },
-  ]
+  const isEnabledAdmin = ({ role, disabled }: AdminUser) => role === 'admin' && !disabled
+  const hasOtherAdmin = (user: AdminUser) => data?.users.some((other) => other.id !== user.id && isEnabledAdmin(other)) ?? false
+
+  const actionsFor = (user: AdminUser): Action[] => {
+    const actions: Action[] = [
+      { id: 'quota', label: t('admin.changeStorageLimit'), onSelect: () => setQuotaOf(user) },
+      { id: 'usage', label: t('admin.showApiUsage'), onSelect: () => setUsageOf(user) },
+    ]
+    // The server would refuse to demote or disable the last administrator.
+    if (isEnabledAdmin(user) && !hasOtherAdmin(user)) return actions
+    return [
+      ...actions,
+      user.role === 'admin'
+        ? {
+            id: 'demote',
+            label: t('admin.removeAdministratorRights'),
+            onSelect: () => setChanging({ user, change: 'demote' }),
+          }
+        : { id: 'promote', label: t('admin.makeAdministrator'), onSelect: () => setChanging({ user, change: 'promote' }) },
+      user.disabled
+        ? {
+            id: 'enable',
+            label: t('admin.enableAccount'),
+            dividerBefore: true,
+            onSelect: () => setChanging({ user, change: 'enable' }),
+          }
+        : {
+            id: 'disable',
+            label: t('admin.disableAccount'),
+            dividerBefore: true,
+            destructive: true,
+            onSelect: () => setChanging({ user, change: 'disable' }),
+          },
+    ]
+  }
 
   return (
     <SectionCard
@@ -165,6 +178,7 @@ export function UsersSection() {
           onSaved={() => void afterUpdate(quotaOf).catch(() => undefined)}
         />
       )}
+      {usageOf && <UserUsageDialog user={usageOf} onClose={() => setUsageOf(null)} />}
     </SectionCard>
   )
 }

@@ -464,8 +464,14 @@ export interface ServerSettings {
   backup_keep: number
 }
 
+export interface UsageDay {
+  day: string
+  requests: number
+  denied: number
+}
+
 export interface ApiUsage {
-  days: { day: string; requests: number; denied: number }[]
+  days: UsageDay[]
   recent: {
     at: Timestamp
     token_id: string | null

@@ -18,6 +18,8 @@ export function BottomSheet({ open, onClose, title, children }: BottomSheetProps
       anchor="bottom"
       open={open}
       onClose={onClose}
+      // Drawers are below dialogs by default, which hides a sheet opened from one.
+      sx={{ zIndex: 'modal' }}
       slotProps={{
         paper: {
           role: 'dialog',

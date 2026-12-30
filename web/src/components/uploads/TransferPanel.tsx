@@ -15,13 +15,27 @@ import { type UploadItem, uploadQueue } from '@/features/uploads/uploadQueue'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { useT } from '@/i18n'
 import { motion } from '@/theme/motion'
-import { layout, radius } from '@/theme/tokens'
+import { layout, radius, safeArea } from '@/theme/tokens'
 import { TransferHead } from './TransferHead'
 import { TransferRow } from './TransferRow'
 
 const MAX_ROWS = 100
 const WIDTH = 340
-const SUCCESS_LIFETIME = 15_000
+const SUCCESS_LIFETIME = 8_000
+/** The arrow is drawn 12 units wide and the cross next to it 14. */
+const ARROW_SCALE = 14 / 12
+/** Space around the card on mobile, the same as around notifications. */
+const MOBILE_GAP = 8
+
+const floatingCard = {
+  position: 'fixed',
+  zIndex: 'appBar',
+  display: 'flex',
+  borderRadius: `${radius.control}px`,
+  bgcolor: 'background.elevated',
+  boxShadow: '0 4px 16px rgba(0, 0, 0, 0.12)',
+  ...motion.fade,
+} as const
 
 function clearFinished() {
   uploadQueue.clearFinished()
@@ -35,7 +49,7 @@ interface TransferPanelProps {
   downloads: readonly DownloadItem[]
 }
 
-/** A floating panel on desktop; a bar above the navigation that opens a sheet on mobile. */
+/** A floating panel on desktop; a card above the navigation that opens a sheet on mobile. */
 export function TransferPanel({ uploads, vaultUploads = [], downloads }: TransferPanelProps) {
   const t = useT()
   const isMobile = useIsMobile()
@@ -83,18 +97,13 @@ export function TransferPanel({ uploads, vaultUploads = [], downloads }: Transfe
     return (
       <>
         <Paper
-          square
+          variant="outlined"
           sx={{
-            position: 'fixed',
-            left: 0,
-            right: 0,
-            bottom: `calc(${layout.bottomNavHeight + 1}px + env(safe-area-inset-bottom))`,
-            zIndex: 'appBar',
-            display: 'flex',
+            ...floatingCard,
+            left: `calc(${MOBILE_GAP}px + ${safeArea.left})`,
+            right: `calc(${MOBILE_GAP}px + ${safeArea.right})`,
+            bottom: `calc(${layout.bottomNavHeight + MOBILE_GAP}px + ${safeArea.bottom})`,
             alignItems: 'center',
-            borderTop: 1,
-            borderColor: 'divider',
-            ...motion.fade,
           }}
         >
           <ButtonBase onClick={() => setSheetOpen(true)} aria-haspopup="dialog" sx={{ flex: 1, minWidth: 0 }}>
@@ -115,19 +124,13 @@ export function TransferPanel({ uploads, vaultUploads = [], downloads }: Transfe
       aria-label={t('transfers.transfers')}
       variant="outlined"
       sx={{
-        position: 'fixed',
+        ...floatingCard,
         right: 24,
         bottom: 24,
         width: WIDTH,
         maxHeight: 'min(360px, calc(100dvh - 120px))',
-        zIndex: 'appBar',
-        display: 'flex',
         flexDirection: 'column',
         overflow: 'hidden',
-        borderRadius: `${radius.control}px`,
-        bgcolor: 'background.elevated',
-        boxShadow: '0 4px 16px rgba(0, 0, 0, 0.12)',
-        ...motion.fade,
       }}
     >
       <Box sx={{ flexShrink: 0 }}>
@@ -140,7 +143,7 @@ export function TransferPanel({ uploads, vaultUploads = [], downloads }: Transfe
             aria-controls={listId}
             onClick={() => setExpanded(!expanded)}
           >
-            <CollapseIcon fontSize="small" sx={{ ...motion.turn, transform: expanded ? 'none' : 'rotate(180deg)' }} />
+            <CollapseIcon fontSize="small" sx={{ ...motion.turn, transform: `scale(${ARROW_SCALE}) rotate(${expanded ? 0 : 180}deg)` }} />
           </IconButton>
           {clearButton}
         </TransferHead>

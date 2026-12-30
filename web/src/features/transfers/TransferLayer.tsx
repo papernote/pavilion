@@ -4,12 +4,14 @@ import { useSession } from '@/app/session'
 import { useNotify } from '@/components/common/notifications'
 import { ConflictDialog } from '@/components/uploads/ConflictDialog'
 import { DropZone } from '@/components/uploads/DropZone'
+import { SharedFilesDialog } from '@/components/uploads/SharedFilesDialog'
 import { TransferPanel } from '@/components/uploads/TransferPanel'
 import { downloadQueue, isActiveDownload } from '@/features/downloads/downloadQueue'
 import { removeTemporaryDownloads } from '@/features/downloads/temporaryFiles'
 import { startAutoLock } from '@/features/safes/autoLock'
 import { safeUploads } from '@/features/safes/safeUploads'
 import { ShareLayer } from '@/features/sharing/ShareLayer'
+import { useBackgroundUploads } from '@/features/uploads/backgroundUploads'
 import { isActive, uploadQueue } from '@/features/uploads/uploadQueue'
 import { t } from '@/i18n'
 import { useHoldUpdates } from '@/services/pwa/updates'
@@ -27,10 +29,14 @@ export function Component() {
   const allUploads = [...uploads, ...vaultUploads]
   const active = allUploads.filter(isActive).length + downloads.filter(isActiveDownload).length
   const isBusy = active > 0
+  const needsPage =
+    uploads.some((item) => isActive(item) && !item.background) || vaultUploads.some(isActive) || downloads.some(isActiveDownload)
   const uploaded = allUploads.filter(({ status }) => status === 'done').length
 
   useEffect(() => {
-    void uploadQueue.restore()
+    void uploadQueue.restore().then((count) => {
+      if (count > 0) notify({ message: t('transfers.continuingUploads', { count }), severity: 'info' })
+    })
     void removeTemporaryDownloads()
     const lost = uploadQueue.takeLost(userId)
     if (lost === 0) return
@@ -46,13 +52,14 @@ export function Component() {
 
   useHoldUpdates(isBusy)
   useReportTransfers(active)
+  useBackgroundUploads(uploads.some(({ background }) => background), refresh)
 
   useEffect(() => {
-    if (!isBusy) return
+    if (!needsPage) return
     const warn = (event: BeforeUnloadEvent) => event.preventDefault()
     window.addEventListener('beforeunload', warn)
     return () => window.removeEventListener('beforeunload', warn)
-  }, [isBusy])
+  }, [needsPage])
 
   useEffect(() => {
     if (uploaded === 0) return
@@ -67,6 +74,7 @@ export function Component() {
       <DropZone />
       <TransferPanel uploads={uploads} vaultUploads={vaultUploads} downloads={downloads} />
       <ConflictDialog uploads={uploads} />
+      <SharedFilesDialog />
     </ShareLayer>
   )
 }

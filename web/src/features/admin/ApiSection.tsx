@@ -10,31 +10,16 @@ import { ResourceList } from '@/features/settings/ResourceList'
 import { RevokeTokenDialog } from '@/features/tokens/RevokeTokenDialog'
 import { TokenRow } from '@/features/tokens/TokenRow'
 import { useResource } from '@/hooks/useResource'
-import { currentLanguage, t as translate, useT } from '@/i18n'
+import { t as translate, useT } from '@/i18n'
 import { api } from '@/services/api/client'
 import type { ApiUsage, Token } from '@/services/api/types'
 import { formatDateTime } from '@/utils/formatDate'
 import { SettingSwitch } from './SettingSwitch'
+import { dayColumns } from './usageDays'
 import { useServerSettings } from './useServerSettings'
 
 const loadTokens = (signal: AbortSignal) => api.get<{ tokens: Token[] }>('/admin/tokens', { signal })
 const loadUsage = (signal: AbortSignal) => api.get<ApiUsage>('/admin/api-usage', { signal })
-
-const dayColumns: Column<ApiUsage['days'][number]>[] = [
-  { id: 'day', label: 'admin.columnDay', render: ({ day }) => day },
-  {
-    id: 'requests',
-    label: 'admin.columnRequests',
-    align: 'right',
-    render: ({ requests }) => requests.toLocaleString(currentLanguage()),
-  },
-  {
-    id: 'denied',
-    label: 'admin.columnDenied',
-    align: 'right',
-    render: ({ denied }) => denied.toLocaleString(currentLanguage()),
-  },
-]
 
 const recentColumns: Column<ApiUsage['recent'][number]>[] = [
   { id: 'at', label: 'admin.columnTime', render: ({ at }) => formatDateTime(at) },

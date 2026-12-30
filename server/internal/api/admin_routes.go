@@ -114,6 +114,13 @@ func registerAdminUsers(g *Group, d *Deps) {
 		}
 		return WriteJSON(w, http.StatusOK, map[string][]admin.Account{"users": list})
 	})
+	g.Handle("GET", "/admin/users/{id}/api-usage", func(w http.ResponseWriter, r *http.Request) error {
+		days, err := d.Usage.Days(r.Context(), r.PathValue("id"))
+		if err != nil {
+			return err
+		}
+		return WriteJSON(w, http.StatusOK, map[string][]admin.UsageDay{"days": days})
+	})
 	g.Handle("PATCH", "/admin/users/{id}", func(w http.ResponseWriter, r *http.Request) error {
 		var in admin.UserPatch
 		if err := DecodeJSON(w, r, &in, DefaultBodyLimit); err != nil {

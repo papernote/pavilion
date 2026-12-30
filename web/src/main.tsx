@@ -1,5 +1,6 @@
 import '@/features/sharing/linkFragment'
 import '@/features/auth/inviteFragment'
+import '@/features/uploads/sharedFiles'
 import '@/theme/fonts.css'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'

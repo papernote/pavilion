@@ -5,6 +5,7 @@ import { createAccount, FakeShareServer } from '@/features/sharing/testing/fakeS
 import { renderAs } from '@/features/sharing/testing/renderAs'
 import type { AdminUser } from '@/services/api/types'
 import { parseGigabytes, parseWhole, toGigabytes } from './sizes'
+import { fillDays } from './usageDays'
 
 const ada = await createAccount('ada', 'a')
 const find = { timeout: 10_000 }
@@ -48,9 +49,21 @@ describe('access', () => {
 })
 
 describe('users', () => {
-  it('explains that the last administrator has to stay', async () => {
+  it('offers no way to remove the last enabled administrator', async () => {
+    server.users.push({ ...user('c'.repeat(32), 'cleo', 'admin'), disabled: true })
+    open('users')
+    await userEvent.click(await screen.findByRole('button', { name: 'Actions for ada' }, find))
+    expect(await screen.findByRole('menuitem', { name: 'Change storage limit' })).toBeVisible()
+    expect(screen.queryByRole('menuitem', { name: 'Remove administrator rights' })).toBeNull()
+    expect(screen.queryByRole('menuitem', { name: 'Disable account' })).toBeNull()
+  })
+
+  it('explains that the last administrator has to stay when the other one was removed meanwhile', async () => {
+    const [first, second] = server.users as [AdminUser, AdminUser]
+    server.users = [first, { ...second, role: 'admin' }]
     open('users')
     await chooseUserAction('ada', 'Remove administrator rights')
+    server.users = [first, second]
     const dialog = await confirm('Remove rights')
     expect(dialog).toHaveTextContent('This is your own account')
     expect(await within(dialog).findByText(/This is the last enabled administrator/)).toBeVisible()
@@ -90,6 +103,24 @@ describe('users', () => {
     await userEvent.clear(field)
     await userEvent.type(field, '1.5{Enter}')
     await waitFor(() => expect(server.users[1]?.quota_bytes).toBe(1.5 * 1024 ** 3))
+  })
+
+  it('shows the API usage of one user', async () => {
+    open('users')
+    await chooseUserAction('bob', 'Show API usage')
+    const chart = await screen.findByRole('img', { name: 'Requests per day' })
+    expect(within(chart).getByLabelText(/Requests: 7\. Denied: 3\.$/)).toBeInTheDocument()
+    expect(server.sent('GET', `/admin/users/${'b'.repeat(32)}/api-usage`)).toHaveLength(1)
+  })
+
+  it('fills the days without requests', () => {
+    const days = fillDays([{ day: '2026-03-01', requests: 4, denied: 1 }], Date.UTC(2026, 2, 2, 23))
+    expect(days).toHaveLength(30)
+    expect(days[0]?.day).toBe('2026-02-01')
+    expect(days.slice(-2)).toEqual([
+      { day: '2026-03-01', requests: 4, denied: 1 },
+      { day: '2026-03-02', requests: 0, denied: 0 },
+    ])
   })
 })
 

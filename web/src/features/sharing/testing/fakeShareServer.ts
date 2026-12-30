@@ -281,7 +281,9 @@ export class FakeShareServer {
           tls_not_after: null,
         } satisfies Api.AdminStatus
       case 'GET users':
-        return { users: this.users }
+        return id
+          ? { days: [{ day: new Date().toISOString().slice(0, 10), requests: 7, denied: 3 }] satisfies Api.UsageDay[] }
+          : { users: this.users }
       case 'PATCH users': {
         const changed = this.users.map((user) => (user.id === id ? { ...user, ...(body as Partial<Api.AdminUser>) } : user))
         if (!changed.some(({ role, disabled }) => role === 'admin' && !disabled)) throw new Refusal(409, 'conflict')

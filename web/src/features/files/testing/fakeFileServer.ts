@@ -397,7 +397,8 @@ export class FakeFileServer {
       this.chunks.delete(id)
       return undefined
     }
-    const record = (body as Bytes).slice()
+    // Records from the fake database belong to another realm, and slice would keep that.
+    const record = new Uint8Array(body as Bytes)
     if (toHex(await sha256(record)) !== headers.get('X-Chunk-SHA256')) throw new Refusal(400, 'bad_request')
     this.chunks.get(id)?.set(Number(index), record)
     return undefined

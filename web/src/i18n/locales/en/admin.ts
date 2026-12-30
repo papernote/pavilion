@@ -72,6 +72,13 @@ export const admin = {
   limitInvalid: 'Enter a number, for example 50.',
   limitEmptyHelp: 'Leave empty for no limit.',
 
+  // API usage of a user
+  showApiUsage: 'Show API usage',
+  userUsageTitle: 'API usage of {name}',
+  userUsageHelp: 'Requests to the external API in the last 30 days. Use of the web app is not counted.',
+  usageOfDay: '{day}. Requests: {requests}. Denied: {denied}.',
+  noRecentRequests: 'There were no requests in the last 30 days.',
+
   // Invites
   invitesHelp: 'People need an invite to create an account while open registration is off.',
   noInvites: 'There are no invites.',

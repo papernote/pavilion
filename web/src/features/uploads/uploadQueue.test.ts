@@ -1,11 +1,11 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import type { ReadableItem } from '@/features/files/item'
 import { nodeStore } from '@/features/files/nodeStore'
 import { setDescription } from '@/features/files/operations'
 import { readBlob, remoteFile } from '@/features/files/remoteFile'
 import { FakeFileServer } from '@/features/files/testing/fakeFileServer'
 import type { Node } from '@/services/api/types'
-import { type Bytes, generateVaultKey, toHex } from '@/services/crypto'
+import { type Bytes, generateVaultKey, KeyStore, toHex } from '@/services/crypto'
 import { getVault, setVault } from '@/services/vault/session'
 import { openTestVault } from '@/test/utils'
 import { retryDefaults } from '@/utils/retry'
@@ -595,6 +595,79 @@ describe('cancel and resume', () => {
     await otherTab.restore()
     await new Promise((resolve) => setTimeout(resolve, 80))
     expect(otherTab.getSnapshot()).toEqual([])
+    release()
+    await settled('done')
+  })
+})
+
+describe('background uploads', () => {
+  const register = vi.fn<(tag: string) => Promise<void>>()
+
+  beforeEach(() => {
+    register.mockReset().mockResolvedValue()
+    vi.stubGlobal('SyncManager', vi.fn())
+    const serviceWorker = { controller: {}, ready: Promise.resolve({ sync: { register } }) }
+    Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: serviceWorker })
+    onTestFinished(() => {
+      Reflect.deleteProperty(window, 'SyncManager')
+      Reflect.deleteProperty(navigator, 'serviceWorker')
+    })
+  })
+
+  const stagedOf = async () => {
+    const store = await KeyStore.open()
+    const { userId } = getVault()
+    const states = await store.listUploads(userId)
+    return Promise.all(states.map(({ contentId }) => store.isStaged(userId, contentId)))
+  }
+
+  /** Stops the queue after everything was staged, as closing the page does. */
+  async function leave(files: File[]) {
+    const release = hold(/chunks/)
+    await add(files)
+    await expect.poll(() => queue.getSnapshot().filter(({ background }) => background).length).toBe(files.length)
+    setVault(null)
+    release()
+    openTestVault()
+    queue = new UploadQueue()
+  }
+
+  it('sends the staged records and removes them afterwards', async () => {
+    const data = pattern(CHUNK * 3 + 5)
+    server.fail('PUT', /chunks\/1$/, 'network')
+    await add([makeFile('a.bin', data)])
+    await settled('done')
+    expect(new Set(recordsOf(1)).size).toBe(1)
+    await expectContent(server.children(null)[0], data)
+    expect(await stagedOf()).toEqual([])
+  })
+
+  it('stages more files than are sent at once and continues them without asking', async () => {
+    await leave([1, 2, 3, 4, 5].map((seed) => makeFile(`${seed}.bin`, pattern(CHUNK, seed))))
+    expect(await stagedOf()).toEqual([true, true, true, true, true])
+    expect(await queue.restore()).toBe(5)
+    expect(register).toHaveBeenCalledWith('uploads')
+    expect(queue.getSnapshot()).toEqual([])
+  })
+
+  it('offers to resume when the browser does not allow it any more', async () => {
+    await leave([makeFile('a.bin', pattern(CHUNK * 2))])
+    register.mockRejectedValue(new DOMException('Denied', 'NotAllowedError'))
+    expect(await queue.restore()).toBe(0)
+    await settled('interrupted')
+    expect(await stagedOf()).toEqual([false])
+  })
+
+  it('uploads files above the limit from the page', async () => {
+    const { bytes } = uploadLimits.background
+    uploadLimits.background.bytes = CHUNK
+    onTestFinished(() => {
+      uploadLimits.background.bytes = bytes
+    })
+    const release = hold(/chunks/)
+    await add([makeFile('a.bin', pattern(CHUNK * 2))])
+    await settled('uploading')
+    expect(await stagedOf()).toEqual([false])
     release()
     await settled('done')
   })

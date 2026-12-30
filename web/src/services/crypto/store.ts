@@ -5,7 +5,7 @@ import type { DeviceKeyPair } from './keyPairs'
 import type { UploadState } from './upload'
 
 const DATABASE = 'pavilion-keys'
-const STORES = ['devices', 'accountPins', 'uploads', 'chunkHashes'] as const
+const STORES = ['devices', 'accountPins', 'uploads', 'chunkHashes', 'staged', 'stagedChunks'] as const
 type StoreName = (typeof STORES)[number]
 
 export interface StoredDevice {
@@ -39,6 +39,28 @@ interface ChunkHashRecord {
   plaintextHash?: Bytes
 }
 
+/** A sealed file that the service worker can upload without any key; sw.ts reads these records. */
+export interface StagedUpload {
+  userId: string
+  contentId: string
+  chunkCount: number
+  /** The commit request as JSON. */
+  commit: string
+}
+
+export interface StagedChunk {
+  record: Bytes
+  hash: Bytes
+  /** Sealed under the node key. */
+  plaintextHash: Bytes
+}
+
+interface StagedChunkRecord extends StagedChunk {
+  userId: string
+  contentId: string
+  index: number
+}
+
 function request<T>(pending: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
     pending.onsuccess = () => resolve(pending.result)
@@ -47,7 +69,7 @@ function request<T>(pending: IDBRequest<T>): Promise<T> {
 }
 
 // An array sorts after every number, so this covers all indexes of one upload.
-const hashRange = (userId: string, contentId: string) =>
+const chunkRange = (userId: string, contentId: string) =>
   IDBKeyRange.bound([userId, contentId], [userId, contentId, []])
 
 const userRange = (userId: string) => IDBKeyRange.bound([userId], [userId, []])
@@ -74,9 +96,12 @@ export class KeyStore {
   }
 
   static async open(): Promise<KeyStore> {
-    const opening = indexedDB.open(DATABASE, 1)
-    opening.onupgradeneeded = () => {
+    const opening = indexedDB.open(DATABASE, 2)
+    opening.onupgradeneeded = ({ oldVersion }) => {
       const database = opening.result
+      database.createObjectStore('staged', { keyPath: ['userId', 'contentId'] })
+      database.createObjectStore('stagedChunks', { keyPath: ['userId', 'contentId', 'index'] })
+      if (oldVersion > 0) return
       database.createObjectStore('devices', { keyPath: 'userId' })
       database.createObjectStore('accountPins', { keyPath: 'userId' })
       database.createObjectStore('uploads', { keyPath: ['userId', 'contentId'] })
@@ -288,7 +313,7 @@ export class KeyStore {
   private chunkRecords(userId: string, contentId: string): Promise<ChunkHashRecord[]> {
     return this.run(['chunkHashes'], 'readonly', (store) =>
       request(
-        store('chunkHashes').getAll(hashRange(userId, contentId)) as IDBRequest<ChunkHashRecord[]>,
+        store('chunkHashes').getAll(chunkRange(userId, contentId)) as IDBRequest<ChunkHashRecord[]>,
       ),
     )
   }
@@ -305,9 +330,50 @@ export class KeyStore {
   }
 
   async deleteUpload(userId: string, contentId: string): Promise<void> {
-    await this.run(['uploads', 'chunkHashes'], 'readwrite', async (store) => {
+    await this.run(['uploads', 'chunkHashes', 'staged', 'stagedChunks'], 'readwrite', async (store) => {
       await request(store('uploads').delete([userId, contentId]))
-      await request(store('chunkHashes').delete(hashRange(userId, contentId)))
+      await request(store('chunkHashes').delete(chunkRange(userId, contentId)))
+      await request(store('staged').delete([userId, contentId]))
+      await request(store('stagedChunks').delete(chunkRange(userId, contentId)))
+    })
+  }
+
+  /** Fails for an upload that was cancelled meanwhile, so that nothing is left behind. */
+  private async putStaged(name: 'staged' | 'stagedChunks', record: StagedUpload | StagedChunkRecord): Promise<void> {
+    await this.run(['uploads', name], 'readwrite', async (store) => {
+      if (!(await request(store('uploads').get([record.userId, record.contentId])))) throw new CryptoError('Unknown upload')
+      await request(store(name).put(record))
+    })
+  }
+
+  async stageChunk(userId: string, contentId: string, index: number, chunk: StagedChunk): Promise<void> {
+    const { record, hash, plaintextHash } = chunk
+    await this.putStaged('stagedChunks', { userId, contentId, index, record, hash, plaintextHash })
+  }
+
+  /** Call once every chunk is staged, because the service worker may start right away. */
+  async stageUpload({ userId, contentId, chunkCount, commit }: StagedUpload): Promise<void> {
+    await this.putStaged('staged', { userId, contentId, chunkCount, commit })
+  }
+
+  async isStaged(userId: string, contentId: string): Promise<boolean> {
+    const found = await this.run(['staged'], 'readonly', (store) =>
+      request(store('staged').get([userId, contentId]) as IDBRequest<StagedUpload | undefined>),
+    )
+    return found !== undefined
+  }
+
+  async getStagedChunk(userId: string, contentId: string, index: number): Promise<StagedChunk | null> {
+    const found = await this.run(['stagedChunks'], 'readonly', (store) =>
+      request(store('stagedChunks').get([userId, contentId, index]) as IDBRequest<StagedChunk | undefined>),
+    )
+    return found ?? null
+  }
+
+  async unstage(userId: string, contentId: string): Promise<void> {
+    await this.run(['staged', 'stagedChunks'], 'readwrite', async (store) => {
+      await request(store('staged').delete([userId, contentId]))
+      await request(store('stagedChunks').delete(chunkRange(userId, contentId)))
     })
   }
 
@@ -318,6 +384,8 @@ export class KeyStore {
       await request(store('accountPins').delete(userId))
       await request(store('uploads').delete(userRange(userId)))
       await request(store('chunkHashes').delete(userRange(userId)))
+      await request(store('staged').delete(userRange(userId)))
+      await request(store('stagedChunks').delete(userRange(userId)))
     })
   }
 }
