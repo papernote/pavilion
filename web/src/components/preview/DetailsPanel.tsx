@@ -19,7 +19,9 @@ import { PreviewContent } from './PreviewContent'
 
 const MAX_DESCRIPTION = 5000
 
-function DescriptionEditor({ item }: { item: ReadableItem }) {
+type Describe = (item: ReadableItem, description: string) => Promise<unknown>
+
+function DescriptionEditor({ item, onDescribe }: { item: ReadableItem; onDescribe: Describe }) {
   const t = useT()
   const notify = useNotify()
   const saved = item.meta.description ?? ''
@@ -31,7 +33,7 @@ function DescriptionEditor({ item }: { item: ReadableItem }) {
   const save = async () => {
     setBusy(true)
     try {
-      await setDescription(draft?.base ?? item, text.trim())
+      await onDescribe(draft?.base ?? item, text.trim())
       setDraft(null)
     } catch (error) {
       if (error instanceof UserError) setDraft({ text, base: null })
@@ -79,6 +81,8 @@ interface DetailsPanelProps {
   showPreview: boolean
   onOpen: (item: FileItem) => void
   onClose: () => void
+  /** Replaces how a description is stored, for example inside a vault. */
+  onDescribe?: Describe
 }
 
 function factsOf(t: Translate, item: FileItem, location: string | undefined): [string, string][] {
@@ -93,7 +97,7 @@ function factsOf(t: Translate, item: FileItem, location: string | undefined): [s
   return facts
 }
 
-export function DetailsPanel({ item, location, isTrash, showPreview, onOpen, onClose }: DetailsPanelProps) {
+export function DetailsPanel({ item, location, isTrash, showPreview, onOpen, onClose, onDescribe = setDescription }: DetailsPanelProps) {
   const t = useT()
   const file = item?.readable ? remoteFile(item) : null
   return (
@@ -129,7 +133,7 @@ export function DetailsPanel({ item, location, isTrash, showPreview, onOpen, onC
               </Box>
             ))}
           </Box>
-          {item.readable && !isTrash && <DescriptionEditor key={`description-${item.id}`} item={item} />}
+          {item.readable && !isTrash && <DescriptionEditor key={`description-${item.id}`} item={item} onDescribe={onDescribe} />}
         </Box>
       )}
     </RightPanel>

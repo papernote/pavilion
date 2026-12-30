@@ -72,8 +72,10 @@ func Recount(ctx context.Context, q Querier) ([]Count, error) {
 		+ (SELECT coalesce(sum(?1 + length(envelope)), 0) FROM shares WHERE owner_id = u.id)
 		+ (SELECT coalesce(sum(?3 + length(key_envelope)), 0) FROM share_items WHERE owner_id = u.id)
 		+ (SELECT coalesce(sum(?2 + encrypted_size), 0) FROM contents WHERE user_id = u.id)
-		+ (SELECT coalesce(sum(?2 + encrypted_size), 0) FROM uploads WHERE user_id = u.id),
-		(SELECT count(*) FROM nodes WHERE user_id = u.id) FROM users u ORDER BY u.username`, NodeOverhead, ContentOverhead, ShareItemOverhead)
+		+ (SELECT coalesce(sum(?2 + encrypted_size), 0) FROM uploads WHERE user_id = u.id)
+		+ (SELECT coalesce(sum(?1 + length(header) + length(index_envelope)), 0) FROM safes WHERE user_id = u.id)
+		+ (SELECT count(*) * (?2 + ?4) FROM safe_blocks WHERE user_id = u.id),
+		(SELECT count(*) FROM nodes WHERE user_id = u.id) FROM users u ORDER BY u.username`, NodeOverhead, ContentOverhead, ShareItemOverhead, BlockSize)
 	if err != nil {
 		return nil, err
 	}

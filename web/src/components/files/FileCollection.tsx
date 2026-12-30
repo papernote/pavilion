@@ -64,10 +64,11 @@ export interface FileCollectionProps {
 }
 
 const sizeOf = (item: FileItem) => (item.size === null ? '' : formatBytes(item.size))
+const dateOf = (item: FileItem) => (item.safe ? '' : formatDate(item.modified))
 
 function Name({ item, detail, lines }: { item: FileItem; detail: string | undefined; lines: 1 | 2 }) {
   const t = useT()
-  const facts = [sizeOf(item), formatDate(item.modified)].filter(Boolean).join(', ')
+  const facts = item.safe ? fileType(item).label : [sizeOf(item), dateOf(item)].filter(Boolean).join(', ')
   return (
     <Box sx={{ minWidth: 0 }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, minWidth: 0 }}>
@@ -164,7 +165,7 @@ interface FileEntryProps {
 
 /** Memoized, because taps and scrolling change only a few of the visible items. */
 const FileEntry = memo(function FileEntry({ item, index, id, isList, height, selected, active, detail, onToggle, onMenu }: FileEntryProps) {
-  const selectBox = <SelectBox item={item} selected={selected} onToggle={() => onToggle(item.id)} />
+  const selectBox = item.safe ? <span /> : <SelectBox item={item} selected={selected} onToggle={() => onToggle(item.id)} />
   const menuButton = <MenuButton item={item} onMenu={onMenu} />
   if (isList) {
     return (
@@ -187,7 +188,7 @@ const FileEntry = memo(function FileEntry({ item, index, id, isList, height, sel
           <FileIcon item={item} size={26} />
           <Name item={item} detail={detail} lines={1} />
         </Box>
-        {[formatDate(item.modified), fileType(item).label, sizeOf(item)].map((text, column) => (
+        {[dateOf(item), fileType(item).label, sizeOf(item)].map((text, column) => (
           <Typography key={column} role="gridcell" component="div" variant="caption" noWrap sx={{ color: 'text.secondary', pr: 1, ...onlyWide }}>
             {text}
           </Typography>
@@ -282,7 +283,7 @@ function HeaderRow({ sort, onSort, all, some, onToggleAll }: HeaderRowProps) {
 
 /** One keyboard, pointer and selection model for the list and the grid; only the cells differ. */
 export function FileCollection(props: FileCollectionProps) {
-  const { label, items, view, selection, onSelectionChange, onActivate, onOpen, onMenu, detailOf, autoFocus = false } = props
+  const { label, items, view, selection, onActivate, onOpen, onMenu, detailOf, autoFocus = false } = props
   const isMobile = useIsMobile()
   const baseId = useId()
   const root = useRef<HTMLDivElement>(null)
@@ -295,6 +296,11 @@ export function FileCollection(props: FileCollectionProps) {
   const perRow = isList ? 1 : Math.max(1, Math.floor((width + GAP) / (tile.minWidth + GAP)))
   const rowCount = Math.ceil(items.length / perRow)
   const order = items.map((item) => item.id)
+  const vaults = new Set(items.flatMap((item) => (item.safe ? item.id : [])))
+  const selectable = items.length - vaults.size
+  // Vaults only take the cursor, because no action works for them together with files.
+  const onSelectionChange = (next: Selection) =>
+    props.onSelectionChange({ ...next, ids: new Set(Array.from(next.ids).filter((id) => !vaults.has(id))) })
   const byId = (id: string | null) => items.find((item) => item.id === id)
   const optionId = (id: string) => `${baseId}-${id}`
   const activeRow = selection.active === null ? -1 : Math.floor(order.indexOf(selection.active) / perRow)
@@ -461,9 +467,9 @@ export function FileCollection(props: FileCollectionProps) {
         <HeaderRow
           sort={props.sort}
           onSort={props.onSort}
-          all={items.length > 0 && selection.ids.size === items.length}
+          all={selectable > 0 && selection.ids.size === selectable}
           some={selection.ids.size > 0}
-          onToggleAll={() => onSelectionChange(selection.ids.size === items.length ? clear(selection) : selectAll(selection, order))}
+          onToggleAll={() => onSelectionChange(selection.ids.size === selectable ? clear(selection) : selectAll(selection, order))}
         />
       )}
       <Box ref={body} role="rowgroup" sx={{ position: 'relative' }} style={{ height: rowCount * rowHeight }}>

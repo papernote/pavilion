@@ -100,7 +100,7 @@ func (s *Service) Create(ctx context.Context, p identity.Principal, n New) (Uplo
 		}
 		var taken bool
 		if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM uploads WHERE content_id = ?1)
-			OR EXISTS (SELECT 1 FROM contents WHERE id = ?1)`, n.ContentID).Scan(&taken); err != nil {
+			OR EXISTS (SELECT 1 FROM contents WHERE id = ?1) OR EXISTS (SELECT 1 FROM safe_blocks WHERE id = ?1)`, n.ContentID).Scan(&taken); err != nil {
 			return err
 		}
 		if taken || beginErr != nil {
@@ -241,14 +241,14 @@ func (s *Service) PutChunk(ctx context.Context, p identity.Principal, id string,
 	if length >= 0 && length != size {
 		return files.Errorf(files.Invalid, fmt.Sprintf("chunk %d must be %d bytes", index, size))
 	}
-	source := &trackedReader{r: body}
+	source := &files.TrackedReader{Source: body}
 	staged, err := s.store.Stage(source, size, sum)
 	switch {
 	case errors.Is(err, storage.ErrSize):
 		return files.Errorf(files.Invalid, fmt.Sprintf("chunk %d must be %d bytes", index, size))
 	case errors.Is(err, storage.ErrChecksum):
 		return files.Errorf(files.Invalid, "chunk does not match X-Chunk-SHA256")
-	case source.err != nil:
+	case source.Err != nil:
 		return files.Errorf(files.Invalid, "chunk could not be read completely")
 	case err != nil:
 		return fmt.Errorf("store chunk: %w", err)
@@ -297,20 +297,6 @@ func (s *Service) PutChunk(ctx context.Context, p identity.Principal, id string,
 			time.Now().Add(Lifetime).UnixMilli(), id)
 		return err
 	})
-}
-
-// trackedReader tells a broken connection apart from a failing disk.
-type trackedReader struct {
-	r   io.Reader
-	err error
-}
-
-func (t *trackedReader) Read(p []byte) (int, error) {
-	n, err := t.r.Read(p)
-	if err != nil && err != io.EOF {
-		t.err = err
-	}
-	return n, err
 }
 
 // Commit finishes an upload: KeyEnvelope is set for a new node, Revision for an existing one.

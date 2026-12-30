@@ -48,7 +48,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
         <Snackbar
           key={current.id}
           open={!closing}
-          autoHideDuration={current.severity === 'error' || current.action ? 10_000 : 5_000}
+          autoHideDuration={current.stays ? null : current.severity === 'error' || current.action ? 10_000 : 5_000}
           onClose={(_event, reason) => {
             if (reason !== 'clickaway') setClosing(true)
           }}

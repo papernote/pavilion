@@ -161,6 +161,8 @@ export const settings = {
   eventRecoveryKeyChanged: 'Recovery key replaced',
   eventRecoveryStarted: 'Recovery key accepted',
   eventRegister: 'Account created',
+  eventSafeCreated: 'Vault created',
+  eventSafeDeleted: 'Vault deleted',
   eventSessionRevoked: 'A browser was signed out',
   eventSettingsChanged: 'Server settings changed',
   eventShareCreated: 'Share created',

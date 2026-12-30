@@ -24,7 +24,10 @@ import {
   type NodeKey,
   newId,
   openNodeKey,
+  openSafeHeader,
   sealNodeKey,
+  sealSafeHeader,
+  sha256,
   toBase64Url,
 } from '@/services/crypto'
 import { fromBase32 } from '@/services/crypto/bytes'
@@ -357,6 +360,25 @@ describe('vault rotation', () => {
     await signIn(other)
     expect(status(other)).toBe('authenticated')
     expect(getVault().vaultVersion).toBe(2)
+  })
+
+  it('seals the headers of password-protected vaults again, without their passwords', async () => {
+    await signUp()
+    const { userId, vaultKey } = getVault()
+    const [safeId, damagedId] = [newId(), newId()]
+    const kdf = { alg: 'argon2id', m: 131072, t: 3, p: 1, salt: toBase64Url(new Uint8Array(16)) } as const
+    const header = { name: 'Private', kdf, keyEnvelope: new Uint8Array(62).fill(9) }
+    const sealed = toBase64Url(await sealSafeHeader(vaultKey, header, { userId, safeId }))
+    server.safes.set(safeId, { id: safeId, header: sealed })
+    server.safes.set(damagedId, { id: damagedId, header: sealed })
+    await sendRotation(await prepareRotation(PASSWORD))
+    const moved = fromBase64Url(server.safes.get(safeId)?.header ?? '')
+    expect(await openSafeHeader(getVault().vaultKey, moved, { userId, safeId })).toEqual(header)
+    expect(server.safes.get(damagedId)?.header).toBe(sealed)
+    // Lets the server refuse the rotation if another device changed a header meanwhile.
+    const hash = toBase64Url(await sha256(fromBase64Url(sealed)))
+    const { safes } = server.sent('/vault/rotate') as RotateVaultRequest
+    expect(safes.map(({ previous_sha256 }) => previous_sha256)).toEqual([hash, hash])
   })
 
   it('keeps the envelope of a damaged item as it is', async () => {

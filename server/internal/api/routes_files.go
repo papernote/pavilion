@@ -61,6 +61,7 @@ func registerFiles(rt *Router, d *Deps) {
 	}
 
 	rt.Internal.With(RequireDevice, diskWork).Handle("POST", "/trash/empty", domain(nodes.emptyTrash))
+	rt.Internal.With(RequireDevice, changes, diskWork).Handle("POST", "/nodes/delete-exact", domain(nodes.removeExact))
 	public := rt.Internal.With(limitPublic())
 	public.Handle("GET", "/public/shares/{id}", domain(shares.public))
 	public.With(slow).Handle("GET", "/public/shares/{id}/nodes/{nodeId}/chunks/{index}", domain(shares.publicChunk))

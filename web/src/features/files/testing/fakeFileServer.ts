@@ -4,9 +4,14 @@ import type {
   Content,
   CopyNodeRequest,
   CreateFolderRequest,
+  CreateSafeRequest,
   CreateUploadRequest,
+  DeleteExactRequest,
   Node,
   PatchNodeRequest,
+  ReplaceSafeHeaderRequest,
+  SafeWithIndex,
+  SaveSafeIndexRequest,
   Upload,
 } from '@/services/api/types'
 import {
@@ -51,7 +56,16 @@ interface Rule {
   times: number
 }
 
+interface FakeSafe extends SafeWithIndex {
+  /** Every stored block; those in the index are listed in saved. */
+  blocks: Map<string, Bytes>
+  saved: Set<string>
+  /** The latest save, which may be repeated. */
+  last: string
+}
+
 const TEST_CHUNK_SIZE = 65536
+const SAFE_RECORD_SIZE = 1048576 + 28
 
 class Refusal extends Error {
   readonly status: number
@@ -72,6 +86,8 @@ export class FakeFileServer {
   readonly nodes = new Map<string, Node>()
   readonly uploads = new Map<string, CreateUploadRequest>()
   readonly chunks = new Map<string, Map<number, Bytes>>()
+  readonly safes = new Map<string, FakeSafe>()
+  maxFileBytes = 0
   readonly requests: SentRequest[] = []
   /** Every record body in the order it was sent, also for requests that failed. */
   readonly sentRecords: { index: number; record: Bytes }[] = []
@@ -165,7 +181,9 @@ export class FakeFileServer {
       return undefined
     }
     if (area === 'uploads') return this.routeUploads(method, id, action, path.split('/')[4], body, headers)
+    if (area === 'safes') return this.routeSafes(method, id, action, path.split('/')[4] ?? '', body, headers)
     if (area !== 'nodes') return {}
+    if (method === 'POST' && id === 'delete-exact') return { deleted: this.deleteExact(body as DeleteExactRequest) }
     if (method === 'GET' && !id) return { nodes: this.list(query) }
     if (method === 'GET' && id === 'sizes') {
       const folders = this.list(query).filter((node) => node.kind === 'folder')
@@ -194,6 +212,77 @@ export class FakeFileServer {
       return this.save({ ...node, trashed_at: null, parent_id: available ? node.parent_id : null })
     }
     throw new Error(`Unexpected request ${method} ${path}`)
+  }
+
+  private deleteExact({ nodes }: DeleteExactRequest): string[] {
+    return nodes.flatMap(({ id, revision }) => {
+      const node = this.nodes.get(id)
+      if (!node) return id
+      const isEmpty = !Array.from(this.nodes.values()).some((other) => other.parent_id === id)
+      if (!this.isLive(node) || node.revision !== revision || !isEmpty) return []
+      this.nodes.delete(id)
+      return id
+    })
+  }
+
+  private async routeSafes(method: string, id: string, action: string | undefined, block: string, body: unknown, headers: Headers): Promise<unknown> {
+    if (method === 'GET' && !id) {
+      const safes = Array.from(this.safes.values(), ({ header, revision, ...safe }) => ({ id: safe.id, header, revision }))
+      return { safes, max_file_bytes: this.maxFileBytes }
+    }
+    if (method === 'POST' && !id) {
+      const { id: newSafeId, header, index_envelope, vault_version } = body as CreateSafeRequest
+      const known = this.safes.get(newSafeId)
+      if (known && (known.header !== header || known.index_envelope !== index_envelope)) throw conflict()
+      this.checkVault(vault_version)
+      const safe = known ?? { id: newSafeId, header, index_envelope, revision: 1, blocks: new Map<string, Bytes>(), saved: new Set<string>(), last: '' }
+      this.safes.set(newSafeId, safe)
+      return { id: newSafeId, header, revision: safe.revision }
+    }
+    const safe = this.safes.get(id)
+    if (!safe) throw missing()
+    if (action === 'blocks' && method === 'GET') {
+      const record = safe.blocks.get(block)
+      if (!record || !safe.saved.has(block)) throw missing()
+      return record
+    }
+    if (action === 'blocks') {
+      const record = (body as Bytes).slice()
+      if (record.length !== SAFE_RECORD_SIZE || toHex(await sha256(record)) !== headers.get('X-Chunk-SHA256')) throw new Refusal(400, 'bad_request')
+      safe.blocks.set(block, record)
+      return undefined
+    }
+    if (method === 'GET') return { id, header: safe.header, revision: safe.revision, index_envelope: safe.index_envelope }
+    switch (action) {
+      case 'index':
+        return this.saveIndex(safe, body as SaveSafeIndexRequest)
+      case 'header': {
+        const { previous, header } = body as ReplaceSafeHeaderRequest
+        if (safe.header !== previous && safe.header !== header) throw conflict()
+        safe.header = header
+        return undefined
+      }
+      case 'discard':
+        for (const stored of (body as { blocks: string[] }).blocks) if (!safe.saved.has(stored)) safe.blocks.delete(stored)
+        return undefined
+      case 'delete':
+        this.safes.delete(id)
+        return undefined
+    }
+    throw new Error(`Unexpected request ${method} for a safe`)
+  }
+
+  private saveIndex(safe: FakeSafe, body: SaveSafeIndexRequest) {
+    const { revision, index_envelope, add, remove } = body
+    if (safe.last === JSON.stringify(body)) return { revision: safe.revision }
+    if (revision !== safe.revision || add.some((id) => !safe.blocks.has(id) || safe.saved.has(id))) throw conflict()
+    add.forEach((id) => safe.saved.add(id))
+    for (const id of remove) {
+      safe.saved.delete(id)
+      safe.blocks.delete(id)
+    }
+    Object.assign(safe, { index_envelope, revision: revision + 1, last: JSON.stringify(body) })
+    return { revision: safe.revision }
   }
 
   private now() {

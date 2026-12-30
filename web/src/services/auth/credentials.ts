@@ -4,6 +4,8 @@ import type {
   NodeKeyEnvelope,
   ReplaceRecoveryRequest,
   RotateVaultRequest,
+  SafeHeaderEnvelope,
+  SafeReplacement,
   Session,
   SessionVault,
   VaultKeysResponse,
@@ -21,9 +23,11 @@ import {
   openVaultKeyForDevice,
   resealAccountKey,
   resealNodeKey,
+  resealSafeHeader,
   sealVaultKeyForDevice,
   sealVaultKeyWithPassword,
   sealVaultKeyWithRecovery,
+  sha256,
   type StoredDevice,
   toBase64Url,
   type VaultKey,
@@ -203,6 +207,21 @@ async function resealNodes(
   return resealed
 }
 
+/** Keeps a damaged header for the same reason as resealOrKeep. */
+const resealSafes = (safes: SafeHeaderEnvelope[], from: VaultKey, to: VaultKey, userId: string): Promise<SafeReplacement[]> =>
+  Promise.all(
+    safes.map(async ({ id, header }) => {
+      const envelope = fromBase64Url(header)
+      const previous_sha256 = toBase64Url(await sha256(envelope))
+      try {
+        return { id, previous_sha256, header: toBase64Url(await resealSafeHeader(from, to, envelope, { userId, safeId: id })) }
+      } catch (error) {
+        if (error instanceof DecryptionError) return { id, previous_sha256, header }
+        throw error
+      }
+    }),
+  )
+
 const ROTATION_ATTEMPTS = 3
 // Both requests carry one entry per file.
 const ROTATION_TIMEOUT = 10 * 60_000
@@ -222,7 +241,9 @@ export async function sendRotation(prepared: PreparedRotation, onProgress: Progr
     const keys = await api.get<VaultKeysResponse>('/vault/keys', { timeout: ROTATION_TIMEOUT })
     if (keys.version !== fromVersion || old.vaultVersion !== fromVersion) throw new VaultChangedError()
     let nodes: NodeKeyEnvelope[]
+    let safes: SafeReplacement[]
     try {
+      safes = await resealSafes(keys.safes, old.vaultKey, vault.vaultKey, vault.userId)
       nodes = await resealNodes(keys.nodes, old.vaultKey, vault.vaultKey, vault.userId, onProgress)
     } catch (error) {
       if (error instanceof CryptoError) throw new NotSentError(error)
@@ -235,12 +256,13 @@ export async function sendRotation(prepared: PreparedRotation, onProgress: Progr
         from_version: fromVersion,
         device_envelope: prepared.deviceEnvelope,
         account_private_envelope: prepared.accountEnvelope,
+        safes,
         // Must stay last: the server checks everything else before it reads the long list.
         nodes,
       } satisfies RotateVaultRequest, { timeout: ROTATION_TIMEOUT })
       break
     } catch (error) {
-      // A file added or deleted meanwhile changes the node set, so the list is read again.
+      // A file added or deleted or a vault changed meanwhile, so everything is read again.
       if (!isCode(error, 'conflict') || attempt === ROTATION_ATTEMPTS) throw error
     }
   }

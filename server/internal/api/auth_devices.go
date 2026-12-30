@@ -81,8 +81,16 @@ func (a *authHandlers) vaultKeys(w http.ResponseWriter, r *http.Request) error {
 	return a.sendSpooled(w, r, func(ctx context.Context, out io.Writer) error {
 		buf := bufio.NewWriter(out)
 		separator := ""
-		if err := devices.VaultKeys(ctx, a.db, caller(r).UserID, func(version int64) error {
-			_, err := fmt.Fprintf(buf, `{"version":%d,"nodes":[`, version)
+		if err := devices.VaultKeys(ctx, a.db, caller(r).UserID, func(version int64, safes []devices.SafeHeader) error {
+			headers := make([]safeHeaderView, len(safes))
+			for i, s := range safes {
+				headers[i] = safeHeaderView{s.ID, s.Header}
+			}
+			list, err := json.Marshal(headers)
+			if err != nil {
+				return err
+			}
+			_, err = fmt.Fprintf(buf, `{"version":%d,"safes":%s,"nodes":[`, version, list)
 			return err
 		}, func(id string, envelope []byte) error {
 			buf.WriteString(separator)

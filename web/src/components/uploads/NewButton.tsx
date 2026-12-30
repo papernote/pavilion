@@ -1,24 +1,25 @@
 import AddIcon from '@mui/icons-material/AddOutlined'
 import NewFolderIcon from '@mui/icons-material/CreateNewFolderOutlined'
 import UploadFolderIcon from '@mui/icons-material/DriveFolderUploadOutlined'
+import SafeIcon from '@mui/icons-material/LockOutlined'
 import UploadIcon from '@mui/icons-material/UploadFileOutlined'
 import Button from '@mui/material/Button'
 import { type ChangeEvent, useId, useRef, useState } from 'react'
 import { type Action, ActionMenu } from '@/components/common/ActionMenu'
 import { useNotify } from '@/components/common/notifications'
-import { collectFromInput } from '@/features/uploads/collect'
-import { uploadQueue } from '@/features/uploads/uploadQueue'
+import { type Collected, collectFromInput } from '@/features/uploads/collect'
 import { describeError } from '@/features/files/errors'
 import { useT } from '@/i18n'
 
 interface NewButtonProps {
-  folderId: string | null
+  onUpload: (collected: Collected) => Promise<void>
   onNewFolder: () => void
+  onNewSafe?: (() => void) | undefined
 }
 
 const canPickFolders = 'webkitdirectory' in HTMLInputElement.prototype
 
-export function NewButton({ folderId, onNewFolder }: NewButtonProps) {
+export function NewButton({ onUpload, onNewFolder, onNewSafe }: NewButtonProps) {
   const t = useT()
   const notify = useNotify()
   const menuId = useId()
@@ -31,11 +32,12 @@ export function NewButton({ folderId, onNewFolder }: NewButtonProps) {
     const collected = collectFromInput(event.target.files ?? [])
     // Allows choosing the same file again.
     event.target.value = ''
-    uploadQueue.add(collected, folderId).catch((error: unknown) => notify({ message: describeError(error), severity: 'error' }))
+    onUpload(collected).catch((error: unknown) => notify({ message: describeError(error), severity: 'error' }))
   }
 
   const actions: Action[] = [
     { id: 'folder', label: t('transfers.newFolder'), icon: <NewFolderIcon />, onSelect: onNewFolder },
+    ...(onNewSafe ? [{ id: 'safe', label: t('safes.newVault'), icon: <SafeIcon />, onSelect: onNewSafe }] : []),
     { id: 'files', label: t('transfers.uploadFiles'), icon: <UploadIcon />, dividerBefore: true, onSelect: () => files.current?.click() },
     ...(canPickFolders
       ? [{ id: 'directory', label: t('transfers.uploadFolder'), icon: <UploadFolderIcon />, onSelect: () => folder.current?.click() }]

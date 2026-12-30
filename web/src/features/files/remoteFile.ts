@@ -8,7 +8,7 @@ import {
   type Bytes,
   type ContentKey,
   type ContentSink,
-  type EncryptedContent,
+  type ContentSource,
   type Manifest,
   type NodeMetadata,
 } from '@/services/crypto'
@@ -23,9 +23,13 @@ export interface RemoteFile {
   mime: string | undefined
   /** Derived from the stored size; the manifest has the final word. */
   size: number
-  content: EncryptedContent
+  content: ContentSource
   openKey: () => Promise<ContentKey>
   fetchChunk: (index: number, signal: AbortSignal) => Promise<Bytes>
+  /** The last chunks contain more than the file, which ends after its size. */
+  isPadded?: boolean
+  /** Set for files in a vault, whose transfers end with it. */
+  safeId?: string
 }
 
 const files = new WeakMap<NodeMetadata, RemoteFile>()
@@ -52,6 +56,14 @@ export function remoteFile({ id, node, meta, key, size }: ReadableItem): RemoteF
   files.set(meta, file)
   return file
 }
+
+/** Makes a file known whose content is not stored in a node of its own. */
+export function provideFile(meta: NodeMetadata, file: RemoteFile) {
+  files.set(meta, file)
+}
+
+const withoutPadding = (file: RemoteFile, plaintext: Bytes, offset: number): Bytes =>
+  file.isPadded ? plaintext.subarray(0, Math.max(0, file.size - offset)) : plaintext
 
 export interface ReadOptions {
   signal: AbortSignal
@@ -95,8 +107,9 @@ export async function readContent(file: RemoteFile, sink: ContentSink, options: 
       },
       {
         write: async (plaintext, index) => {
-          await sink.write(plaintext, index)
-          done += plaintext.length
+          const part = withoutPadding(file, plaintext, done)
+          await sink.write(part, index)
+          done += part.length
           onProgress?.(done)
         },
         complete: (manifest) => sink.complete(manifest),
@@ -115,7 +128,7 @@ export async function readFirstChunk(file: RemoteFile, signal: AbortSignal): Pro
   const manifest = await openManifest(key, file.content)
   if (manifest.chunkCount === 0) return new Uint8Array(0)
   const record = await withRetry(() => file.fetchChunk(0, signal), { signal })
-  return decryptChunk(key, manifest, 0, record)
+  return withoutPadding(file, await decryptChunk(key, manifest, 0, record), 0)
 }
 
 export class ContentTooLargeError extends Error {

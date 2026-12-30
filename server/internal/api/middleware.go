@@ -1,6 +1,7 @@
 package api
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"log/slog"
@@ -81,6 +82,18 @@ func loggable(s string) string {
 	return strings.ToValidUTF8(s[:min(len(s), maxLoggedText)], "")
 }
 
+// loggedPath leaves out which safe and which block a request was for.
+func loggedPath(r *http.Request) string {
+	if rest, ok := strings.CutPrefix(r.URL.Path, InternalPrefix+safesPath); ok && rest != "" {
+		return cmp.Or(Route(r.Context()), InternalPrefix+safesPath+"/{id}")
+	}
+	// The browser asks for this page address when someone reloads an open vault.
+	if strings.HasPrefix(r.URL.Path, "/vault/") {
+		return "/vault/{id}"
+	}
+	return r.URL.Path
+}
+
 // observe assigns the request ID, logs the request and turns panics into internal errors.
 func observe(log *slog.Logger) Middleware {
 	return func(next http.Handler) http.Handler {
@@ -103,7 +116,7 @@ func observe(log *slog.Logger) Middleware {
 				if status == 0 && failure == nil {
 					status = http.StatusOK
 				}
-				log.Info("request", "request_id", i.id, "method", loggable(r.Method), "path", loggable(r.URL.Path),
+				log.Info("request", "request_id", i.id, "method", loggable(r.Method), "path", loggable(loggedPath(r)),
 					"status", status, "duration_ms", time.Since(start).Milliseconds(), "ip", ClientIP(r))
 				if failure != nil {
 					// The response is already partly sent, so the connection must be cut.

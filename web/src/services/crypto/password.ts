@@ -20,8 +20,8 @@ export const MIN_PASSWORD_LENGTH = 12
 
 const LIMITS = { m: [65536, 262144], t: [3, 10], p: [1, 4] } as const
 
-export function newKdf(): Kdf {
-  return { alg: 'argon2id', m: 65536, t: 3, p: 1, salt: toBase64Url(randomBytes(16)) }
+export function newKdf(m = 65536): Kdf {
+  return { alg: 'argon2id', m, t: 3, p: 1, salt: toBase64Url(randomBytes(16)) }
 }
 
 function checkedSalt(kdf: Kdf): Bytes {

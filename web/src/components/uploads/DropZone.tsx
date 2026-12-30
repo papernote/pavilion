@@ -33,12 +33,12 @@ export function DropZone() {
       setDragging(false)
     }
     const upload = async (data: DataTransfer) => {
-      const { folderId } = getUploadTarget()
+      const { folderId, add } = getUploadTarget()
       const collected = await collectFromDrop(data)
       if (collected.unreadable > 0) {
         notify({ message: t('transfers.unreadableItems', { count: collected.unreadable }), severity: 'error' })
       }
-      await uploadQueue.add(collected, folderId)
+      await (add ? add(collected) : uploadQueue.add(collected, folderId))
     }
     const enter = (event: DragEvent) => {
       if (!hasFiles(event)) return
@@ -100,7 +100,7 @@ export function DropZone() {
     >
       <UploadIcon sx={{ fontSize: 48, color: 'primary.main' }} />
       <Typography variant="h2" sx={{ textAlign: 'center', overflowWrap: 'anywhere', px: 3 }}>
-        {target.folderId === null
+        {target.folderId === null && !target.add
           ? t('transfers.dropToMyFiles')
           : target.label === null
             ? t('transfers.dropToThisFolder')

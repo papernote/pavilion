@@ -293,6 +293,34 @@ func (h nodeHandlers) remove(w http.ResponseWriter, r *http.Request) error {
 	return noContent(w, h.folders.Delete(r.Context(), actor(r), r.PathValue("id")))
 }
 
+const maxExactNodes = 1000
+
+func (h nodeHandlers) removeExact(w http.ResponseWriter, r *http.Request) error {
+	var in struct {
+		Nodes []struct {
+			ID       string `json:"id"`
+			Revision int64  `json:"revision"`
+		} `json:"nodes"`
+	}
+	if err := DecodeJSON(w, r, &in, DefaultBodyLimit); err != nil {
+		return err
+	}
+	if len(in.Nodes) > maxExactNodes {
+		return BadRequest("nodes can hold at most 1000 entries")
+	}
+	nodes := make([]folders.Version, len(in.Nodes))
+	for i, n := range in.Nodes {
+		nodes[i] = folders.Version(n)
+	}
+	deleted, err := h.folders.DeleteExact(r.Context(), actor(r), nodes)
+	if err != nil {
+		return err
+	}
+	return WriteJSON(w, http.StatusOK, struct {
+		Deleted []string `json:"deleted"`
+	}{deleted})
+}
+
 func (h nodeHandlers) emptyTrash(w http.ResponseWriter, r *http.Request) error {
 	var in struct {
 		Before *int64 `json:"before"`

@@ -26,6 +26,8 @@ interface PinRecord {
   username?: string
   /** The newest vault version that was opened here. */
   vaultVersion?: number
+  /** The newest index revision by safe ID, which shows when the server returns an old one. */
+  safeRevisions?: Record<string, number>
 }
 
 interface ChunkHashRecord {
@@ -183,6 +185,24 @@ export class KeyStore {
       if (!pin) throw new CryptoError('Unknown account')
       if (version < (pin.vaultVersion ?? 0)) throw new VaultRollbackError()
       await request(pins.put({ ...pin, vaultVersion: version } satisfies PinRecord))
+    })
+  }
+
+  /** The index revision of a safe that was last seen here, or 0. */
+  async getSafeRevision(userId: string, safeId: string): Promise<number> {
+    const pin = (await this.readPins()).find((known) => known.userId === userId)
+    return pin?.safeRevisions?.[safeId] ?? 0
+  }
+
+  async setSafeRevision(userId: string, safeId: string, revision: number | null): Promise<void> {
+    assertId(safeId)
+    await this.run(['accountPins'], 'readwrite', async (store) => {
+      const pins = store('accountPins')
+      const pin = await request(pins.get(userId) as IDBRequest<PinRecord | undefined>)
+      if (!pin) return
+      const others = Object.entries(pin.safeRevisions ?? {}).filter(([id]) => id !== safeId)
+      const safeRevisions = Object.fromEntries(revision === null ? others : [...others, [safeId, revision]])
+      await request(pins.put({ ...pin, safeRevisions } satisfies PinRecord))
     })
   }
 

@@ -4,7 +4,7 @@ import type { FileItem } from './item'
 
 export type FileCategory =
   | 'folder' | 'image' | 'video' | 'audio' | 'pdf' | 'document' | 'spreadsheet' | 'presentation' | 'archive' | 'code'
-  | 'text' | 'file' | 'unreadable'
+  | 'text' | 'file' | 'unreadable' | 'locked-vault' | 'open-vault'
 
 export interface FileType {
   category: FileCategory
@@ -83,6 +83,8 @@ const lookupMime = (mime = '') => {
 
 export function fileType(item: FileItem): FileType {
   if (!item.readable) return { category: 'unreadable', label: t('files.typeUnreadable') }
+  if (item.safe?.isOpen) return { category: 'open-vault', label: t('safes.typeUnlocked') }
+  if (item.safe) return { category: 'locked-vault', label: t('safes.typeLocked') }
   if (item.kind === 'folder') return { category: 'folder', label: t('files.typeFolder') }
   const known = lookup(item.meta.name) ?? lookupMime(item.meta.mime)
   if (known) return { category: known.category, label: t(known.label) }

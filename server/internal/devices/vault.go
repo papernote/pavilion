@@ -1,15 +1,30 @@
 package devices
 
 import (
+	"bytes"
 	"context"
+	"crypto/sha256"
 	"database/sql"
 
 	"pavilion/server/internal/database"
 	"pavilion/server/internal/users"
 )
 
-// VaultKeys passes the vault version and then every node key of one consistent snapshot; an envelope is only valid during its call.
-func VaultKeys(ctx context.Context, db *database.DB, userID string, begin func(version int64) error, each func(id string, envelope []byte) error) error {
+// SafeHeader is the part of a safe that is sealed under the vault key.
+type SafeHeader struct {
+	ID     string
+	Header []byte
+}
+
+// SafeReplacement is a header sealed again, with the SHA-256 of the one that it was made from.
+type SafeReplacement struct {
+	ID           string
+	PreviousHash []byte
+	Header       []byte
+}
+
+// VaultKeys passes the vault version with the headers of all safes, and then every node key of one consistent snapshot; an envelope is only valid during its call.
+func VaultKeys(ctx context.Context, db *database.DB, userID string, begin func(version int64, safes []SafeHeader) error, each func(id string, envelope []byte) error) error {
 	tx, err := db.Bulk().BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
 		return err
@@ -19,7 +34,11 @@ func VaultKeys(ctx context.Context, db *database.DB, userID string, begin func(v
 	if err := tx.QueryRowContext(ctx, `SELECT vault_version FROM users WHERE id = ?`, userID).Scan(&version); err != nil {
 		return err
 	}
-	if err := begin(version); err != nil {
+	safes, err := safeHeaders(ctx, tx, userID)
+	if err != nil {
+		return err
+	}
+	if err := begin(version, safes); err != nil {
 		return err
 	}
 	// Unordered, because sorting every envelope would fill the space for temporary files.
@@ -41,6 +60,49 @@ func VaultKeys(ctx context.Context, db *database.DB, userID string, begin func(v
 	return rows.Err()
 }
 
+func safeHeaders(ctx context.Context, tx *sql.Tx, userID string) ([]SafeHeader, error) {
+	rows, err := tx.QueryContext(ctx, `SELECT id, header FROM safes WHERE user_id = ? AND deleted = 0`, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []SafeHeader
+	for rows.Next() {
+		var h SafeHeader
+		if err := rows.Scan(&h.ID, &h.Header); err != nil {
+			return nil, err
+		}
+		out = append(out, h)
+	}
+	return out, rows.Err()
+}
+
+// replaceSafeHeaders fails when a header changed since the client read it, so that no old password comes back.
+func replaceSafeHeaders(ctx context.Context, tx *sql.Tx, userID string, headers []SafeReplacement) error {
+	current, err := safeHeaders(ctx, tx, userID)
+	if err != nil {
+		return err
+	}
+	hashes := make(map[string][sha256.Size]byte, len(current))
+	for _, h := range current {
+		hashes[h.ID] = sha256.Sum256(h.Header)
+	}
+	for _, h := range headers {
+		hash, ok := hashes[h.ID]
+		if !ok || !bytes.Equal(hash[:], h.PreviousHash) {
+			return ErrNodesChanged
+		}
+		delete(hashes, h.ID)
+		if _, err := tx.ExecContext(ctx, `UPDATE safes SET header = ? WHERE id = ?`, h.Header, h.ID); err != nil {
+			return err
+		}
+	}
+	if len(hashes) != 0 {
+		return ErrNodesChanged
+	}
+	return nil
+}
+
 // CountNodes returns how many node keys a rotation must replace.
 func CountNodes(ctx context.Context, q users.Querier, userID string) (n int, err error) {
 	err = q.QueryRowContext(ctx, `SELECT count(*) FROM nodes WHERE user_id = ?`, userID).Scan(&n)
@@ -53,6 +115,7 @@ type Rotation struct {
 	SessionID      string
 	FromVersion    int64
 	Nodes          *NodeKeys // without repeated IDs
+	Safes          []SafeReplacement
 	DeviceEnvelope []byte
 	Password       users.Password
 	Recovery       users.Recovery
@@ -87,6 +150,9 @@ func Rotate(ctx context.Context, tx *sql.Tx, r Rotation) error {
 		}
 		return ErrNodesChanged
 	}); err != nil {
+		return err
+	}
+	if err := replaceSafeHeaders(ctx, tx, r.UserID, r.Safes); err != nil {
 		return err
 	}
 	if err := users.SetPassword(ctx, tx, r.UserID, r.Password); err != nil {

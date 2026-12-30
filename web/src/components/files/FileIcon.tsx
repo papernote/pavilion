@@ -5,6 +5,8 @@ import DocumentIcon from '@mui/icons-material/DescriptionOutlined'
 import FileGenericIcon from '@mui/icons-material/InsertDriveFileOutlined'
 import FolderIcon from '@mui/icons-material/FolderRounded'
 import ImageIcon from '@mui/icons-material/ImageOutlined'
+import OpenVaultIcon from '@mui/icons-material/LockOpenRounded'
+import LockedVaultIcon from '@mui/icons-material/LockRounded'
 import PdfIcon from '@mui/icons-material/PictureAsPdfOutlined'
 import PresentationIcon from '@mui/icons-material/SlideshowOutlined'
 import SpreadsheetIcon from '@mui/icons-material/TableChartOutlined'
@@ -30,9 +32,16 @@ const icons: Record<FileCategory, ComponentType<SvgIconProps>> = {
   text: TextIcon,
   file: FileGenericIcon,
   unreadable: UnreadableIcon,
+  'locked-vault': LockedVaultIcon,
+  'open-vault': OpenVaultIcon,
 }
 
-const colors: Partial<Record<FileCategory, string>> = { folder: 'primary.main', unreadable: 'error.main' }
+const colors: Partial<Record<FileCategory, string>> = {
+  folder: 'primary.main',
+  unreadable: 'error.main',
+  'locked-vault': 'primary.main',
+  'open-vault': 'primary.main',
+}
 
 export function CategoryIcon({ category, size }: { category: FileCategory; size: number }) {
   const Icon = icons[category]

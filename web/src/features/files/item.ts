@@ -21,6 +21,8 @@ interface ItemBase {
   label: string
   size: number | null
   modified: number
+  /** Set for a password-protected vault, which is listed like a folder but is no node of the server. */
+  safe?: { isOpen: boolean }
 }
 
 export interface ReadableItem extends ItemBase {

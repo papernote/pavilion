@@ -164,7 +164,11 @@ export interface EncryptedContent {
   chunkCount: number
 }
 
-export async function openManifest(key: ContentKey, content: EncryptedContent): Promise<Manifest> {
+/** A manifest that is already open comes from an index that was authenticated as a whole. */
+export type ContentSource = EncryptedContent | Manifest
+
+export async function openManifest(key: ContentKey, content: ContentSource): Promise<Manifest> {
+  if ('root' in content) return content
   const aad = manifestAad(content.contentId)
   const plaintext = await openEnvelope(await importAesKey(key), aad, content.manifestEnvelope)
   const manifest = parseManifest(content.contentId, plaintext)
@@ -186,7 +190,7 @@ export type ChunkSource = (index: number, signal?: AbortSignal) => Promise<Bytes
 
 export async function decryptContent(
   key: ContentKey,
-  content: EncryptedContent,
+  content: ContentSource,
   source: ChunkSource,
   sink: ContentSink,
   signal?: AbortSignal,

@@ -35,6 +35,8 @@ const testSetupToken = "setup-token"
 type site struct {
 	t        *testing.T
 	db       *database.DB
+	store    *storage.Store
+	dir      string
 	settings *admin.SettingsStore
 	handler  http.Handler
 	logs     *bytes.Buffer
@@ -56,7 +58,7 @@ func newSite(t *testing.T) *site {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := &site{t: t, db: db, settings: admin.NewSettingsStore(db), logs: &bytes.Buffer{}}
+	s := &site{t: t, db: db, store: store, dir: dir, settings: admin.NewSettingsStore(db), logs: &bytes.Buffer{}}
 	log := slog.New(slog.NewTextHandler(&lockedWriter{w: s.logs}, nil))
 	rt := NewRouter(Options{PublicURL: cfg.Origin(), Log: log, Web: http.NotFoundHandler(), Health: db.Ping})
 	Register(rt, &Deps{Config: cfg, Log: log, DB: db, Store: store, Settings: s.settings, SetupToken: testSetupToken,

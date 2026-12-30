@@ -260,6 +260,20 @@ describe('folder size', () => {
     expect(labels(grid).slice(0, 2)).toEqual(['Zoo', 'Folder'])
   })
 
+  it('stays when the user comes back, even if sizes cannot be loaded again', async () => {
+    const { router } = await openGrid()
+    await showsSize('Folder', '100 B')
+    await userEvent.click(itemNamed('Folder'))
+    await showsSize('Nested', '90 B')
+    server.fail('GET', /^\/nodes\/sizes/, { status: 500, code: 'internal' })
+    const asked = server.count('GET', /^\/nodes\/sizes/)
+    await act(() => router.navigate(-1))
+    await screen.findByRole('grid', { name: 'My Files' })
+    expect(itemNamed('Folder')).toHaveTextContent('100 B')
+    await waitFor(() => expect(server.count('GET', /^\/nodes\/sizes/)).toBe(asked + 1))
+    expect(itemNamed('Folder')).toHaveTextContent('100 B')
+  })
+
   it('keeps the list usable when sizes cannot be loaded', async () => {
     server.fail('GET', /^\/nodes\/sizes/, { status: 500, code: 'internal' })
     const { grid } = await openGrid()

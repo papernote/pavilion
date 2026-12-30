@@ -7,6 +7,8 @@ import { DropZone } from '@/components/uploads/DropZone'
 import { TransferPanel } from '@/components/uploads/TransferPanel'
 import { downloadQueue, isActiveDownload } from '@/features/downloads/downloadQueue'
 import { removeTemporaryDownloads } from '@/features/downloads/temporaryFiles'
+import { startAutoLock } from '@/features/safes/autoLock'
+import { safeUploads } from '@/features/safes/safeUploads'
 import { ShareLayer } from '@/features/sharing/ShareLayer'
 import { isActive, uploadQueue } from '@/features/uploads/uploadQueue'
 import { t } from '@/i18n'
@@ -20,10 +22,12 @@ export function Component() {
   const { refresh } = useSession()
   const uploads = useSyncExternalStore(uploadQueue.subscribe, uploadQueue.getSnapshot)
   const downloads = useSyncExternalStore(downloadQueue.subscribe, downloadQueue.getSnapshot)
+  const vaultUploads = useSyncExternalStore(safeUploads.subscribe, safeUploads.getSnapshot)
   const notify = useNotify()
-  const active = uploads.filter(isActive).length + downloads.filter(isActiveDownload).length
+  const allUploads = [...uploads, ...vaultUploads]
+  const active = allUploads.filter(isActive).length + downloads.filter(isActiveDownload).length
   const isBusy = active > 0
-  const uploaded = uploads.filter(({ status }) => status === 'done').length
+  const uploaded = allUploads.filter(({ status }) => status === 'done').length
 
   useEffect(() => {
     void uploadQueue.restore()
@@ -32,6 +36,13 @@ export function Component() {
     if (lost === 0) return
     notify({ message: t('transfers.lostUploads', { count: lost }), severity: 'error' })
   }, [userId, notify])
+
+  useEffect(() => startAutoLock(() => notify({ message: t('safes.autoLocked'), severity: 'info' })), [notify])
+
+  useEffect(
+    () => safeUploads.onLoss((count) => notify({ message: t('safes.lostUploads', { count }), severity: 'error', stays: true })),
+    [notify],
+  )
 
   useHoldUpdates(isBusy)
   useReportTransfers(active)
@@ -54,7 +65,7 @@ export function Component() {
     <ShareLayer>
       <Outlet />
       <DropZone />
-      <TransferPanel uploads={uploads} downloads={downloads} />
+      <TransferPanel uploads={uploads} vaultUploads={vaultUploads} downloads={downloads} />
       <ConflictDialog uploads={uploads} />
     </ShareLayer>
   )

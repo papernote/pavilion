@@ -1,5 +1,6 @@
 import { crc32 } from 'hash-wasm'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { UserError } from '@/features/files/errors'
 import { nodeStore } from '@/features/files/nodeStore'
 import { remoteFile, type RemoteFile } from '@/features/files/remoteFile'
 import { damageByte, FakeFileServer } from '@/features/files/testing/fakeFileServer'
@@ -9,6 +10,7 @@ import { openTestVault } from '@/test/utils'
 import { retryDefaults } from '@/utils/retry'
 import { DownloadQueue } from './downloadQueue'
 import { DIRECT_LIMIT } from './targets'
+import { OFFER_LIFETIME, withTemporaryFile } from './temporaryFiles'
 
 const CHUNK = 65536
 const data: Bytes = Uint8Array.from({ length: CHUNK * 2 + 9 }, (_, index) => index % 251)
@@ -235,5 +237,51 @@ describe('downloads', () => {
     vi.stubGlobal('showSaveFilePicker', () => Promise.reject(new DOMException('Closed', 'AbortError')))
     await queue.startFile({ ...file, size: DIRECT_LIMIT + 1 })
     expect(queue.getSnapshot()).toEqual([])
+  })
+})
+
+describe('locking a vault', () => {
+  const safeId = 'a'.repeat(32)
+
+  it('shortens the life of temporary files, even when their downloads left the list', async () => {
+    const removeEntry = vi.fn(() => Promise.resolve())
+    const folder = { getFileHandle: () => Promise.resolve({}), removeEntry }
+    const getDirectory = () => Promise.resolve({ getDirectoryHandle: () => Promise.resolve(folder) })
+    Object.defineProperty(navigator, 'storage', { configurable: true, value: { getDirectory } })
+    vi.useFakeTimers()
+    try {
+      await withTemporaryFile('decrypted', () => Promise.resolve())
+      queue.forget(safeId)
+      await vi.advanceTimersByTimeAsync(OFFER_LIFETIME - 1)
+      expect(removeEntry).not.toHaveBeenCalled()
+      await vi.advanceTimersByTimeAsync(1)
+      expect(removeEntry).toHaveBeenCalledExactlyOnceWith('decrypted')
+    } finally {
+      vi.useRealTimers()
+      Reflect.deleteProperty(navigator, 'storage')
+    }
+  })
+
+  it('refuses a file whose vault was locked while the save dialog was open', async () => {
+    const { picker, writable, remove } = fakeHandle()
+    const file = { ...(await open(await server.addFile('a.bin', data))), size: DIRECT_LIMIT + 1, safeId }
+    const choose = picker.getMockImplementation()
+    picker.mockImplementation(() => {
+      queue.forget(safeId)
+      return choose?.() ?? Promise.reject(new Error('No picker'))
+    })
+    await expect(queue.startFile(file)).rejects.toThrow(UserError)
+    expect(writable.close).not.toHaveBeenCalled()
+    expect(remove).toHaveBeenCalledOnce()
+    expect(queue.getSnapshot()).toEqual([])
+  })
+
+  it('removes the name of an archive that has only folders', async () => {
+    const [item] = await nodeStore.decrypt([await server.addFolder('Secret plans')])
+    if (!item) throw new Error('No folder')
+    await queue.startZipOf([{ item, file: null, children: [] }], safeId)
+    await settled('done')
+    queue.forget(safeId)
+    await expect.poll(() => queue.getSnapshot()).toEqual([])
   })
 })

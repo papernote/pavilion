@@ -4,6 +4,8 @@ export interface Notification {
   message: string
   severity?: 'success' | 'info' | 'error'
   action?: { label: string; onSelect: () => void }
+  /** Waits until the user closes it, for messages that can appear while nobody is looking. */
+  stays?: boolean
 }
 
 export type Notify = (notification: Notification | string) => void

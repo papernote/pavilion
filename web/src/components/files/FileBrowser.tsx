@@ -10,6 +10,7 @@ import { EmptyState, ErrorState } from '@/components/common/StateMessage'
 import { TopBarContent } from '@/components/layout/TopBar'
 import { DetailsPanel } from '@/components/preview/DetailsPanel'
 import { FileViewer } from '@/components/preview/FileViewer'
+import { SafeListError } from '@/components/safes/SafeListError'
 import { describeError } from '@/features/files/errors'
 import { sumFolderSizes, useFolderSizes } from '@/features/files/folderSizes'
 import { type FileItem, updateItem } from '@/features/files/item'
@@ -19,6 +20,9 @@ import { searchItems, type Sort, sortItems, type SortKey } from '@/features/file
 import { type FileActions, useFileActions } from '@/features/files/useFileActions'
 import { useNodes } from '@/features/files/useNodes'
 import { useStoredSort } from '@/features/files/useStoredSort'
+import { safeSessions, type SafeSummary } from '@/features/safes/safeSession'
+import { useSafeItems } from '@/features/safes/useSafeItems'
+import { useVaultActions } from '@/features/safes/useVaultActions'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { useStoredFlag } from '@/hooks/useStoredFlag'
 import { useT } from '@/i18n'
@@ -45,6 +49,8 @@ interface OpenMenu {
   anchor: MenuAnchor
 }
 
+const toSummary = (item: FileItem): SafeSummary => ({ id: item.id, name: item.readable ? item.meta.name : null })
+
 function locationNames(all: readonly FileItem[], rootName: string): (item: FileItem) => string {
   const byId = new Map(all.map((item) => [item.id, item]))
   return (item) => {
@@ -68,9 +74,12 @@ function useRefreshOnReturn() {
     const refresh = () => {
       if (document.visibilityState !== 'visible' || Date.now() - last < REFRESH_AFTER) return
       last = Date.now()
-      nodeStore.invalidate()
+      online()
     }
-    const online = () => nodeStore.invalidate()
+    const online = () => {
+      nodeStore.invalidate()
+      void safeSessions.reload()
+    }
     document.addEventListener('visibilitychange', refresh)
     window.addEventListener('focus', refresh)
     window.addEventListener('online', online)
@@ -119,11 +128,14 @@ export function FileBrowser({
     return (listed ?? []).map((item) => (item.kind === 'folder' ? updateItem(item, { size: sizes.get(item.id) ?? null }) : item))
   }, [listed, searchesAll, fetchedSizes])
 
+  const vaults = useSafeItems()
+  const showsVaults = searchesAll || (query.type === 'folder' && query.parentId === null)
   const items = useMemo(() => {
-    return sortItems(isSearch ? searchItems(sized, searchText) : sized, sort)
+    const all = showsVaults ? [...sized, ...vaults.items] : sized
+    return sortItems(isSearch ? searchItems(all, searchText) : all, sort)
     // The order by type depends on the language.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sized, isSearch, searchText, sort, t])
+  }, [sized, showsVaults, vaults.items, isSearch, searchText, sort, t])
   const selection = useMemo(() => prune(rawSelection, items.map((item) => item.id)), [rawSelection, items])
   const selected = useMemo(() => items.filter((item) => selection.ids.has(item.id)), [items, selection])
   const locationOf = useMemo(() => (searchesAll ? locationNames(listed ?? [], t('files.myFiles')) : undefined), [searchesAll, listed, t])
@@ -138,8 +150,10 @@ export function FileBrowser({
     else setStoredSort({ key, direction })
   }
 
+  const vaultActions = useVaultActions()
   const open = (item: FileItem) => {
-    if (item.kind === 'folder' && !isTrash) void navigate(`${paths.files}/${item.id}`, { state: { focusFiles: true } })
+    if (item.safe) vaultActions.open(toSummary(item))
+    else if (item.kind === 'folder' && !isTrash) void navigate(`${paths.files}/${item.id}`, { state: { focusFiles: true } })
     else if (item.kind === 'file' && item.readable) setViewerId(item.id)
     else setPanelId(item.id)
   }
@@ -156,12 +170,20 @@ export function FileBrowser({
   }
 
   const actions = useFileActions({ isTrash, onOpen: open, onDetails: showDetails })
+  const cursorItem = find(selection.active)
+  /** The vault with the keyboard cursor; a selection of files comes first. */
+  const cursorVault = selected.length === 0 && cursorItem?.safe ? toSummary(cursorItem) : null
+  const menuActions = ([item, ...others]: readonly FileItem[]) => {
+    if (!item) return []
+    return item.safe ? vaultActions.actionsFor(toSummary(item)) : actions.actionsFor([item, ...others])
+  }
 
   const openMenu = (item: FileItem, anchor: MenuAnchor) =>
     setMenu({ items: selection.ids.has(item.id) ? selected : [item], anchor })
 
   const renderContent = () => {
-    if (!state || state.status === 'loading') {
+    // Entries that appear later would move the others away from the pointer.
+    if (!state || state.status === 'loading' || (showsVaults && vaults.status === 'loading')) {
       return isGrid ? <GridSkeleton label={t('files.loadingFiles')} /> : <ListSkeleton label={t('files.loadingFiles')} />
     }
     if (state.status === 'error') {
@@ -189,11 +211,11 @@ export function FileBrowser({
           view={isGrid ? 'grid' : 'list'}
           selection={selection}
           onSelectionChange={setSelection}
-          onActivate={(item) => setPanelId(item.id)}
+          onActivate={(item) => setPanelId(item.safe ? null : item.id)}
           onOpen={open}
           onMenu={openMenu}
-          onRename={() => actions.startRename(selected)}
-          onDelete={() => actions.startDelete(selected)}
+          onRename={() => (cursorVault ? vaultActions.startRename(cursorVault) : actions.startRename(selected))}
+          onDelete={() => (cursorVault ? vaultActions.startDelete(cursorVault) : actions.startDelete(selected))}
           onClear={clearSelection}
           sort={sort}
           onSort={changeSort}
@@ -213,12 +235,13 @@ export function FileBrowser({
         <SearchField value={search} onChange={setSearch} label={searchLabel ?? t('files.searchFiles')} />
       </TopBarContent>
       {header(actions)}
+      {showsVaults && vaults.status === 'error' && <SafeListError />}
       {renderContent()}
       <ActionMenu
         open={menu !== null}
         onClose={() => setMenu(null)}
         title={menuTitle}
-        actions={menu ? actions.actionsFor(menu.items) : []}
+        actions={menu ? menuActions(menu.items) : []}
         {...(menu && ('element' in menu.anchor ? { anchorEl: menu.anchor.element } : { anchorPosition: menu.anchor }))}
       />
       <DetailsPanel
@@ -235,6 +258,7 @@ export function FileBrowser({
         onClose={() => setViewerId(null)}
       />
       {actions.dialogs}
+      {vaultActions.dialogs}
     </Box>
   )
 }

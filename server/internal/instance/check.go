@@ -148,7 +148,9 @@ func DeleteUnreferenced(ctx context.Context, databasePath string, store *storage
 
 func (r *Report) contents(ctx context.Context, conn *sql.DB, store *storage.Store, unknown map[string]bool) error {
 	rows, err := conn.QueryContext(ctx, `SELECT c.id, u.username, c.encrypted_size, c.chunk_size, c.chunk_count
-		FROM contents c JOIN users u ON u.id = c.user_id`)
+		FROM contents c JOIN users u ON u.id = c.user_id
+		UNION ALL SELECT b.id, u.username, ?, ?, ? FROM safe_blocks b JOIN users u ON u.id = b.user_id WHERE b.stored = 1`,
+		files.BlockLayout.EncryptedSize, files.BlockLayout.ChunkSize, files.BlockLayout.ChunkCount)
 	if err != nil {
 		return err
 	}
@@ -190,6 +192,6 @@ func (r *Report) contents(ctx context.Context, conn *sql.DB, store *storage.Stor
 
 func referenced(ctx context.Context, conn *sql.DB, id string) (used bool, err error) {
 	err = conn.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM contents WHERE id = ?1)
-		OR EXISTS (SELECT 1 FROM uploads WHERE content_id = ?1)`, id).Scan(&used)
+		OR EXISTS (SELECT 1 FROM uploads WHERE content_id = ?1) OR EXISTS (SELECT 1 FROM safe_blocks WHERE id = ?1)`, id).Scan(&used)
 	return used, err
 }

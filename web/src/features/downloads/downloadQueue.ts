@@ -44,6 +44,8 @@ export class DownloadQueue {
   private jobs: Job[] = []
   private snapshot: readonly DownloadItem[] = []
   private readonly listeners = new Set<() => void>()
+  /** How often each vault was locked. */
+  private readonly closings = new Map<string, number>()
   private readonly slots = new Semaphore(PARALLEL)
   private emitTimer: ReturnType<typeof setTimeout> | null = null
 
@@ -122,9 +124,20 @@ export class DownloadQueue {
     return describeError(error)
   }
 
+  /** Refuses files from a vault that was locked while the dialog was open, because their keys are gone. */
+  private async chooseSave(file: Downloadable): Promise<Save | null> {
+    const closings = () => this.closings.get(file.safeId ?? '')
+    const before = closings()
+    const save = await chooseSave(file)
+    if (!save || closings() === before) return save
+    // An attempt that is aborted from the start removes the empty file that the dialog created.
+    await save(file, { signal: AbortSignal.abort() }).catch(() => undefined)
+    throw new UserError(t('safes.closed'))
+  }
+
   /** Call it directly in a click handler; large files open a dialog. */
   async startFile(file: Downloadable): Promise<void> {
-    const save = await chooseSave(file)
+    const save = await this.chooseSave(file)
     if (save) this.enqueue(file, save)
   }
 
@@ -150,9 +163,13 @@ export class DownloadQueue {
 
   /** Call it directly in a click handler; returns how many unreadable items were left out. */
   async startZip(items: readonly FileItem[]): Promise<number> {
-    const trees = await Promise.all((await withoutNested(items)).map((item) => loadTree(item)))
-    const { archive, skipped } = createArchive(trees)
-    const save = await chooseSave(archive)
+    return this.startZipOf(await Promise.all((await withoutNested(items)).map((item) => loadTree(item))))
+  }
+
+  /** The same for files and folders that are loaded already. */
+  async startZipOf(trees: readonly TreeNode[], safeId?: string): Promise<number> {
+    const { archive, skipped } = createArchive(trees, safeId)
+    const save = await this.chooseSave(archive)
     if (!save) return 0
     this.enqueue(archive, save)
     return skipped
@@ -190,6 +207,22 @@ export class DownloadQueue {
 
   clearFinished() {
     this.jobs = this.jobs.filter(({ item }) => item.status !== 'done')
+    this.emit()
+  }
+
+  isBusyWith(safeId: string): boolean {
+    return this.jobs.some(({ item, file }) => isActiveDownload(item) && file.safeId === safeId)
+  }
+
+  /** Stops downloads from a vault and removes their names from the list. */
+  forget(safeId: string) {
+    this.closings.set(safeId, (this.closings.get(safeId) ?? 0) + 1)
+    // Finished downloads may have left the list long before their temporary files are deleted.
+    releaseTemporaryDownloads()
+    const jobs = this.jobs.filter(({ file }) => file.safeId === safeId)
+    if (jobs.length === 0) return
+    jobs.forEach(({ controller }) => controller.abort())
+    this.jobs = this.jobs.filter((job) => !jobs.includes(job))
     this.emit()
   }
 }

@@ -18,6 +18,11 @@ function assertVaultVersion(version: number): string {
   return String(version)
 }
 
+function assertRevision(revision: number): string {
+  if (!Number.isSafeInteger(revision) || revision < 1) throw new FormatError('Invalid revision')
+  return String(revision)
+}
+
 function build(kind: string, ...fields: string[]): Context {
   return [`pavilion/v1/${kind}`, ...fields].join('|') as Context
 }
@@ -43,4 +48,7 @@ export const contexts = {
     build('device', assertId(userId), assertId(deviceId), assertVaultVersion(vaultVersion)),
   share: (shareId: string, ownerId: string, recipientId: string) =>
     build('share', assertId(shareId), assertId(ownerId), assertId(recipientId)),
+  safeHeader: (userId: string, safeId: string) => build('safe-header', assertId(userId), assertId(safeId)),
+  safeKey: (userId: string, safeId: string) => build('safe-key', assertId(userId), assertId(safeId)),
+  safeIndex: (safeId: string, revision: number) => build('safe-index', assertId(safeId), assertRevision(revision)),
 }

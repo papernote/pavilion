@@ -23,6 +23,8 @@ const LABELS: Record<string, PlainMessageKey> = {
   totp_failed: 'settings.eventTotpFailed',
   session_revoked: 'settings.eventSessionRevoked',
   vault_rotated: 'settings.eventVaultRotated',
+  safe_created: 'settings.eventSafeCreated',
+  safe_deleted: 'settings.eventSafeDeleted',
   share_created: 'settings.eventShareCreated',
   share_revoked: 'settings.eventShareRevoked',
   share_removed: 'settings.eventShareRemoved',

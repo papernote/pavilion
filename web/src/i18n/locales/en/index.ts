@@ -6,6 +6,7 @@ import { common } from './common'
 import { errors } from './errors'
 import { files } from './files'
 import { preview } from './preview'
+import { safes } from './safes'
 import { settings } from './settings'
 import { sharing } from './sharing'
 import { tokens } from './tokens'
@@ -19,6 +20,7 @@ export const en = {
   errors,
   files,
   preview,
+  safes,
   settings,
   sharing,
   tokens,

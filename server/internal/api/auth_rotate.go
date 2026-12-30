@@ -34,6 +34,14 @@ type rotationBody struct {
 
 	fromVersion int64
 	kdf         kdfView
+	safes       []safeReplacementView
+}
+
+// safeReplacementView has only the hash of the previous header, because all safes together must fit into rotationValueLimit.
+type safeReplacementView struct {
+	ID           string `json:"id"`
+	PreviousHash Bytes  `json:"previous_sha256"`
+	Header       Bytes  `json:"header"`
 }
 
 func rotationLimit(nodes int) int64 {
@@ -92,7 +100,7 @@ func (a *authHandlers) rotateVault(w http.ResponseWriter, r *http.Request) error
 		return BadRequest("nodes contains an ID twice")
 	}
 	if err := a.auth.RotateVault(r.Context(), p, auth.VaultRotation{
-		Proof: proof, FromVersion: body.fromVersion, Nodes: nodes, DeviceEnvelope: body.deviceEnvelope,
+		Proof: proof, FromVersion: body.fromVersion, Nodes: nodes, Safes: body.safeHeaders(), DeviceEnvelope: body.deviceEnvelope,
 		KDF: body.kdf.kdf(), AuthKey: body.authKey, PasswordEnvelope: body.passwordEnvelope, RecoveryEnvelope: body.recoveryEnvelope,
 		RecoveryAuth: body.recoveryAuth, AccountPrivate: body.accountPrivate,
 	}, ClientIP(r)); err != nil {
@@ -101,7 +109,20 @@ func (a *authHandlers) rotateVault(w http.ResponseWriter, r *http.Request) error
 	return noContent(w, nil)
 }
 
+func (b *rotationBody) safeHeaders() []devices.SafeReplacement {
+	out := make([]devices.SafeReplacement, len(b.safes))
+	for i, s := range b.safes {
+		out[i] = devices.SafeReplacement{ID: s.ID, PreviousHash: s.PreviousHash, Header: s.Header}
+	}
+	return out
+}
+
 func (b *rotationBody) check() error {
+	for _, s := range b.safes {
+		if err := firstError(checkKey("safes/previous_sha256", s.PreviousHash), checkEnvelope("safes/header", encryption.ValidSafeHeader(s.Header))); err != nil {
+			return err
+		}
+	}
 	return firstError(
 		checkKey("current_auth_key", b.currentAuthKey),
 		checkEnvelope("device_envelope", encryption.ValidHPKE(b.deviceEnvelope)),
@@ -114,11 +135,13 @@ func (b *rotationBody) check() error {
 	)
 }
 
-// memoryBudget bounds what all large node lists take together.
+// memoryBudget bounds what all large requests of one kind take together.
 type memoryBudget struct{ used atomic.Int64 }
 
-func (m *memoryBudget) take(n int64) bool {
-	if m.used.Add(n) <= rotationMemory || n == 0 {
+func (m *memoryBudget) take(n int64) bool { return m.reserve(n, rotationMemory) }
+
+func (m *memoryBudget) reserve(n, limit int64) bool {
+	if m.used.Add(n) <= limit || n == 0 {
 		return true
 	}
 	m.used.Add(-n)
@@ -183,6 +206,7 @@ func (r *rotationReader) fields(b *rotationBody) error {
 		"current_auth_key": &b.currentAuthKey, "from_version": &b.fromVersion, "device_envelope": &b.deviceEnvelope, "kdf": &b.kdf,
 		"auth_key": &b.authKey, "vault_password_envelope": &b.passwordEnvelope, "vault_recovery_envelope": &b.recoveryEnvelope,
 		"recovery_auth": &b.recoveryAuth, "account_private_envelope": &b.accountPrivate,
+		"safes": &b.safes,
 	}
 	if err := r.expect('{'); err != nil {
 		return err

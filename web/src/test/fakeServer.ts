@@ -51,6 +51,7 @@ export class FakeServer {
   readonly devices = new Map<string, StoredDevice>()
   readonly sessions = new Map<string, StoredSession>()
   readonly nodes = new Map<string, Api.NodeKeyEnvelope>()
+  readonly safes = new Map<string, Api.SafeHeaderEnvelope>()
   readonly requests: { method: string; path: string; body: unknown; headers: Headers }[] = []
   status: Api.ServerStatus = { initialized: false, registration_open: true, version: 'test' }
   /** Codes for one account each, used while registration is closed. */
@@ -308,7 +309,11 @@ export class FakeServer {
       }
       case 'GET /vault/keys': {
         const { account } = this.registered()
-        return { version: account.version, nodes: Array.from(this.nodes.values()) } satisfies Api.VaultKeysResponse
+        return {
+          version: account.version,
+          safes: Array.from(this.safes.values()),
+          nodes: Array.from(this.nodes.values()),
+        } satisfies Api.VaultKeysResponse
       }
       case 'POST /vault/rotate':
         this.rotate(body as Api.RotateVaultRequest)
@@ -346,12 +351,14 @@ export class FakeServer {
 
   private rotate(request: Api.RotateVaultRequest): void {
     const { account, device } = this.registered()
-    const { current_auth_key, from_version, nodes, device_envelope, ...fields } = request
+    const { current_auth_key, from_version, nodes, safes, device_envelope, ...fields } = request
     this.checkPassword(account, current_auth_key)
     this.checkVersion(account, from_version)
     const sameSet = nodes.length === this.nodes.size && nodes.every((node) => this.nodes.has(node.id))
-    if (!sameSet) throw new Failure(409, 'conflict')
+    const sameSafes = safes.length === this.safes.size && safes.every((safe) => this.safes.has(safe.id))
+    if (!sameSet || !sameSafes) throw new Failure(409, 'conflict')
     nodes.forEach((node) => this.nodes.set(node.id, node))
+    safes.forEach((safe) => this.safes.set(safe.id, safe))
     Object.assign(account.register, fields)
     account.version++
     device.envelope = device_envelope

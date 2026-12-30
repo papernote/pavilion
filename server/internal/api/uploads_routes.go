@@ -2,7 +2,6 @@ package api
 
 import (
 	"crypto/sha256"
-	"encoding/hex"
 	"net/http"
 
 	"pavilion/server/internal/encryption"
@@ -85,13 +84,9 @@ func (h uploadHandlers) putChunk(w http.ResponseWriter, r *http.Request) error {
 	if !ok {
 		return BadRequest("chunk index is not valid")
 	}
-	var sum [sha256.Size]byte
-	header := r.Header.Get("X-Chunk-SHA256")
-	if len(header) != hex.EncodedLen(len(sum)) {
-		return BadRequest("X-Chunk-SHA256 must be 64 hexadecimal characters")
-	}
-	if _, err := hex.Decode(sum[:], []byte(header)); err != nil {
-		return BadRequest("X-Chunk-SHA256 must be 64 hexadecimal characters")
+	sum, err := readChecksum(r)
+	if err != nil {
+		return err
 	}
 	return noContent(w, h.uploads.PutChunk(r.Context(), caller(r), r.PathValue("id"), index, r.Body, r.ContentLength, sum))
 }

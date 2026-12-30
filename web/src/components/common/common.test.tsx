@@ -1,5 +1,5 @@
 import Button from '@mui/material/Button'
-import { act, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
@@ -193,5 +193,31 @@ describe('notifications', () => {
     expect(screen.getByRole('status')).toHaveTextContent('secret.txt')
     act(() => setVault(null))
     expect(screen.queryByText(/secret.txt/)).not.toBeInTheDocument()
+  })
+
+  it('keeps a message that has to be seen until it is closed', () => {
+    vi.useFakeTimers()
+    // The second step ends the animation of a message that closes in the first.
+    const wait = (time: number) =>
+      [time, 5000].forEach((step) =>
+        act(() => {
+          vi.advanceTimersByTime(step)
+        }),
+      )
+    try {
+      function Notifier() {
+        const notify = useNotify()
+        return <Button onClick={() => notify({ message: 'Files were not saved', severity: 'error', stays: true })}>Notify</Button>
+      }
+      renderUi(<Notifier />)
+      fireEvent.click(screen.getByRole('button', { name: 'Notify' }))
+      wait(3_600_000)
+      expect(screen.getByRole('alert')).toHaveTextContent('Files were not saved')
+      fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
+      wait(0)
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

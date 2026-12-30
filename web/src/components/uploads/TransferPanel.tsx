@@ -9,6 +9,7 @@ import Typography from '@mui/material/Typography'
 import { useEffect, useId, useState } from 'react'
 import { BottomSheet } from '@/components/common/BottomSheet'
 import { type DownloadItem, downloadQueue } from '@/features/downloads/downloadQueue'
+import { safeUploads } from '@/features/safes/safeUploads'
 import { byPriority, downloadRow, summarize, uploadRow } from '@/features/transfers/transfers'
 import { type UploadItem, uploadQueue } from '@/features/uploads/uploadQueue'
 import { useIsMobile } from '@/hooks/useIsMobile'
@@ -24,23 +25,29 @@ const SUCCESS_LIFETIME = 15_000
 
 function clearFinished() {
   uploadQueue.clearFinished()
+  safeUploads.clearFinished()
   downloadQueue.clearFinished()
 }
 
 interface TransferPanelProps {
   uploads: readonly UploadItem[]
+  vaultUploads?: readonly UploadItem[]
   downloads: readonly DownloadItem[]
 }
 
 /** A floating panel on desktop; a bar above the navigation that opens a sheet on mobile. */
-export function TransferPanel({ uploads, downloads }: TransferPanelProps) {
+export function TransferPanel({ uploads, vaultUploads = [], downloads }: TransferPanelProps) {
   const t = useT()
   const isMobile = useIsMobile()
   const listId = useId()
   const [expanded, setExpanded] = useState(true)
   const [sheetOpen, setSheetOpen] = useState(false)
-  const rows = [...uploads.map((upload) => uploadRow(upload, t)), ...downloads.map((download) => downloadRow(download, t))]
-  const summary = summarize(uploads, downloads, rows, t)
+  const rows = [
+    ...uploads.map((upload) => uploadRow(upload, t)),
+    ...vaultUploads.map((upload) => uploadRow(upload, t, safeUploads)),
+    ...downloads.map((download) => downloadRow(download, t)),
+  ]
+  const summary = summarize([...uploads, ...vaultUploads], downloads, rows, t)
   const succeeded = rows.length > 0 && summary.state === 'done'
 
   useEffect(() => {

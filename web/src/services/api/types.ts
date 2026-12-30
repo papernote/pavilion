@@ -203,15 +203,66 @@ export interface NodeKeyEnvelope {
   key_envelope: EncodedBytes
 }
 
+/** The part of a safe that is sealed under the vault key; the interface calls a safe a vault. */
+export interface SafeHeaderEnvelope {
+  id: string
+  header: EncodedBytes
+}
+
+export interface Safe extends SafeHeaderEnvelope {
+  revision: number
+}
+
+export interface SafeWithIndex extends Safe {
+  index_envelope: EncodedBytes
+}
+
+export interface SafesResponse {
+  safes: Safe[]
+  /** 0 means no limit; the server cannot check it for files in a safe. */
+  max_file_bytes: number
+}
+
+export interface CreateSafeRequest extends SafeHeaderEnvelope {
+  vault_version: number
+  index_envelope: EncodedBytes
+}
+
+export interface ReplaceSafeHeaderRequest {
+  previous: EncodedBytes
+  header: EncodedBytes
+}
+
+export interface SaveSafeIndexRequest {
+  revision: number
+  index_envelope: EncodedBytes
+  /** IDs of stored blocks that the new index refers to for the first time. */
+  add: string[]
+  /** IDs of blocks that it no longer refers to. */
+  remove: string[]
+}
+
+export interface DeleteExactRequest {
+  /** Folders come after everything below them. */
+  nodes: { id: string; revision: number }[]
+}
+
 export interface VaultKeysResponse {
   version: number
+  safes: SafeHeaderEnvelope[]
   /** Includes trashed nodes. */
   nodes: NodeKeyEnvelope[]
+}
+
+/** The hash of the header that was sealed again, so that a newer one is not overwritten. */
+export interface SafeReplacement extends SafeHeaderEnvelope {
+  previous_sha256: EncodedBytes
 }
 
 export interface RotateVaultRequest {
   current_auth_key: EncodedBytes
   from_version: number
+  safes: SafeReplacement[]
   nodes: NodeKeyEnvelope[]
   device_envelope: EncodedBytes
   kdf: Kdf

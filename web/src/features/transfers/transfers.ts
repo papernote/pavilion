@@ -76,7 +76,10 @@ const uploadStates: Record<UploadItem['status'], TransferState> = {
   interrupted: 'attention',
 }
 
-export function uploadRow(upload: UploadItem, t: Translate): Transfer {
+/** Uploads into a vault have a queue of their own. */
+type UploadControls = Pick<typeof uploadQueue, 'retry'> & { cancel: (id: string) => unknown }
+
+export function uploadRow(upload: UploadItem, t: Translate, queue: UploadControls = uploadQueue): Transfer {
   const { id, status, sent, size } = upload
   return {
     id,
@@ -86,9 +89,9 @@ export function uploadRow(upload: UploadItem, t: Translate): Transfer {
     detail: uploadDetail(upload, t),
     state: uploadStates[status],
     progress: status === 'uploading' || status === 'finishing' ? percent(sent, size) : null,
-    ...(status === 'failed' && { onRetry: () => uploadQueue.retry(id) }),
+    ...(status === 'failed' && { onRetry: () => queue.retry(id) }),
     ...(status === 'interrupted' && { onSelectFile: (file: File) => uploadQueue.resume(id, file) }),
-    ...(status !== 'done' && status !== 'skipped' && status !== 'finishing' && { onCancel: () => void uploadQueue.cancel(id) }),
+    ...(status !== 'done' && status !== 'skipped' && status !== 'finishing' && { onCancel: () => void queue.cancel(id) }),
   }
 }
 

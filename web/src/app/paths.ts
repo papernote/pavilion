@@ -1,5 +1,6 @@
 export const paths = {
   files: '/files',
+  vault: '/vault',
   shared: '/shared',
   recent: '/recent',
   starred: '/starred',

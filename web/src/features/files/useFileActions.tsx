@@ -20,6 +20,7 @@ import { NameDialog } from '@/components/files/NameDialog'
 import { ZipDownloadIcon } from '@/components/files/ZipDownloadIcon'
 import { downloadQueue } from '@/features/downloads/downloadQueue'
 import { canSaveFolders } from '@/features/downloads/targets'
+import { moveToSafe } from '@/features/safes/moveToSafe'
 import { t as translate, useT } from '@/i18n'
 import { Trans } from '@/i18n/Trans'
 import { cleanText } from '@/utils/foreignText'
@@ -149,6 +150,9 @@ export function useFileActions({ isTrash, onOpen, onDetails }: FileActionsOption
 
   const move = async (items: readonly FileItem[], folderId: string | null) =>
     report(await moveAll(items, folderId), 'files.moveFailed', successText('moved', items))
+
+  const reportMoveToSafe = (kept: number) =>
+    notify(kept > 0 ? { message: translate('safes.moveKept', { count: kept }), severity: 'info' } : translate('safes.moveDone'))
 
   const copy = async (items: readonly FileItem[], folderId: string | null) => {
     const result = await copyAll(items, folderId)
@@ -281,6 +285,7 @@ export function useFileActions({ isTrash, onOpen, onDetails }: FileActionsOption
             excluded={open.items}
             isAllowed={(folderId) => open.items.some((item) => item.parentId !== folderId)}
             onSubmit={(folderId) => move(open.items, folderId)}
+            onSubmitToSafe={(safeId, folderId) => moveToSafe(open.items, safeId, folderId, reportMoveToSafe)}
             onClose={close}
           />
         )

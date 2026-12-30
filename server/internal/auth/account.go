@@ -268,6 +268,7 @@ type VaultRotation struct {
 	Proof            Proof
 	FromVersion      int64
 	Nodes            *devices.NodeKeys
+	Safes            []devices.SafeReplacement
 	DeviceEnvelope   []byte
 	KDF              users.KDF
 	AuthKey          []byte
@@ -282,7 +283,7 @@ func (s *Service) RotateVault(ctx context.Context, p identity.Principal, r Vault
 		hash, err := s.hasher.hash(ctx, r.AuthKey)
 		return func(tx *sql.Tx) error {
 			return devices.Rotate(ctx, tx, devices.Rotation{
-				UserID: p.UserID, DeviceID: p.DeviceID, SessionID: p.SessionID, FromVersion: r.FromVersion, Nodes: r.Nodes, DeviceEnvelope: r.DeviceEnvelope,
+				UserID: p.UserID, DeviceID: p.DeviceID, SessionID: p.SessionID, FromVersion: r.FromVersion, Nodes: r.Nodes, Safes: r.Safes, DeviceEnvelope: r.DeviceEnvelope,
 				Password:       users.Password{KDF: r.KDF, AuthHash: hash, Envelope: r.PasswordEnvelope},
 				Recovery:       users.Recovery{Hash: digest(r.RecoveryAuth), Envelope: r.RecoveryEnvelope},
 				AccountPrivate: r.AccountPrivate, IP: ip,

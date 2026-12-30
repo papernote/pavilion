@@ -19,6 +19,8 @@ const (
 	hpkeLen           = 2 + PublicKeyLen + KeyLen + 16
 	maxMetadata       = 64 << 10
 	maxPrivateKey     = 512
+	safeHeaderLen     = 2048
+	maxSafeIndex      = 16 << 20
 )
 
 var errVersion = errors.New("unsupported envelope version")
@@ -60,6 +62,12 @@ func bounded(b []byte, limit int) error {
 
 // ValidMetadata checks a metadata envelope of at most 64 KiB.
 func ValidMetadata(b []byte) error { return bounded(b, maxMetadata) }
+
+// ValidSafeHeader checks the header of a safe, whose fixed length hides the length of the name.
+func ValidSafeHeader(b []byte) error { return ValidSymmetric(b, safeHeaderLen) }
+
+// ValidSafeIndex checks an index envelope around at most 16 MiB.
+func ValidSafeIndex(b []byte) error { return bounded(b, symmetricOverhead+maxSafeIndex) }
 
 // ValidPrivateKey checks an envelope around a PKCS#8 key, whose DER length may vary.
 func ValidPrivateKey(b []byte) error { return bounded(b, symmetricOverhead+maxPrivateKey) }

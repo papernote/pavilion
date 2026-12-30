@@ -199,6 +199,7 @@ async function exchangeJson<T>(method: string, path: string, body: unknown, opti
 export const api = {
   get: <T>(path: string, options?: RequestOptions) => sendJson<T>('GET', path, undefined, options),
   post: <T = undefined>(path: string, body?: unknown, options?: RequestOptions) => sendJson<T>('POST', path, body, options),
+  put: <T = undefined>(path: string, body: unknown, options?: RequestOptions) => sendJson<T>('PUT', path, body, options),
   patch: <T>(path: string, body: unknown, options?: RequestOptions) => sendJson<T>('PATCH', path, body, options),
   delete: (path: string, options?: RequestOptions) => sendJson<undefined>('DELETE', path, undefined, options),
 

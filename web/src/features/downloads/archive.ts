@@ -14,13 +14,15 @@ export interface Archive {
   name: string
   size: number
   entries: readonly ArchiveEntry[]
+  /** Set for items from a vault, also when none of them is a file. */
+  safeId?: string | undefined
 }
 
 const toZip = (entries: readonly ArchiveEntry[], read: (file: RemoteFile) => ZipEntry['read']): Zip =>
   createZip(entries.map(({ file, ...entry }) => ({ ...entry, read: file && read(file) })))
 
 /** Unreadable items are left out and counted. */
-export function createArchive(trees: readonly TreeNode[]): { archive: Archive; skipped: number } {
+export function createArchive(trees: readonly TreeNode[], safeId?: string): { archive: Archive; skipped: number } {
   const entries: ArchiveEntry[] = []
   let skipped = 0
   const add = (nodes: readonly TreeNode[], parent: string) => {
@@ -43,7 +45,7 @@ export function createArchive(trees: readonly TreeNode[]): { archive: Archive; s
   const [only] = trees
   const name = trees.length === 1 && only?.item.readable ? `${only.item.meta.name}.zip` : t('transfers.archiveName')
   try {
-    return { archive: { name, size: toZip(entries, () => () => Promise.resolve()).size, entries }, skipped }
+    return { archive: { name, size: toZip(entries, () => () => Promise.resolve()).size, entries, safeId }, skipped }
   } catch (error) {
     if (error instanceof RangeError) throw new UserError(t('transfers.nestedTooDeeply'))
     throw error

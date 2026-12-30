@@ -1,4 +1,4 @@
-import { randomBytes, utf8, type Bytes } from './bytes'
+import { randomBytes, toHex, utf8, type Bytes } from './bytes'
 import { FormatError } from './errors'
 
 declare const keyBrand: unique symbol
@@ -9,8 +9,10 @@ export type NodeKey = SecretKey<'node'>
 export type ContentKey = SecretKey<'content'>
 export type LinkSecret = SecretKey<'link'>
 export type ShareKey = SecretKey<'share'>
+/** The key of what the interface calls a vault; VaultKey is the key of the whole account. */
+export type SafeKey = SecretKey<'safe'>
 
-type AnyKey = VaultKey & NodeKey & ContentKey & LinkSecret & ShareKey
+type AnyKey = VaultKey & NodeKey & ContentKey & LinkSecret & ShareKey & SafeKey
 
 export function assertKeyLength(key: Bytes): AnyKey {
   if (key.length !== 32) throw new FormatError('Key must be 32 bytes')
@@ -22,6 +24,7 @@ export const generateNodeKey = () => randomBytes(32) as NodeKey
 export const generateContentKey = () => randomBytes(32) as ContentKey
 export const generateLinkSecret = () => randomBytes(32) as LinkSecret
 export const generateShareKey = () => randomBytes(32) as ShareKey
+export const generateSafeKey = () => randomBytes(32) as SafeKey
 
 async function hkdfParams(ikm: Bytes, label: string) {
   return {
@@ -56,6 +59,14 @@ export const deriveRecoveryWrapKey = (recoveryKey: Bytes) =>
 export const deriveNodeWrapKey = (vaultKey: VaultKey) => deriveWrapKey(vaultKey, 'node-wrap')
 export const deriveAccountWrapKey = (vaultKey: VaultKey) => deriveWrapKey(vaultKey, 'account-wrap')
 export const deriveLinkWrapKey = (secret: LinkSecret) => deriveWrapKey(secret, 'link-wrap')
+export const deriveSafeHeaderKey = (vaultKey: VaultKey) => deriveWrapKey(vaultKey, 'safe-header')
+export const deriveSafePasswordKey = (master: Bytes) => deriveWrapKey(master, 'safe-password')
+export const deriveSafeIndexKey = (safeKey: SafeKey) => deriveWrapKey(safeKey, 'safe-index')
+
+/** An ID that looks random to everyone without the key. */
+export async function deriveId(key: ContentKey, label: string): Promise<string> {
+  return toHex((await deriveSecret(key, label)).subarray(0, 16))
+}
 
 export function importAesKey(key: NodeKey | ContentKey | ShareKey): Promise<CryptoKey> {
   return crypto.subtle.importKey('raw', assertKeyLength(key), 'AES-GCM', false, [

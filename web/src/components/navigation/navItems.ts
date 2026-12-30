@@ -33,5 +33,7 @@ export const primaryNavItems = [...bottomNavItems, ...accountSheetNavItems]
 export const secondaryNavItems = (role: SessionUser['role']) => (role === 'admin' ? [settings, admin] : [settings])
 
 export function isActive(item: NavItem, pathname: string) {
+  // Vaults are listed in My Files.
+  if (item === files && pathname.startsWith(`${paths.vault}/`)) return true
   return pathname === item.to || pathname.startsWith(`${item.to}/`)
 }

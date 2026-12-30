@@ -33,6 +33,7 @@ export const routes: RouteObject[] = [
                     children: [
                       { index: true, element: <Navigate to={paths.files} replace /> },
                       { path: `${paths.files}/:folderId?`, lazy: pages.files },
+                      { path: `${paths.vault}/:safeId`, lazy: () => import('@/pages/SafePage') },
                       { path: paths.shared, lazy: pages.shared },
                       { path: paths.recent, lazy: pages.recent },
                       { path: paths.starred, lazy: pages.starred },

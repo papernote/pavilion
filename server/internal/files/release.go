@@ -42,6 +42,9 @@ func (t ObjectTimes) of(id string) int64 {
 	if at, ok := t.known[id]; ok {
 		return at
 	}
+	if t.store == nil {
+		return 0
+	}
 	return objectTime(t.store, id)
 }
 
@@ -54,23 +57,33 @@ func ReleaseContents(ctx context.Context, tx *sql.Tx, userID string, contentIDs 
 		return nil, err
 	}
 	defer rows.Close()
-	objects := map[string]int64{}
 	for rows.Next() {
 		var id string
 		if err := rows.Scan(&id); err != nil {
 			return nil, err
 		}
 		released = append(released, id)
-		objects[id] = times.of(id)
 	}
-	if err := errors.Join(rows.Err(), rows.Close()); err != nil || len(released) == 0 {
+	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
 		return nil, err
 	}
-	list, _ = json.Marshal(objects)
+	return released, MarkReleased(ctx, tx, released, times)
+}
+
+// MarkReleased lists the objects of deleted rows for Purge.
+func MarkReleased(ctx context.Context, tx *sql.Tx, ids []string, times ObjectTimes) error {
+	if len(ids) == 0 {
+		return nil
+	}
+	objects := make(map[string]int64, len(ids))
+	for _, id := range ids {
+		objects[id] = times.of(id)
+	}
+	list, _ := json.Marshal(objects)
 	// The condition only tells SQLite that ON CONFLICT does not belong to a join.
-	_, err = tx.ExecContext(ctx, `INSERT INTO released_contents (id, object_time) SELECT key, value FROM json_each(?) WHERE true
+	_, err := tx.ExecContext(ctx, `INSERT INTO released_contents (id, object_time) SELECT key, value FROM json_each(?) WHERE true
 		ON CONFLICT (id) DO UPDATE SET object_time = excluded.object_time`, string(list))
-	return released, err
+	return err
 }
 
 // Purge deletes the objects of released contents; PurgeReleased retries whatever fails here.
@@ -111,6 +124,7 @@ func purge(ctx context.Context, db *database.DB, store *storage.Store, id string
 	var used bool
 	err = db.Read().QueryRowContext(ctx, `SELECT object_time, EXISTS (SELECT 1 FROM contents WHERE id = ?1)
 		OR EXISTS (SELECT 1 FROM uploads WHERE content_id = ?1) OR EXISTS (SELECT 1 FROM nodes WHERE content_id = ?1)
+		OR EXISTS (SELECT 1 FROM safe_blocks WHERE id = ?1)
 		FROM released_contents WHERE id = ?1`, id).Scan(&released, &used)
 	if errors.Is(err, sql.ErrNoRows) || err == nil && used {
 		return true, nil

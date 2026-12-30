@@ -36,5 +36,6 @@ func Register(rt *Router, d *Deps) {
 	service := auth.New(auth.Options{DB: d.DB, Settings: d.Settings, Log: d.Log, Origin: d.Config.Origin(), SetupToken: d.SetupToken})
 	registerAuth(rt, d, service)
 	registerFiles(rt, d)
+	registerSafes(rt, d, service)
 	registerAdmin(rt, d, service)
 }
