@@ -76,7 +76,7 @@ export function UnlockSafeDialog({ safe: { id, name }, onUnlocked, onClose }: Un
     <SafeFormDialog
       title={t('safes.unlockNamed', { name: toDisplayName(name ?? '') })}
       description={t(safeSessions.isClosing(id) ? 'safes.finishingTransfers' : 'safes.unlockHint')}
-      submitLabel={t('safes.unlock')}
+      submitLabel={t('auth.unlock')}
       submitDisabled={password === ''}
       onSubmit={async () => {
         await safeSessions.unlock(id, password)

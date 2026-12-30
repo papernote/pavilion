@@ -25,8 +25,8 @@ const recentColumns: Column<ApiUsage['recent'][number]>[] = [
   { id: 'at', label: 'admin.columnTime', render: ({ at }) => formatDateTime(at) },
   {
     id: 'user',
-    label: 'admin.columnUser',
-    render: ({ username }) => (username ? <ForeignText>{username}</ForeignText> : translate('admin.unknownUser')),
+    label: 'settings.roleUser',
+    render: ({ username }) => (username ? <ForeignText>{username}</ForeignText> : translate('common.unknown')),
   },
   { id: 'request', label: 'admin.columnRequest', render: ({ method, route }) => `${method} ${route}` },
   { id: 'status', label: 'admin.columnStatus', align: 'right', render: ({ status }) => status },

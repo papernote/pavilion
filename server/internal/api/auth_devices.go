@@ -59,7 +59,7 @@ func (a *authHandlers) removeDevice(w http.ResponseWriter, r *http.Request) erro
 	return noContent(w, nil)
 }
 
-// unlockVault hands the sealed vault to a session without a device, for example after a passkey login in a new browser.
+// unlockVault hands the sealed vault to a session without a device, e.g. after a passkey login.
 func (a *authHandlers) unlockVault(w http.ResponseWriter, r *http.Request) error {
 	authKey, err := readAuthKey(w, r)
 	if err != nil {

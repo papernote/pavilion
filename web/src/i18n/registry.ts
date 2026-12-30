@@ -9,7 +9,7 @@ interface LocaleEntry {
 
 export const DEFAULT_LOCALE = 'en'
 
-/** Keys are BCP 47 tags. Load translations with import(), so that each is a chunk of its own. */
+/** Keys are BCP 47 tags; import() keeps each catalog in its own chunk. */
 export const locales: Readonly<Record<string, LocaleEntry>> = {
   en: { name: 'English', load: () => Promise.resolve(en) },
 }

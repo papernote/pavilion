@@ -12,17 +12,16 @@ import (
 	"pavilion/server/internal/files"
 )
 
-// purgeItems limits one transaction, so that a large deletion neither blocks others nor fills the space for temporary files.
+// Bounds one transaction so large deletions neither block others nor fill temp space.
 const purgeItems = 1000
 
-// target selects what to delete by a condition on a node or on one of the folders above it, with its value as ?2.
+// condition is a SQL predicate over a node or its ancestors, with value bound as ?2.
 type target struct {
 	userID    string
 	condition string
 	value     any
 }
 
-// Delete permanently removes a trashed node with everything below it.
 func (s *Service) Delete(ctx context.Context, actor files.Actor, id string) error {
 	return s.purge(ctx, actor, "node_deleted", "node "+id, target{actor.UserID, `id = ?2`, id}, func(tx *sql.Tx) error {
 		n, err := files.Load(ctx, tx, actor.UserID, id)
@@ -33,12 +32,12 @@ func (s *Service) Delete(ctx context.Context, actor files.Actor, id string) erro
 	})
 }
 
-// EmptyTrash permanently removes what was trashed at or before the given time, so nothing the user has not seen is lost.
+// Removes what was trashed at or before the given time.
 func (s *Service) EmptyTrash(ctx context.Context, actor files.Actor, before int64) error {
 	return s.purge(ctx, actor, "trash_emptied", "trash", target{actor.UserID, `trashed_at <= ?2`, before}, func(*sql.Tx) error { return nil })
 }
 
-// purge deletes from the deepest folder up, so that repeating it finishes a deletion that was interrupted.
+// Deletes deepest folders first, so repeating it finishes an interrupted deletion.
 func (s *Service) purge(ctx context.Context, actor files.Actor, event, what string, t target, check func(*sql.Tx) error) error {
 	// A closed browser must not leave half of the work.
 	ctx = context.WithoutCancel(ctx)

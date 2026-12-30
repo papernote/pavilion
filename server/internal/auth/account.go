@@ -37,7 +37,7 @@ type Registration struct {
 	Device           Device
 }
 
-// Register creates an account, or opens a session for an exact repetition of a registration that succeeded.
+// Register creates an account, or opens a session for an exact repeat of a successful registration.
 func (s *Service) Register(ctx context.Context, r Registration, c Client) (Grant, error) {
 	r.Username = users.NormalizeUsername(r.Username)
 	key := "register|ip|" + network(c.IP)
@@ -97,7 +97,7 @@ func (s *Service) Register(ctx context.Context, r Registration, c Client) (Grant
 	return g, nil
 }
 
-// admit decides whether a registration is allowed, before anything reveals whether the username exists.
+// admit decides before anything reveals whether the username exists.
 func (s *Service) admit(ctx context.Context, q users.Querier, settings admin.Settings, r Registration) (role, invite string, err error) {
 	initialized, err := users.Any(ctx, q)
 	if err != nil {
@@ -120,7 +120,6 @@ func (s *Service) admit(ctx context.Context, q users.Querier, settings admin.Set
 	return users.RoleUser, invite, err
 }
 
-// enrol adds a browser device and opens its session.
 func enrol(ctx context.Context, tx *sql.Tx, userID string, d Device, c Client) (Grant, error) {
 	cookie, hash := newDeviceSecret(d.ID)
 	if _, err := devices.Register(ctx, tx, devices.NewDevice{
@@ -131,7 +130,7 @@ func enrol(ctx context.Context, tx *sql.Tx, userID string, d Device, c Client) (
 	return openSession(ctx, tx, userID, d.ID, cookie, c)
 }
 
-// sameRegistration includes the recovery proof, because a repetition gets the credential of the device.
+// Includes the recovery proof, since a repeat gets the device's credential.
 func sameRegistration(ctx context.Context, q users.Querier, r Registration) (users.Account, bool, error) {
 	a, err := users.ByID(ctx, q, r.UserID)
 	if errors.Is(err, users.ErrNotFound) {
@@ -211,7 +210,6 @@ func (s *Service) guarded(ctx context.Context, p identity.Principal, proof Proof
 	})
 }
 
-// PasswordChange carries the same vault key sealed under a new password.
 type PasswordChange struct {
 	CurrentAuthKey []byte
 	VaultVersion   int64
@@ -240,7 +238,6 @@ func (s *Service) ChangePassword(ctx context.Context, p identity.Principal, r Pa
 	})
 }
 
-// RecoveryChange carries the same vault key sealed under a new recovery key.
 type RecoveryChange struct {
 	CurrentAuthKey []byte
 	VaultVersion   int64
@@ -263,7 +260,6 @@ func (s *Service) ChangeRecovery(ctx context.Context, p identity.Principal, r Re
 	})
 }
 
-// VaultRotation carries everything sealed again under the new vault key.
 type VaultRotation struct {
 	Proof            Proof
 	FromVersion      int64
@@ -292,7 +288,6 @@ func (s *Service) RotateVault(ctx context.Context, p identity.Principal, r Vault
 	})
 }
 
-// RecoveryStart is what the holder of the recovery key needs to open the vault key.
 type RecoveryStart struct {
 	Token            string
 	UserID           string
@@ -354,7 +349,7 @@ type RecoveryFinish struct {
 	Device           Device
 }
 
-// FinishRecovery consumes the token, revokes every previous session, device, passkey and API token, and turns two-factor sign-in off.
+// FinishRecovery revokes all previous sessions, devices, passkeys and tokens, and turns 2FA off.
 func (s *Service) FinishRecovery(ctx context.Context, r RecoveryFinish, c Client) (Grant, error) {
 	key := "recovery-finish|ip|" + network(c.IP)
 	if err := s.limits.Allow(key, finishRule); err != nil {

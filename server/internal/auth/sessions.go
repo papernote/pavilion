@@ -19,7 +19,6 @@ const (
 	maxUserAgent    = 256
 )
 
-// Client describes the browser that sends a request.
 type Client struct {
 	IP        string
 	UserAgent string
@@ -29,7 +28,6 @@ type Client struct {
 	DeviceCookie func(userID string) string
 }
 
-// Grant is a new session together with the cookies that prove it.
 type Grant struct {
 	UserID       string
 	SessionID    string
@@ -40,7 +38,6 @@ type Grant struct {
 	PasswordProven bool
 }
 
-// Caller is an authenticated request.
 type Caller struct {
 	identity.Principal
 	CSRFToken string
@@ -51,7 +48,6 @@ func newDeviceSecret(deviceID string) (cookie string, hash []byte) {
 	return deviceID + "." + secret, digest([]byte(secret))
 }
 
-// deviceFromCookie returns the ID of the user's device whose secret the cookie holds, or "".
 func deviceFromCookie(ctx context.Context, q users.Querier, userID, cookie string) (string, error) {
 	id, secret, ok := strings.Cut(cookie, ".")
 	if !ok {
@@ -68,7 +64,6 @@ func deviceFromCookie(ctx context.Context, q users.Querier, userID, cookie strin
 	return id, nil
 }
 
-// trusted returns the device of the account that the browser proves to be, or "".
 func (s *Service) trusted(ctx context.Context, account users.Account, c Client) (string, error) {
 	if account.ID == "" {
 		return "", nil
@@ -76,7 +71,7 @@ func (s *Service) trusted(ctx context.Context, account users.Account, c Client) 
 	return deviceFromCookie(ctx, s.db.Read(), account.ID, c.DeviceCookie(account.ID))
 }
 
-// Authenticate resolves a session cookie; ok is false when the session is unknown, expired or its user is disabled.
+// Authenticate resolves a session token; ok is false if it is unknown, expired or disabled.
 func (s *Service) Authenticate(ctx context.Context, token string, c Client) (caller Caller, ok bool, err error) {
 	if token == "" {
 		return Caller{}, false, nil
@@ -149,7 +144,7 @@ func openSession(ctx context.Context, tx *sql.Tx, userID, deviceID, deviceCookie
 	return g, err
 }
 
-// Login asks for the code only after the password; every failure before that returns ErrUnauthorized after the same work.
+// The code is checked only after the password; failures before that look identical.
 func (s *Service) Login(ctx context.Context, username string, authKey []byte, code string, c Client) (Grant, error) {
 	username = users.NormalizeUsername(username)
 	account, found, err := s.lookup(ctx, username)
@@ -242,7 +237,6 @@ type Vault struct {
 	AccountPrivate   []byte
 }
 
-// State is the Session shape of the API contract.
 type State struct {
 	User             users.User
 	CSRFToken        string
@@ -251,7 +245,7 @@ type State struct {
 	Vault            *Vault // nil without a device, unless the password was just proven
 }
 
-// State reads the session in one snapshot; deviceID must be proven by the device cookie or empty.
+// deviceID must come from a verified device cookie, or be empty.
 func (s *Service) State(ctx context.Context, userID, sessionID, deviceID string, passwordProven bool) (State, error) {
 	tx, err := s.db.Read().BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
@@ -296,7 +290,6 @@ type Session struct {
 	Current    bool   `json:"current"`
 }
 
-// Sessions lists the sessions that can still be used.
 func (s *Service) Sessions(ctx context.Context, p identity.Principal) ([]Session, error) {
 	now := time.Now()
 	rows, err := s.db.Read().QueryContext(ctx, `SELECT id, created_at, last_seen_at, ip, user_agent FROM sessions

@@ -84,7 +84,6 @@ function PdfPage({ document, number }: PdfPageProps) {
 
 interface PdfPreviewProps {
   blob: Blob
-  /** Shows only this many pages. */
   maxPages?: number
 }
 

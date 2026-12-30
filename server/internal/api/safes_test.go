@@ -171,7 +171,7 @@ func TestSafeIndexConflicts(t *testing.T) {
 			t.Errorf("%s = %d %s", name, code, text)
 		}
 	}
-	// A block of another safe cannot be removed through this one, and discarding spares what the index refers to.
+	// Blocks of another safe cannot be removed here; discarding spares what the index refers to.
 	p.want(200, "PUT", path, indexBody(2, nil, []string{foreign}))
 	p.want(204, "POST", "/safes/"+id+"/discard", obj{"blocks": []string{block, foreign}})
 	if !s.store.HasObject(block) || !s.store.HasObject(foreign) {

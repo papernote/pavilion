@@ -15,7 +15,7 @@ const SECTIONS = [
   { id: 'profile', label: 'settings.profile', Section: ProfileSection },
   { id: 'security', label: 'settings.security', Section: SecuritySection },
   { id: 'devices', label: 'settings.devices', Section: DevicesSection },
-  { id: 'tokens', label: 'settings.apiTokens', Section: TokensSection },
+  { id: 'tokens', label: 'tokens.title', Section: TokensSection },
   { id: 'activity', label: 'settings.activity', Section: ActivitySection },
 ] as const
 

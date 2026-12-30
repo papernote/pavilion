@@ -88,7 +88,6 @@ async function openWithPassword(
   return vault
 }
 
-/** Derives the password keys and proves them against the user's own vault envelope. */
 export async function checkPassword(session: Session, sealed: SessionVault, password: string) {
   const keys = await derivePasswordKeys(password, sealed.kdf)
   const scope = { userId: session.user.id, vaultVersion: sealed.version }

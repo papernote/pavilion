@@ -86,7 +86,7 @@ function Name({ item, detail, lines }: { item: FileItem; detail: string | undefi
         >
           {item.label}
         </Typography>
-        {item.node.starred && <StarIcon titleAccess={t('files.itemStarred')} sx={{ fontSize: 16, flexShrink: 0, color: 'text.secondary' }} />}
+        {item.node.starred && <StarIcon titleAccess={t('common.starred')} sx={{ fontSize: 16, flexShrink: 0, color: 'text.secondary' }} />}
       </Box>
       <Typography
         variant="caption"
@@ -229,7 +229,7 @@ const FileEntry = memo(function FileEntry({ item, index, id, isList, height, sel
 })
 
 const headers: { key: SortKey; label: PlainMessageKey }[] = [
-  { key: 'name', label: 'files.columnName' },
+  { key: 'name', label: 'files.name' },
   { key: 'modified', label: 'files.columnModified' },
   { key: 'type', label: 'files.columnType' },
   { key: 'size', label: 'files.columnSize' },
@@ -481,8 +481,8 @@ export function FileCollection(props: FileCollectionProps) {
                   key={from + index}
                   role="row"
                   aria-rowindex={from + index + 1}
-                  sx={{ display: 'grid', gap: `${GAP}px`, pb: `${GAP}px` }}
-                  style={{ gridTemplateColumns: `repeat(${perRow}, minmax(0, 1fr))` }}
+                  sx={{ display: 'grid', gap: `${GAP}px`, pb: `${GAP}px`, justifyContent: 'start' }}
+                  style={{ gridTemplateColumns: `repeat(${perRow}, ${tile.minWidth}px)` }}
                 >
                   {renderEntries((from + index) * perRow, (from + index + 1) * perRow)}
                 </Box>

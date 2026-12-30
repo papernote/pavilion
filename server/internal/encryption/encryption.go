@@ -39,7 +39,6 @@ func header(b []byte, alg byte) error {
 	return nil
 }
 
-// ValidSymmetric checks a symmetric envelope around exactly plaintextLen bytes.
 func ValidSymmetric(b []byte, plaintextLen int) error {
 	if err := header(b, algSymmetric); err != nil {
 		return err
@@ -60,19 +59,16 @@ func bounded(b []byte, limit int) error {
 	return nil
 }
 
-// ValidMetadata checks a metadata envelope of at most 64 KiB.
 func ValidMetadata(b []byte) error { return bounded(b, maxMetadata) }
 
-// ValidSafeHeader checks the header of a safe, whose fixed length hides the length of the name.
+// Fixed length hides the length of the safe name.
 func ValidSafeHeader(b []byte) error { return ValidSymmetric(b, safeHeaderLen) }
 
-// ValidSafeIndex checks an index envelope around at most 16 MiB.
 func ValidSafeIndex(b []byte) error { return bounded(b, symmetricOverhead+maxSafeIndex) }
 
-// ValidPrivateKey checks an envelope around a PKCS#8 key, whose DER length may vary.
+// PKCS#8 DER length varies, hence the bound.
 func ValidPrivateKey(b []byte) error { return bounded(b, symmetricOverhead+maxPrivateKey) }
 
-// ValidHPKE checks an HPKE envelope around a 32-byte key, including its encapsulated point.
 func ValidHPKE(b []byte) error {
 	if err := header(b, algHPKE); err != nil {
 		return err
@@ -83,7 +79,6 @@ func ValidHPKE(b []byte) error {
 	return ValidPublicKey(b[2 : 2+PublicKeyLen])
 }
 
-// ValidPublicKey checks an uncompressed P-256 point that lies on the curve.
 func ValidPublicKey(b []byte) error {
 	if len(b) != PublicKeyLen {
 		return fmt.Errorf("public key must be %d bytes", PublicKeyLen)

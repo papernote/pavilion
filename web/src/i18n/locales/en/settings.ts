@@ -1,50 +1,39 @@
 export const settings = {
-  // Page
   sections: 'Settings sections',
   profile: 'Profile',
   security: 'Security',
   devices: 'Devices',
-  apiTokens: 'API tokens',
   activity: 'Activity',
 
-  // Profile
   role: 'Role',
   roleAdmin: 'Administrator',
   roleUser: 'User',
-  storage: 'Storage',
   appearance: 'Appearance',
   animations: 'Animations',
   fingerprint: 'Account fingerprint',
   fingerprintHelp: 'Others can compare this code to check that it is you.',
 
-  // Security
   passwordAndRecovery: 'Password and recovery',
   passwordHelp: 'Signs you in and unlocks your files on new devices.',
   change: 'Change',
-  replace: 'Replace',
-  recoveryKey: 'Recovery key',
   recoveryKeyHelp: 'Gets you back in without your password or authenticator app.',
   vaultKey: 'Vault key',
   vaultKeyHelp: 'Removes your other devices. Use it if one was lost or someone saw your recovery key.',
   currentPassword: 'Current password',
-  checkAgain: 'Check again',
   finish: 'Finish',
   recoveryKeyNotActivated:
     'The new recovery key was not activated. Throw it away. The last one you activated still counts.',
   oldKeyWorksUntilFinish: 'Your old key works until you finish. If you close this window now, throw this new key away.',
   keysChangedMeanwhile: 'Your account keys changed in the meantime. Wait a moment and check again.',
 
-  // Change password
   changePassword: 'Change password',
   changePasswordEffects:
     'Your other browsers are signed out. Your files, your recovery key and your command line devices do not change.',
-  newPassword: 'New password',
   changePasswordSending: 'Changing your password',
   changePasswordUnknown:
     'The server did not answer, so the change may or may not be done. Remember both passwords until you have checked again.',
   changePasswordDone: 'Your password was changed. Use the new one from now on.',
 
-  // Replace recovery key
   replaceRecoveryKey: 'Replace recovery key',
   replaceRecoveryKeyEffects:
     'You get a new recovery key. The old one stops working once you have confirmed that you saved the new one.',
@@ -55,7 +44,6 @@ export const settings = {
     'The server did not answer, so either key may be the valid one. Keep both recovery keys until you have checked again.',
   replaceRecoveryKeyDone: 'The new recovery key is active. You can destroy the old one.',
 
-  // Replace vault key
   replaceVaultKey: 'Replace vault key',
   replaceVaultKeyWhen:
     'Do this after a device was lost or removed, or when someone may have seen your recovery key. If someone may know your password, change it first. This has these effects:',
@@ -71,10 +59,8 @@ export const settings = {
   replaceVaultKeyDone:
     'The new vault key is active, and so is the new recovery key. Sign in again on your other devices.',
 
-  // Sign-in methods
   signInMethods: 'Sign-in methods',
 
-  // Two-factor sign-in
   twoFactor: 'Two-factor sign-in',
   authenticatorApp: 'Authenticator app',
   twoFactorOn: 'On. Every sign-in with your password needs a code.',
@@ -95,12 +81,10 @@ export const settings = {
   twoFactorTurnedOff: 'Two-factor sign-in is off',
   twoFactorConflict: 'This was already changed, maybe in another window. Close this dialog to see the current state.',
 
-  // Passkeys
   passkeys: 'Passkeys',
   addPasskey: 'Add passkey',
   addPasskeyTitle: 'Add a passkey',
   addPasskeyHelp: 'Your browser then asks you to create the passkey.',
-  passkeyName: 'Name',
   noPasskeys: 'You have no passkeys.',
   passkeysUnsupported: 'This browser does not support passkeys.',
   passkeyNeverUsed: 'Added {time}, never used',
@@ -109,13 +93,12 @@ export const settings = {
   removePasskeyTitle: 'Remove passkey “{name}”?',
   removePasskeyText: 'It can no longer be used to sign in. Delete it from your device or password manager as well.',
 
-  // Devices
-  devicesHelp: 'These devices can open your files. A device is added when you sign in on it with your password.',
+  devicesHelp: 'A device holds a key that lets it open your files. It is added when you sign in on it with your password. Removing a device revokes its key.',
   noDevices: 'You have no devices.',
   lastSeen: 'Last seen {time}',
   lastSeenFrom: 'Last seen {time} from {address}',
   thisDevice: 'This device',
-  commandLine: 'Command line',
+  commandLine: 'CLI',
   removeDevice: 'Remove device',
   removeDeviceTitle: 'Remove “{name}”?',
   /** {link} is the name of the Security section. */
@@ -124,9 +107,8 @@ export const settings = {
   removeThisDeviceText:
     'You are signed out here and this browser forgets its key. To use it again, sign in with your password.',
 
-  // Signed-in browsers
   sessions: 'Signed-in browsers',
-  sessionsHelp: 'Signing out a browser does not remove it from your devices.',
+  sessionsHelp: 'A signed-in browser is an active sign-in. Signing it out ends that sign-in but keeps its device, so it can sign in again with your password.',
   noSessions: 'No other browser is signed in.',
   thisBrowser: 'This browser',
   signOutItem: 'Sign out {browser}',
@@ -134,13 +116,11 @@ export const settings = {
   signOutOtherTitle: 'Sign out this browser?',
   signOutText: 'The browser needs your password or a passkey to sign in again. It stays in your devices.',
 
-  // Account activity
   accountActivity: 'Account activity',
   accountActivityHelp: 'Not you? Change your password, remove unknown devices, then replace the vault key.',
   noActivity: 'No activity yet.',
   eventFrom: '{time} from {address}',
 
-  // Names of events in the activity and security logs
   eventAccountRecovered: 'Account recovered',
   eventBackupCreated: 'Database backup created',
   eventCredentialCheckFailed: 'Wrong password entered',

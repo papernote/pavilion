@@ -40,8 +40,8 @@ export function TokenRow({ token, showOwner = false, onRevoke }: TokenRowProps) 
         </>
       }
       control={
-        <Button color="error" aria-label={t('tokens.revokeItem', { name: cleanText(name) })} onClick={onRevoke}>
-          {t('tokens.revoke')}
+        <Button color="error" aria-label={t('sharing.revokeItem', { name: cleanText(name) })} onClick={onRevoke}>
+          {t('sharing.revoke')}
         </Button>
       }
     />

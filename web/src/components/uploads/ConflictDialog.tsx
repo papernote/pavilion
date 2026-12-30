@@ -11,7 +11,6 @@ import { Trans } from '@/i18n/Trans'
 /** A second click meant for the previous file must not answer for the next one. */
 const CLICK_GUARD = 500
 
-/** Asks what to do with one upload at a time. */
 export function ConflictDialog({ uploads }: { uploads: readonly UploadItem[] }) {
   const current = uploads.find((upload) => upload.status === 'conflict')
   if (!current) return null

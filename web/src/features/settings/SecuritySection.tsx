@@ -48,7 +48,7 @@ function PasswordDialog({ onClose }: DialogProps) {
         <>
           <Typography variant="body2">{t('settings.changePasswordEffects')}</Typography>
           <CurrentPassword value={current} onChange={setCurrent} disabled={change.busy} />
-          <NewPasswordFields value={next} label={t('settings.newPassword')} disabled={change.busy} />
+          <NewPasswordFields value={next} label={t('auth.newPassword')} disabled={change.busy} />
         </>
       }
       sendingText={t('settings.changePasswordSending')}
@@ -146,14 +146,14 @@ export function SecuritySection() {
           control={opener('password', t('settings.change'), t('settings.changePassword'))}
         />
         <SettingRow
-          label={t('settings.recoveryKey')}
+          label={t('auth.recoveryKey')}
           description={t('settings.recoveryKeyHelp')}
-          control={opener('recovery', t('settings.replace'), t('settings.replaceRecoveryKey'))}
+          control={opener('recovery', t('transfers.replace'), t('settings.replaceRecoveryKey'))}
         />
         <SettingRow
           label={t('settings.vaultKey')}
           description={t('settings.vaultKeyHelp')}
-          control={opener('rotation', t('settings.replace'), t('settings.replaceVaultKey'))}
+          control={opener('rotation', t('transfers.replace'), t('settings.replaceVaultKey'))}
         />
       </SectionCard>
       <SectionCard title={t('settings.signInMethods')}>

@@ -81,14 +81,14 @@ async function openSharedItem(shareKey: ShareKey, shared: SharedItem, source: Sh
       ...base,
       readable: false,
       problem: isUnsupported(error) ? 'unsupported' : 'damaged',
-      label: kind === 'folder' ? t('sharing.unreadableFolder') : t('sharing.unreadableFile'),
+      label: kind === 'folder' ? t('files.unreadableFolder') : t('files.unreadableFile'),
       modified: createdAt,
     }
     return { item, file: null }
   }
 }
 
-/** Opens items that belong to someone else; the server decides the folder structure, but not the names or contents. */
+/** Opens items of someone else: the server sets the folder structure, not the names or contents. */
 export function openSharedItems(shareKey: ShareKey, items: readonly SharedItem[], source: SharedSource): Promise<SharedEntry[]> {
   // With unique IDs every item has one parent, so nothing below the top level can form a cycle.
   const unique = new Map(items.map((item) => [item.node_id, item]))

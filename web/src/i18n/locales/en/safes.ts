@@ -8,7 +8,6 @@ export const safes = {
   notFound: 'Vault not found',
   notFoundHint: 'It may have been deleted.',
 
-  // Creating a vault
   newVault: 'New vault',
   newVaultHint: 'A vault has a password of its own. The server sees only how much it holds, not which files or folders are inside.',
   password: 'Vault password',
@@ -16,8 +15,6 @@ export const safes = {
   understood: 'I understand that nobody can reset this password',
   sameAsAccount: 'Use a different password than for your account.',
 
-  // Unlocking and locking
-  unlock: 'Unlock',
   unlockNamed: 'Unlock {name}',
   autoLocked: 'Your vault was locked, because it was not used for 5 minutes.',
   lostUploads: {
@@ -33,7 +30,6 @@ export const safes = {
     'The server returned an older version of this vault than you have seen here before. Newer changes may be missing. Ask the person who runs this server whether it was restored from a backup.',
   rolledBack: 'The server returned an older version of this vault, so nothing was changed. Lock the vault and open it again.',
 
-  // Contents
   empty: 'This vault is empty',
   emptyHint: 'Drop files here or use the New button. You can also move files here from My Files.',
   search: 'Search this vault',
@@ -45,7 +41,6 @@ export const safes = {
   deleteWarning: 'Items in a vault have no trash. They are deleted at once and cannot be restored.',
   deleted: { one: '{count} item deleted from the vault', other: '{count} items deleted from the vault' },
 
-  // Managing a vault
   rename: 'Rename vault',
   changePassword: 'Change vault password',
   currentPassword: 'Current vault password',
@@ -58,7 +53,6 @@ export const safes = {
   accountPassword:'Password of your account',
   vaultDeleted: 'The vault was deleted.',
 
-  // Moving files into a vault
   moveWarning:
     'Your browser encrypts everything again and then deletes the originals without using the trash. Existing shares of these items end. Until that is done, both copies use storage and this page has to stay open.',
   moveDone: 'Moved to the vault',

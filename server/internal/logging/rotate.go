@@ -13,7 +13,7 @@ const (
 	keptLogs   = 5
 )
 
-// rotating is an append-only log file that is renamed to path.1, path.2 and so on when it is full.
+// Append-only log file rotated to path.1, path.2 and so on when full.
 type rotating struct {
 	mu   sync.Mutex
 	path string

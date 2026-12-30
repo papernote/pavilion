@@ -19,7 +19,7 @@ import (
 	"pavilion/server/migrations"
 )
 
-// Kind tells why a backup was made, so that pruning never removes other kinds.
+// Kind separates backups so pruning never removes other kinds.
 type Kind string
 
 const (
@@ -35,7 +35,6 @@ type Backup struct {
 	CreatedAt time.Time
 }
 
-// ErrInUse means a running server still has the database open.
 var ErrInUse = errors.New("database is in use; stop the server first")
 
 const staleTempAge = 24 * time.Hour
@@ -99,7 +98,7 @@ func BackupFile(ctx context.Context, path, dir string, kind Kind) (Backup, error
 	}
 }
 
-// removeStaleTemp deletes what interrupted backups left; younger files may belong to one that is still running.
+// Younger temp files may belong to a running backup.
 func removeStaleTemp(dir string) {
 	entries, _ := os.ReadDir(dir)
 	for _, e := range entries {
@@ -141,7 +140,7 @@ func ListBackups(dir string) ([]Backup, error) {
 	return out, nil
 }
 
-// ownBackups calls fn for readable backups of this installation, newest first, without ones dated in the future.
+// ownBackups skips backups of other installations and future-dated ones.
 func (db *DB) ownBackups(ctx context.Context, dir string, kind Kind, fn func(Backup) (more bool, err error)) error {
 	instance, err := InstanceID(ctx, db.read)
 	if err != nil {
@@ -169,7 +168,6 @@ func (db *DB) ownBackups(ctx context.Context, dir string, kind Kind, fn func(Bac
 	return nil
 }
 
-// LastBackup returns the newest backup of this installation.
 func (db *DB) LastBackup(ctx context.Context, dir string, kind Kind) (last Backup, found bool, err error) {
 	err = db.ownBackups(ctx, dir, kind, func(b Backup) (bool, error) {
 		last, found = b, true
@@ -178,7 +176,7 @@ func (db *DB) LastBackup(ctx context.Context, dir string, kind Kind) (last Backu
 	return last, found, err
 }
 
-// PruneBackups removes all but the newest keep backups of one kind and this installation; keep below 1 removes nothing.
+// PruneBackups keeps the newest keep backups; below 1 removes nothing.
 func (db *DB) PruneBackups(ctx context.Context, dir string, kind Kind, keep int) error {
 	var users bool
 	if err := db.read.QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM users)").Scan(&users); err != nil {
@@ -205,7 +203,7 @@ func backupInstance(ctx context.Context, path string) (string, error) {
 	return InstanceID(ctx, conn)
 }
 
-// Restore replaces the database at path with backup and returns where the previous one was kept, if any.
+// Restore returns where the previous database was kept, if any.
 func Restore(ctx context.Context, path, backup string) (kept string, err error) {
 	steps, err := loadMigrations(migrations.FS)
 	if err != nil {
@@ -290,7 +288,7 @@ func verify(ctx context.Context, path string, latest int) error {
 	return h.check(latest)
 }
 
-// foldJournal merges the WAL into the main file, which SQLite only allows when nobody else has it open.
+// SQLite merges the WAL only when nobody else has the file open.
 func foldJournal(ctx context.Context, path string) error {
 	conn, err := connect(path, "_pragma=busy_timeout(1000)")
 	if err != nil {

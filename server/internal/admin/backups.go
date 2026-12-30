@@ -26,7 +26,6 @@ func NewBackups(db *database.DB, dir string, settings *SettingsStore) *Backups {
 	return &Backups{db: db, dir: dir, settings: settings}
 }
 
-// List returns all backups, newest first.
 func (b *Backups) List() ([]database.Backup, error) { return database.ListBackups(b.dir) }
 
 // Create makes a manual backup, which is never pruned.
@@ -43,7 +42,6 @@ func (b *Backups) Create(ctx context.Context, actor identity.Principal, ip strin
 	return Record(ctx, b.db, Event{UserID: actor.UserID, Type: "backup_created", IP: ip, Detail: made.Name})
 }
 
-// RunDue makes a scheduled backup when the newest one is older than the current interval.
 func (b *Backups) RunDue(ctx context.Context) error {
 	s, err := b.settings.Get(ctx)
 	if err != nil || s.BackupIntervalHours == 0 {

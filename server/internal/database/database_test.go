@@ -137,7 +137,6 @@ func TestConcurrentWritersAndReaders(t *testing.T) {
 	}
 }
 
-// released returns the first count migrations, or of all of them for 0.
 func released(t *testing.T, count int) fstest.MapFS {
 	t.Helper()
 	names, err := fs.Glob(migrations.FS, "*.sql")

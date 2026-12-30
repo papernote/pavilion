@@ -67,7 +67,6 @@ func (rt *Router) health(w http.ResponseWriter, r *http.Request) error {
 	return WriteJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 }
 
-// Group is a set of routes under one prefix.
 type Group struct {
 	prefix string
 	log    *slog.Logger

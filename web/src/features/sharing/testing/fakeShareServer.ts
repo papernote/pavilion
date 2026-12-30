@@ -56,7 +56,7 @@ const defaults: Api.ServerSettings = {
   backup_keep: 7,
 }
 
-/** Follows the contract for sharing, tokens and administration; the open vault decides who is signed in. */
+/** Implements the server API; the active vault decides who is signed in. */
 export class FakeShareServer {
   readonly files = new FakeFileServer()
   readonly shares = new Map<string, StoredShare>()
@@ -80,7 +80,6 @@ export class FakeShareServer {
     return this
   }
 
-  /** Runs the work as this account, then returns to the previous one. */
   async as<T>(account: Account, work: () => Promise<T>): Promise<T> {
     const previous = peekVault()
     setVault(account.vault)

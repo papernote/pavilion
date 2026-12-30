@@ -29,7 +29,6 @@ const (
 	transferTimeout = 2 * time.Minute
 )
 
-// app holds what the request handlers and background jobs share.
 type app struct {
 	cfg   *config.Config
 	log   *slog.Logger

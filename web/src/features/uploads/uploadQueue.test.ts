@@ -621,7 +621,6 @@ describe('background uploads', () => {
     return Promise.all(states.map(({ contentId }) => store.isStaged(userId, contentId)))
   }
 
-  /** Stops the queue after everything was staged, as closing the page does. */
   async function leave(files: File[]) {
     const release = hold(/chunks/)
     await add(files)

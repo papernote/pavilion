@@ -29,7 +29,7 @@ type Config struct {
 	BackupPath         string `json:"backup_path"`
 	LogPath            string `json:"log_path"`
 
-	// Warnings lists harmless oddities to log once logging is up.
+	// Harmless oddities, logged once logging is up.
 	Warnings []string `json:"-"`
 
 	origin *url.URL
@@ -150,7 +150,6 @@ func (c *Config) validate() error {
 	return errors.Join(errs...)
 }
 
-// RequireTLS reports whether the server may start with the configured transport security.
 func (c *Config) RequireTLS() error {
 	if !c.InsecureHTTP && c.TLSCert == "" {
 		return errors.New("tls_cert and tls_key are required; run the cert subcommand to create a test certificate")

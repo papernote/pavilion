@@ -242,7 +242,7 @@ export class KeyStore {
     return (await this.readPins()).some(({ username }) => username !== undefined)
   }
 
-  /** Throws for a name or ID known from another account; false means that nothing ties the name to this account yet. */
+  /** Throws if the name belongs to another account; false means it is not tied to this one yet. */
   async checkAccountName(userId: string, username: string): Promise<boolean> {
     const pins = await this.readPins()
     checkNameConflict(pins, userId, username)

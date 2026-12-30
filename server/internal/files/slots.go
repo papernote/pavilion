@@ -37,7 +37,6 @@ func (s *Slots) enter(userID string) (*slot, func()) {
 	}
 }
 
-// Try takes a slot if one is free.
 func (s *Slots) Try(userID string) (release func(), ok bool) {
 	u, leave := s.enter(userID)
 	select {
@@ -49,7 +48,6 @@ func (s *Slots) Try(userID string) (release func(), ok bool) {
 	}
 }
 
-// Wait takes a slot as soon as one is free.
 func (s *Slots) Wait(ctx context.Context, userID string) (release func(), err error) {
 	u, leave := s.enter(userID)
 	select {

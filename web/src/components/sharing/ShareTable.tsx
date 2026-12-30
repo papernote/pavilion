@@ -26,14 +26,12 @@ const columns = {
 
 interface ShareTableProps {
   label: string
-  /** Heads the column with the people. */
   personLabel: string
   /** Shown below the table where it has no column headers. */
   narrowNote?: string
   children: ReactNode
 }
 
-/** Looks like the list of files, with a column for the person on the other side. */
 export function ShareTable({ label, personLabel, narrowNote, children }: ShareTableProps) {
   const t = useT()
   return (
@@ -41,7 +39,7 @@ export function ShareTable({ label, personLabel, narrowNote, children }: ShareTa
     <Box sx={{ pb: 10, containerType: 'inline-size', containerName: 'shares', ...motion.fade }}>
       <Box role="table" aria-label={label} sx={frame}>
         <Box role="row" sx={{ ...columns, display: 'none', height: layout.touchTarget, [wide]: { ...columns[wide], display: 'grid' } }}>
-          {[t('files.columnName'), personLabel, t('files.columnSize'), t('sharing.shared'), t('sharing.expiryLabel')].map((text) => (
+          {[t('files.name'), personLabel, t('files.columnSize'), t('common.shared'), t('sharing.expiryLabel')].map((text) => (
             <Typography key={text} role="columnheader" component="div" variant="caption" noWrap sx={{ color: 'text.secondary' }}>
               {text}
             </Typography>
@@ -64,16 +62,13 @@ export function ShareTable({ label, personLabel, narrowNote, children }: ShareTa
 interface ShareTableRowProps {
   icon: ReactNode
   name: string
-  /** Makes the whole row open the share. */
   onOpen?: () => void
   person: { avatar: ReactNode; name: ReactNode }
-  /** The size of a file, or the number of items. */
   amount: string
   sharedAt: Timestamp
   expiresAt: Timestamp | null
   /** The one fact next to the person in a narrow table; an expiry that is near always wins. */
   summary: 'amount' | 'expiry'
-  /** Why the share could not be opened. */
   problem?: string | undefined
   actions: ReactNode
 }

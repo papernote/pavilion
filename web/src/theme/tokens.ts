@@ -42,7 +42,7 @@ export const darkColors = {
   selected: 'rgba(247, 247, 247, 0.09)',
 } as const
 
-/** Muted like the primary color, in the same order in both schemes: olive, green, teal, slate, plum, clay and ochre. */
+/** Muted avatar palette, in the same order in both schemes. */
 export const avatarColors = {
   light: ['#636940', '#3f7f4d', '#3f7570', '#4d6a82', '#775a78', '#965a41', '#876a26'],
   dark: ['#858c59', '#59a96a', '#5fa39b', '#7796b3', '#a583a6', '#c08468', '#b8974a'],

@@ -12,7 +12,6 @@ interface SegmentedTabsProps<T extends string> {
   tabs: readonly { value: T; label: string }[]
 }
 
-/** A compact switch between a few views, for use with TabPanel. */
 export function SegmentedTabs<T extends string>({ value, onChange, label, name, tabs }: SegmentedTabsProps<T>) {
   return (
     <Tabs

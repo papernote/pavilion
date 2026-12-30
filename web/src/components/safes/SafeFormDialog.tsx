@@ -12,14 +12,12 @@ interface SafeFormDialogProps {
   submitLabel: string
   destructive?: boolean
   submitDisabled?: boolean
-  /** Returns whether the form can be sent. */
   validate?: () => boolean
   onSubmit: () => Promise<void>
   onClose: () => void
   children: (busy: boolean) => ReactNode
 }
 
-/** A form that stays open with an error message until its work has succeeded. */
 export function SafeFormDialog({
   title,
   description,

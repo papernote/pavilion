@@ -168,7 +168,7 @@ export function folderSizes(tree: SafeTree): Map<string, number> {
   return sizes
 }
 
-/** Adds entries whose name is taken under a numbered name; a parent may be part of the same list, before its children. */
+/** Adds entries, numbering names that are taken; a parent may come before its children in the same list. */
 export const addEntries =
   (entries: readonly SafeEntry[]): SafeBuild =>
   (tree) => {

@@ -5,7 +5,6 @@ export const errors = {
   displayFailed: 'This part of Pavilion could not be displayed.',
   languageNotLoaded: 'The language could not be loaded. Check your connection and try again.',
 
-  // Answers of the server
   network: 'The server could not be reached. Check your connection and try again.',
   offline: 'You are offline. Try again when you are connected.',
   unauthorized: 'Your session has ended. Sign in again.',
@@ -24,14 +23,12 @@ export const errors = {
   tooManyAttempts: 'Too many attempts. Wait a little and try again.',
   tooManyAttemptsFor: 'Too many attempts. Try again in {time}.',
 
-  // Limits of the account
   quotaUploads: 'You have too many unfinished uploads. Finish or discard some of them and try again.',
   quotaItems:
     'Your account holds as many files and folders as the server allows. Delete some of them permanently to continue.',
   quotaStorage: 'There is not enough storage space left. Delete files and empty the trash to make room.',
   quotaOther: 'Your account has reached a limit of this server.',
 
-  // Files
   fileTooLarge: 'This file is larger than the server allows.',
   itemNotFound: 'This item no longer exists.',
   contentGone:
@@ -41,7 +38,6 @@ export const errors = {
   requestFailed: 'The server could not complete the request. Try again later.',
   dataCheckFailed: 'The data did not pass its security check. It may be damaged or altered.',
 
-  // Accounts and keys
   wrongPassword: 'The password is not correct.',
   invalidRecoveryKey:
     'A recovery key has 8 groups of 4 letters and digits. Check for missing or mistyped characters.',

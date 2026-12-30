@@ -18,7 +18,6 @@ interface RightPanelProps {
   children: ReactNode
 }
 
-/** A side panel on desktop and a bottom sheet on mobile. */
 export function RightPanel({ open, onClose, title, children }: RightPanelProps) {
   const t = useT()
   const isMobile = useIsMobile()

@@ -29,7 +29,7 @@ func (l *localItem) same(e Entry) bool {
 		(l.Changed == e.Changed || l.Changed == 0 || e.Changed == 0)
 }
 
-// alike ignores the inode and its change time, which also differ after copying a folder or changing permissions.
+// alike ignores the inode and change time, which also differ after copying or chmod.
 func (l *localItem) alike(e Entry) bool {
 	return l.Dir == e.Dir && (l.Dir || (l.Size == e.Size && l.Modified == e.Modified))
 }

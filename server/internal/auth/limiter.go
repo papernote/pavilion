@@ -13,7 +13,7 @@ const (
 	evictionSample    = 16
 )
 
-// Rule allows Free attempts at once, then doubles the delay from Base up to Max; one attempt is forgiven per Leak.
+// Rule allows Free attempts, then doubles the delay from Base up to Max; Leak forgives one attempt.
 type Rule struct {
 	Free float64
 	Base time.Duration
@@ -21,7 +21,6 @@ type Rule struct {
 	Leak time.Duration
 }
 
-// LimitError tells the client when to try again.
 type LimitError struct{ RetryAfter time.Duration }
 
 func (e *LimitError) Error() string { return fmt.Sprintf("rate limited for %s", e.RetryAfter) }
@@ -42,7 +41,6 @@ func (e *entry) current(now time.Time) float64 {
 	return max(0, e.level-float64(now.Sub(e.updated))/float64(e.rule.Leak))
 }
 
-// Limiter keeps a bounded number of counters in memory.
 type Limiter struct {
 	mu      sync.Mutex
 	entries map[string]*entry
@@ -54,7 +52,6 @@ func NewLimiter() *Limiter {
 	return &Limiter{entries: map[string]*entry{}, size: maxLimiterEntries, now: time.Now}
 }
 
-// Allow charges one attempt to key or returns a *LimitError.
 func (l *Limiter) Allow(key string, rule Rule) error {
 	return l.attempt(charge{key, rule})
 }

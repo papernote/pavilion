@@ -15,7 +15,6 @@ import { motion } from '@/theme/motion'
 import { iconSize, layout } from '@/theme/tokens'
 import { cleanText } from '@/utils/foreignText'
 
-/** The avatar, with settings, administration and sign-out in its menu, plus storage and trash on mobile. */
 export function AccountMenu() {
   const t = useT()
   const isMobile = useIsMobile()

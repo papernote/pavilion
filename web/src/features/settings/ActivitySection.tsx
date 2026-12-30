@@ -4,7 +4,7 @@ import { useT } from '@/i18n'
 import { api } from '@/services/api/client'
 import type { AccountEvent } from '@/services/api/types'
 import { cleanText } from '@/utils/foreignText'
-import { formatDateTime } from '@/utils/formatTime'
+import { formatDateTime } from '@/utils/formatDate'
 import { describeEvent } from './eventLabels'
 import { ResourceList } from './ResourceList'
 

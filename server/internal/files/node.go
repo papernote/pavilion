@@ -16,11 +16,10 @@ const (
 
 	recentLimit = 100
 
-	// MaxDepth limits how deep folders can be nested, because every access walks up to the root.
+	// Bounds depth because every access walks up to the root.
 	MaxDepth = 100
 )
 
-// Actor is who performs a change and from where, for security events.
 type Actor struct {
 	identity.Principal
 	IP string
@@ -40,7 +39,6 @@ type Node struct {
 	TrashedAt    *int64
 }
 
-// Querier is implemented by *sql.DB and *sql.Tx.
 type Querier interface {
 	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
 	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
@@ -51,22 +49,20 @@ const selectNode = `SELECT n.id, n.parent_id, n.kind, n.key_envelope, n.meta_env
 	n.starred, n.revision, n.created_at, n.updated_at, n.trashed_at
 	FROM nodes n LEFT JOIN contents c ON c.id = n.content_id `
 
-// withLive selects only folders outside the trash, because a list of all files would fill the space for temporary files.
-// The CROSS JOINs keep SQLite from scanning all nodes for every step.
+// Only folders outside the trash; CROSS JOIN stops SQLite scanning all nodes per step.
 const withLive = `WITH RECURSIVE live(id) AS (
 	SELECT id FROM nodes WHERE user_id = ?1 AND parent_id IS NULL AND kind = 'folder' AND trashed_at IS NULL
 	UNION
 	SELECT n.id FROM live CROSS JOIN nodes n ON n.user_id = ?1 AND n.parent_id = live.id AND n.kind = 'folder' AND n.trashed_at IS NULL
 ) `
 
-// These conditions need withLive; a trashed node below another trashed folder comes and goes with that folder.
+// These need withLive; a trashed node below another trashed folder follows that folder.
 const (
 	inLive     = `(n.parent_id IS NULL OR n.parent_id IN (SELECT id FROM live))`
 	isLive     = `n.trashed_at IS NULL AND ` + inLive
 	trashRoots = `n.trashed_at IS NOT NULL AND ` + inLive
 )
 
-// withPath walks from a node of the user up to the root.
 const withPath = `WITH RECURSIVE path(id, parent_id, kind, trashed_at, depth) AS (
 	SELECT id, parent_id, kind, trashed_at, 0 FROM nodes WHERE id = ?1 AND user_id = ?2
 	UNION
@@ -125,7 +121,7 @@ func LoadLive(ctx context.Context, q Querier, userID, id string) (Node, error) {
 	return n, err
 }
 
-// CheckParent verifies that parent can hold a node; moving is the node being moved, or "" for a new one.
+// moving is the node being moved, or "" for a new one.
 func CheckParent(ctx context.Context, q Querier, userID string, parent *string, moving string) error {
 	if parent == nil {
 		return nil
@@ -161,7 +157,7 @@ func CheckParent(ctx context.Context, q Querier, userID string, parent *string, 
 	return checkDepth(ctx, q, userID, depth, moving)
 }
 
-// checkDepth verifies that a node, with everything below it when it moves, fits below depth folders.
+// A moved node brings its whole subtree along.
 func checkDepth(ctx context.Context, q Querier, userID string, depth int, moving string) error {
 	if moving != "" {
 		var current int

@@ -44,7 +44,7 @@ function LockedSafe({ safeId }: { safeId: string }) {
           description={safe ? t('errors.dataCheckFailed') : t('safes.notFoundHint')}
           action={
             <Button component={Link} to={paths.files} variant="outlined" color="inherit">
-              {t('files.goToMyFiles')}
+              {t('common.goToMyFiles')}
             </Button>
           }
         />

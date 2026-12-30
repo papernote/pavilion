@@ -1,29 +1,22 @@
 export const files = {
-  // Pages
-  myFiles: 'My Files',
-  goToMyFiles: 'Go to My Files',
   folder: 'Folder',
   folderNotFound: 'Folder not found',
   folderNotFoundHint: 'It may have been moved to the trash or deleted.',
   noFiles: 'No files yet',
   folderEmpty: 'This folder is empty',
   addFilesHint: 'Drop files here or use the New button. Files are encrypted before they leave this device.',
-  recent: 'Recent',
   recentFiles: 'Recent files',
   noRecentFiles: 'No recent files',
   noRecentFilesHint: 'Files you add or change appear here.',
-  starred: 'Starred',
   starredFiles: 'Starred files',
   nothingStarred: 'Nothing starred',
   nothingStarredHint: 'Add a star to files and folders to find them here.',
-  trash: 'Trash',
   trashHint: 'Items stay here and use storage until you delete them permanently.',
   trashEmpty: 'The trash is empty',
   trashEmptyHint: 'Deleted files and folders appear here.',
   emptyTrash: 'Empty trash',
   searchTrash: 'Search trash',
 
-  // File list
   searchFiles: 'Search files',
   searchResults: 'Search results',
   nothingFound: 'Nothing found',
@@ -32,16 +25,13 @@ export const files = {
   loadFailed: 'Files could not be loaded',
   folderPath: 'Folder path',
   showFullPath: 'Show path',
-  columnName: 'Name',
   columnModified: 'Modified',
   columnType: 'Type',
   columnSize: 'Size',
   columnActions: 'Actions',
   selectItem: 'Select {name}',
   selectAll: 'Select all',
-  itemStarred: 'Starred',
 
-  // Toolbar
   sort: 'Sort',
   sortBy: 'Sort by',
   sortedAscending: '{column} (ascending)',
@@ -53,7 +43,6 @@ export const files = {
   selected: { one: '{count} selected', other: '{count} selected' },
   moreActions: 'More actions',
 
-  // Actions
   details: 'Details',
   restore: 'Restore',
   deletePermanently: 'Delete permanently',
@@ -65,7 +54,6 @@ export const files = {
   moveToTrash: 'Move to trash',
   undo: 'Undo',
 
-  // Dialogs
   newFolder: 'New folder',
   name: 'Name',
   renameFile: 'Rename file',
@@ -85,7 +73,6 @@ export const files = {
   loadingFolders: 'Loading folders',
   noFolders: 'There are no folders here.',
 
-  // Notifications
   restoredNamed: 'Restored "{name}".',
   restoredItems: { one: 'Restored {count} item.', other: 'Restored {count} items.' },
   trashedNamed: 'Moved "{name}" to the trash.',
@@ -113,7 +100,6 @@ export const files = {
   copyFailed: { other: '{failed} of {count} items could not be copied. {reason}' },
   deleteFailed: { other: '{failed} of {count} items could not be deleted. {reason}' },
 
-  // Problems
   nameTaken: 'An item with this name already exists here.',
   nameMissing: 'Enter a name.',
   nameReserved: 'This name is reserved.',
@@ -128,7 +114,6 @@ export const files = {
   unreadableFile: 'Unreadable file',
   unreadableFolder: 'Unreadable folder',
 
-  // File types
   typeImage: 'Image',
   typeVideo: 'Video',
   typeAudio: 'Audio',
@@ -139,7 +124,6 @@ export const files = {
   typeArchive: 'Archive',
   typeText: 'Text',
   typeCode: 'Code',
-  typeFolder: 'Folder',
   typeUnreadable: 'Unreadable',
   typeExtension: '{extension} file',
   typeFile: 'File',

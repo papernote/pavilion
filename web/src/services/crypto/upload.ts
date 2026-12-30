@@ -6,7 +6,7 @@ import { CryptoError } from './errors'
 import { generateContentKey, importAesKey, type ContentKey, type NodeKey, type VaultKey } from './keys'
 import { openContentKey, openNodeKey, sealContentKey, sealNodeKey, type VaultScope } from './vault'
 
-export interface UploadSource {
+interface UploadSource {
   size: number
   modified: number
 }

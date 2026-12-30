@@ -88,6 +88,6 @@ function OpenFooter({ onToggle }: Pick<CollapseButtonProps, 'onToggle'>) {
   )
 }
 
-/** Account, storage and one row of buttons; collapsed, the buttons move into the menu of the account. */
+/** Collapsed, the nav buttons move into the account menu. */
 export const SidebarFooter = ({ collapsed, onToggle }: CollapseButtonProps) =>
   collapsed ? <CollapsedFooter onToggle={onToggle} /> : <OpenFooter onToggle={onToggle} />

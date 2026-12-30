@@ -101,11 +101,11 @@ export function CreateTokenDialog({ onClose, onCreated }: CreateTokenDialogProps
           autoFocus
           required
           fullWidth
-          label={t('tokens.name')}
+          label={t('files.name')}
           value={name}
           onChange={(event) => setName(event.target.value)}
           error={submitted && nameMissing}
-          helperText={submitted && nameMissing ? t('tokens.nameMissing') : t('tokens.nameHelp')}
+          helperText={submitted && nameMissing ? t('files.nameMissing') : t('tokens.nameHelp')}
           slotProps={{ htmlInput: { maxLength: 100, autoComplete: 'off' } }}
         />
         <FormControl component="fieldset" error={submitted && selected.length === 0}>

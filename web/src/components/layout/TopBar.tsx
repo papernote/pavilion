@@ -35,7 +35,6 @@ export function TopBar({ slotRef }: { slotRef: Ref<HTMLDivElement> }) {
   )
 }
 
-/** Renders page controls, such as the search field, inside the top bar. */
 export function TopBarContent({ children }: { children: ReactNode }) {
   const { topBar } = useShellSlots()
   return topBar && createPortal(children, topBar)

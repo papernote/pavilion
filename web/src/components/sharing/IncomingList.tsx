@@ -120,7 +120,7 @@ export function IncomingList() {
     const [root] = rootsOf(entry)
     const name = nameOf(t, entry)
     const startDownload = () => download(single ? single.file : packAll(entry))
-    const downloadLabel = t(single ? 'common.download' : 'sharing.downloadAsZip')
+    const downloadLabel = t(single ? 'common.download' : 'files.downloadAsZip')
     const downloadIcon = single ? <DownloadIcon /> : <ZipDownloadIcon />
     return (
       <ShareTableRow

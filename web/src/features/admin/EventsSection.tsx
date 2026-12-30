@@ -20,7 +20,7 @@ const loadFirst = (signal: AbortSignal) => fetchEvents(undefined, signal)
 function EventOrigin({ event }: { event: AccountEvent }) {
   const time = formatDateTime(event.at)
   if (!event.ip) return time
-  return <Trans id="admin.eventFrom" values={{ time, address: <ForeignText>{event.ip}</ForeignText> }} />
+  return <Trans id="settings.eventFrom" values={{ time, address: <ForeignText>{event.ip}</ForeignText> }} />
 }
 
 export function EventsSection() {

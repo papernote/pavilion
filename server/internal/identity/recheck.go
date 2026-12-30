@@ -13,7 +13,7 @@ var (
 	ErrDeviceRemoved = errors.New("this device was removed")
 )
 
-// Recheck fails when the caller lost, since authentication, any right that p claims.
+// Recheck fails if the caller lost any right it claims since authentication.
 func Recheck(ctx context.Context, tx *sql.Tx, p Principal) error {
 	query, id := `SELECT u.role, u.disabled, d.id FROM sessions c JOIN users u ON u.id = c.user_id
 		LEFT JOIN devices d ON d.id = c.device_id AND d.user_id = u.id

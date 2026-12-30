@@ -9,10 +9,9 @@ import (
 	"pavilion/server/internal/config"
 )
 
-// ErrLocked means another server process uses the same files.
 var ErrLocked = errors.New("in use by another Pavilion server; stop it first")
 
-// Lock keeps other servers away from the database, objects and uploads until release or the end of the process.
+// Lock keeps other servers off the database, objects and uploads until release.
 func Lock(cfg *config.Config) (release func(), err error) {
 	return lock(databaseLock(cfg), filepath.Join(cfg.StoragePath, ".pavilion-lock"), filepath.Join(cfg.UploadsPath, ".pavilion-lock"))
 }
@@ -22,7 +21,7 @@ func LockDatabase(cfg *config.Config) (release func(), err error) { return lock(
 
 func databaseLock(cfg *config.Config) string { return cfg.DatabasePath + ".lock" }
 
-// lock leaves the files behind on release, because deleting them would let two processes lock different files.
+// Lock files are kept on release; deleting them would let two processes lock different files.
 func lock(paths ...string) (release func(), err error) {
 	var held []*os.File
 	release = func() {

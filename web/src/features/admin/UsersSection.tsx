@@ -140,7 +140,7 @@ export function UsersSection() {
             control={
               <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
                 {user.id === me.id && <Chip size="small" label={t('admin.you')} />}
-                {user.role === 'admin' && <Chip size="small" label={t('admin.administrator')} />}
+                {user.role === 'admin' && <Chip size="small" label={t('settings.roleAdmin')} />}
                 {user.disabled && <Chip size="small" color="error" variant="outlined" label={t('admin.disabled')} />}
                 <ActionMenuButton
                   label={t('common.actionsFor', { name: cleanText(user.username) })}

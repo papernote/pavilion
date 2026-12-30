@@ -6,7 +6,6 @@ import (
 	"pavilion/server/internal/database"
 )
 
-// Account is what an administrator may see of a user.
 type Account struct {
 	ID          string `json:"id"`
 	Username    string `json:"username"`
@@ -37,7 +36,6 @@ func Accounts(ctx context.Context, db *database.DB, id string) ([]Account, error
 	return out, rows.Err()
 }
 
-// Counts holds the totals of the status page.
 type Counts struct {
 	Users       int64
 	Nodes       int64

@@ -21,7 +21,6 @@ export type SessionState =
   | { status: 'authenticated'; user: SessionUser }
 
 export interface SessionActions {
-  /** Takes over the session returned by sign-in, registration or recovery. */
   openSession: (session: Session, password?: SignIn['password']) => Promise<void>
   /** Reads the session again, for example to update used_bytes. */
   refresh: () => Promise<void>

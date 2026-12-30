@@ -14,7 +14,6 @@ interface CredentialDialogProps {
   onClose: () => void
   title: string
   change: CredentialChangeState
-  /** Returns whether the form can be sent. */
   validate?: () => boolean
   submitLabel: string
   destructive?: boolean
@@ -57,7 +56,7 @@ export function CredentialDialog({
     sending: undefined,
     unknown: (
       <Button variant="contained" loading={busy} onClick={change.retry}>
-        {t('settings.checkAgain')}
+        {t('auth.checkAgain')}
       </Button>
     ),
     done: (

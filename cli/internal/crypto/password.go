@@ -40,7 +40,6 @@ func NewPasswordSalt() []byte {
 	return salt
 }
 
-// CheckNewPassword applies the client rules for choosing a password.
 func CheckNewPassword(password string) error {
 	if !utf8.ValidString(password) {
 		return fmt.Errorf("%w: password is not valid UTF-8", ErrInvalidArgument)

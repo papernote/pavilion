@@ -10,7 +10,7 @@ import (
 	"pavilion/cli/internal/crypto"
 )
 
-// maxCompare limits downloads that only serve to avoid uploading a file with a new date but equal content.
+// maxCompare bounds downloads made only to compare equal content under a new date.
 const maxCompare = 16 << 20
 
 type actionKind int
@@ -307,7 +307,6 @@ func (p *planner) planLocalRenames() {
 			continue
 		}
 		p.out.actions = append(p.out.actions, action{kind: renameRemote, path: from, to: to, local: l, remote: r, birth: b.Birth})
-		// Renaming a file sets its change time.
 		b.Changed = l.Changed
 		p.remote[to], p.base[to] = r, b
 		delete(p.remote, from)

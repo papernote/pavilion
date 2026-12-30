@@ -168,7 +168,7 @@ func (s *Session) Tree(ctx context.Context) (*Tree, error) {
 	return t, nil
 }
 
-// IsLive asks the server for the item and all folders above it, because only the trashed one of them is marked.
+// IsLive asks the server for each folder above the item, as only trashed ones are marked.
 func (s *Session) IsLive(ctx context.Context, id crypto.ID) (bool, error) {
 	for seen := map[crypto.ID]bool{}; !seen[id]; {
 		seen[id] = true
@@ -292,7 +292,6 @@ func (s *Session) walk(ctx context.Context, start *crypto.ID, names []string, pa
 	return at, nil
 }
 
-// CheckNewName applies the rules for names this client writes.
 func CheckNewName(name string) error {
 	if crypto.CheckDiskName(name) != nil || !utf8.ValidString(name) || utf8.RuneCountInString(name) > crypto.MaxNameLength {
 		return fmt.Errorf("%q is not a valid name", term.Clean(name))

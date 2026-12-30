@@ -31,7 +31,6 @@ interface FolderPickerDialogProps {
   /** A target that makes no sense, such as the current folder when moving. */
   isAllowed: (folderId: string | null) => boolean
   onSubmit: (folderId: string | null) => Promise<void>
-  /** Offers the vaults of the account next to the folders. */
   onSubmitToSafe?: (safeId: string, folderId: string | null) => Promise<void>
   onClose: () => void
 }
@@ -47,7 +46,7 @@ export function FolderPickerDialog({ title, submitLabel, excluded, isAllowed, on
   const { state, reload } = useNodes({ type: 'folder', parentId: nodeFolderId })
   const vaults = useSafeItems()
   const safe = useOpenSafe(place?.vault.id ?? '')
-  // Also when the vault was locked meanwhile, so that nothing ends up in My Files unnoticed.
+  // Also covers a vault locked meanwhile, so nothing lands in My Files unnoticed.
   const mustUnlock = place !== null && !safe && !busy
 
   const inside = safe && folderChoices(safe.tree, place?.folderId ?? null)

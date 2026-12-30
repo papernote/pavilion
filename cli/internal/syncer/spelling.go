@@ -8,7 +8,7 @@ import (
 	"pavilion/cli/internal/localfs"
 )
 
-// adoptSpelling renames local and known paths to the remote spelling where the filesystem treats both as equal.
+// adoptSpelling renames local and known paths to the remote spelling where names fold equal.
 func adoptSpelling(base map[string]Entry, local *localView, rem *remoteView) {
 	byFold := map[string]string{}
 	for p := range rem.items {

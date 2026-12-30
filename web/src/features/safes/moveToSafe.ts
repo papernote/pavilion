@@ -29,10 +29,7 @@ async function deleteOriginals(originals: readonly Original[]): Promise<Original
   return originals.filter(({ id }) => !deleted.has(id))
 }
 
-/**
- * Copies files and folders into an open vault and deletes the originals once the vault holds them.
- * The callback learns how many stayed; it runs again when a failed file is repeated.
- */
+/** Copies items into an open vault, then deletes the originals; onSettled runs again when a failed file is repeated. */
 export async function moveToSafe(
   items: readonly FileItem[],
   safeId: string,

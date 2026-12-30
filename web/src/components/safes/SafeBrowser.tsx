@@ -55,12 +55,11 @@ function useSafeRefresh(safeId: string) {
   }, [safeId])
 }
 
-/** The open folder is kept in the history state, because the server would see an address when the page is reloaded. */
+/** Keeps the folder id out of the URL so the server never sees it on reload. */
 interface SafeLocation {
   folderId?: string
 }
 
-/** Render it only while the vault is unlocked. */
 export function SafeBrowser({ safe }: { safe: OpenSafe }) {
   const location = useLocation()
   const path = pathTo(safe.tree, (location.state as SafeLocation | null)?.folderId ?? null)

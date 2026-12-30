@@ -18,7 +18,7 @@ import { describeError } from '@/services/auth/errors'
 import { addPasskey, passkeysSupported } from '@/services/auth/passkeys'
 import { defaultDeviceName } from '@/services/auth/registration'
 import { cleanText } from '@/utils/foreignText'
-import { formatDateTime } from '@/utils/formatTime'
+import { formatDateTime } from '@/utils/formatDate'
 import { CurrentPassword } from './CurrentPassword'
 import { ResourceList } from './ResourceList'
 
@@ -65,7 +65,7 @@ function AddPasskeyDialog({ onClose, onAdded }: { onClose: () => void; onAdded: 
         <TextField
           fullWidth
           required
-          label={t('settings.passkeyName')}
+          label={t('files.name')}
           value={name}
           disabled={busy}
           onChange={(event) => setName(event.target.value)}

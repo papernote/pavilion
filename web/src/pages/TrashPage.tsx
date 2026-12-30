@@ -14,14 +14,14 @@ export function Component() {
   const { state } = useNodes(query)
   return (
     <FileBrowser
-      label={t('files.trash')}
+      label={t('common.trash')}
       query={query}
       isTrash
       searchLabel={t('files.searchTrash')}
       fixedSort={{ key: 'trashed', direction: 'desc' }}
       header={({ startEmptyTrash }) => (
         <PageHeader
-          title={t('files.trash')}
+          title={t('common.trash')}
           description={t('files.trashHint')}
           actions={
             state && state.items.length > 0 ? (

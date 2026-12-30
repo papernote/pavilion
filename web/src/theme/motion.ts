@@ -16,15 +16,13 @@ const transition = (time: number, ...properties: string[]) => ({
   transition: properties.map((property) => `${property} ${time}ms ${EASE_OUT}`).join(', '),
 })
 
-/** Style fragments for any component: `sx={{ p: 2, ...motion.fade }}`. Entrances play on mount; a new `key` replays them. */
+/** Style fragments for `sx`; a new `key` replays the entrance animations. */
 export const motion = {
   /** For pages, cards, panels and lists; nothing moves. */
   fade: enter(fadeFrames, duration.normal),
   /** For small icons that confirm something. */
   pop: enter(popFrames, duration.normal),
-  /** Softens changes of color, for example on hover and selection. */
   colors: transition(duration.fast, 'background-color', 'border-color', 'color'),
-  /** For icons that rotate with a state. */
   turn: transition(duration.normal, 'transform'),
   /** Fades slightly while pressed; a change of size would lose clicks at the edge. */
   press: {

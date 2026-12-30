@@ -32,7 +32,7 @@ type Credentials struct {
 	DeviceName       string    `json:"device_name"`
 	DevicePrivateKey api.Bytes `json:"device_private_key"`
 	AccountPublicKey api.Bytes `json:"account_public_key"`
-	// VaultVersion belongs to the vault that the password opened, which also proved AccountPublicKey; 0 before that.
+	// VaultVersion is the vault the password opened, or 0 before it is proven.
 	VaultVersion uint64 `json:"vault_version"`
 }
 

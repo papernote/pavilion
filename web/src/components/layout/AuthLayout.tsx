@@ -13,7 +13,6 @@ interface AuthLayoutProps {
   title: string
   description?: ReactNode
   children?: ReactNode
-  /** Links shown below the card. */
   footer?: ReactNode
 }
 

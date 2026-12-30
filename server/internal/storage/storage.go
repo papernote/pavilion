@@ -27,7 +27,7 @@ const MinSweepAge = 24 * time.Hour
 const (
 	tmpDir = ".tmp"
 	marker = ".pavilion-instance"
-	// Only contents that a person deleted get this name in the temporary directory.
+	// Only person-deleted contents use this prefix.
 	deletedPrefix = "deleted-"
 )
 
@@ -50,11 +50,10 @@ type Store struct {
 	rename  func(from, to string) error
 	missing sync.Map
 	kept    sync.Map
-	// instance is set once a marker was found or written; the marker must then stay in place.
+	// Once set, the marker must stay in place.
 	instance atomic.Pointer[string]
 }
 
-// Usage counts stored bytes, including unreferenced contents.
 type Usage struct {
 	ObjectBytes int64
 	UploadBytes int64
@@ -69,7 +68,6 @@ type SweepResult struct {
 // ReferencedFunc reports whether an uploads row still uses the ID.
 type ReferencedFunc func(ctx context.Context, contentID string) (bool, error)
 
-// New opens the directories and creates them when they are missing.
 func New(objects, uploads string) (*Store, error) {
 	for _, dir := range []string{filepath.Join(objects, tmpDir), filepath.Join(uploads, tmpDir)} {
 		if err := os.MkdirAll(dir, 0o700); err != nil {
@@ -79,12 +77,11 @@ func New(objects, uploads string) (*Store, error) {
 	return View(objects, uploads), nil
 }
 
-// View opens the directories without creating anything, for commands that only read.
+// Like New, but creates nothing; for read-only commands.
 func View(objects, uploads string) *Store {
 	return &Store{objects: objects, uploads: uploads, rename: os.Rename}
 }
 
-// Instance returns the ID in the marker file, or "" when there is none.
 func (s *Store) Instance() (string, error) {
 	data, err := os.ReadFile(filepath.Join(s.objects, marker))
 	if errors.Is(err, fs.ErrNotExist) {
@@ -101,7 +98,6 @@ func (s *Store) Instance() (string, error) {
 	return id, nil
 }
 
-// SetInstance replaces the marker file.
 func (s *Store) SetInstance(id string) error {
 	if !ValidID(id) {
 		return ErrInvalidID
@@ -139,7 +135,6 @@ func (s *Store) CleanTemp() error {
 // TempDir is on the data disk and is emptied at startup.
 func (s *Store) TempDir() string { return filepath.Join(s.uploads, tmpDir) }
 
-// ValidID reports whether id is 32 lowercase hex characters.
 func ValidID(id string) bool {
 	return len(id) == 32 && isHex(id)
 }
@@ -161,7 +156,7 @@ func (s *Store) uploadDir(id string) string {
 	return filepath.Join(s.uploads, id)
 }
 
-// keyedLocks has one lock per ID, so that a long copy of one content never delays another.
+// One lock per ID, so a long copy of one content never delays another.
 type keyedLocks struct {
 	mu   sync.Mutex
 	held map[string]*keyedLock
@@ -195,10 +190,10 @@ func (k *keyedLocks) lock(id string) (unlock func()) {
 	}
 }
 
-// LockContent serializes combined file and database changes of one content; never call it inside a transaction.
+// Serializes file and database changes of one content; never call inside a transaction.
 func (s *Store) LockContent(id string) (unlock func()) { return s.content.lock(id) }
 
-// Begin creates the directory for a new upload; an empty one left by a crash is reused; never call it inside a transaction.
+// Creates the upload directory, reusing an empty leftover; never call inside a transaction.
 func (s *Store) Begin(contentID string) error {
 	if !ValidID(contentID) {
 		return ErrInvalidID
@@ -231,7 +226,6 @@ type Staged struct {
 // Discard removes the temporary file; it does nothing after a successful Publish.
 func (c *Staged) Discard() { os.Remove(c.path) }
 
-// Stage durably stores exactly size bytes with hash sum in a temporary file.
 func (s *Store) Stage(r io.Reader, size int64, sum [sha256.Size]byte) (*Staged, error) {
 	tmp, err := os.CreateTemp(filepath.Join(s.uploads, tmpDir), "chunk-*")
 	if err != nil {
@@ -255,7 +249,6 @@ func (s *Store) Stage(r io.Reader, size int64, sum [sha256.Size]byte) (*Staged, 
 	return &Staged{store: s, path: tmp.Name()}, nil
 }
 
-// Publish makes the staged chunk part of an upload, replacing any previous one.
 func (c *Staged) Publish(contentID string, index int) error {
 	if !ValidID(contentID) || index < 0 {
 		return ErrInvalidID
@@ -263,7 +256,7 @@ func (c *Staged) Publish(contentID string, index int) error {
 	s := c.store
 	defer s.locks.lock(contentID)()
 	dir := s.uploadDir(contentID)
-	// Commit prefers the object directory, so a chunk written next to it would be lost.
+	// Commit prefers the object directory, so a chunk here would be lost.
 	if !exists(dir) || exists(s.objectDir(contentID)) {
 		return ErrNotFound
 	}
@@ -292,7 +285,6 @@ func (s *Store) Reopen(contentID string) error {
 	return errors.Join(fsutil.SyncDir(s.uploads), fsutil.SyncDir(filepath.Dir(from)))
 }
 
-// Matches reports whether a committed chunk has exactly this size and hash.
 func (s *Store) Matches(contentID string, index int, size int64, sum [sha256.Size]byte) (bool, error) {
 	f, n, err := s.OpenChunk(contentID, index)
 	if errors.Is(err, ErrNotFound) {
@@ -309,7 +301,7 @@ func (s *Store) Matches(contentID string, index int, size int64, sum [sha256.Siz
 	return n == size && subtle.ConstantTimeCompare(hash.Sum(nil), sum[:]) == 1, nil
 }
 
-// Commit moves an upload whose chunk i is exactly sizes[i] bytes to the object store; repeating it is safe.
+// Moves an upload to the object store; repeating it is safe.
 func (s *Store) Commit(contentID string, sizes []int64) error {
 	if !ValidID(contentID) {
 		return ErrInvalidID
@@ -340,7 +332,7 @@ func (s *Store) Commit(contentID string, sizes []int64) error {
 	if err := os.MkdirAll(parent, 0o700); err != nil {
 		return err
 	}
-	// Protects a crashed commit from check -delete-unreferenced and tells the object from an earlier one with its ID.
+	// Marks this object as new and protects a crashed commit from cleanup.
 	if err := touch(from); err != nil {
 		return err
 	}
@@ -430,7 +422,6 @@ func checkComplete(dir string, sizes []int64) error {
 	return nil
 }
 
-// OpenChunk opens a committed chunk for reading and returns its length.
 func (s *Store) OpenChunk(contentID string, index int) (*os.File, int64, error) {
 	if !ValidID(contentID) || index < 0 {
 		return nil, 0, ErrInvalidID
@@ -453,19 +444,16 @@ func (s *Store) OpenChunk(contentID string, index int) (*os.File, int64, error) 
 	return f, info.Size(), nil
 }
 
-// FirstMiss reports whether the content is noticed as missing for the first time since the start.
 func (s *Store) FirstMiss(contentID string) bool {
 	_, seen := s.missing.LoadOrStore(contentID, struct{}{})
 	return !seen
 }
 
-// FirstKept reports whether the content is kept despite its release for the first time since the start.
 func (s *Store) FirstKept(contentID string) bool {
 	_, seen := s.kept.LoadOrStore(contentID, struct{}{})
 	return !seen
 }
 
-// Verify checks that a committed content has exactly the given chunk sizes.
 func (s *Store) Verify(contentID string, sizes []int64) error {
 	if !ValidID(contentID) {
 		return ErrInvalidID
@@ -473,7 +461,6 @@ func (s *Store) Verify(contentID string, sizes []int64) error {
 	return checkComplete(s.objectDir(contentID), sizes)
 }
 
-// HasObject reports whether a directory for the content exists.
 func (s *Store) HasObject(contentID string) bool {
 	return ValidID(contentID) && exists(s.objectDir(contentID))
 }
@@ -494,7 +481,6 @@ func (s *Store) Objects(fn func(contentID string) bool) error {
 
 var errStop = errors.New("stop")
 
-// ObjectTime returns when the content was committed.
 func (s *Store) ObjectTime(contentID string) (time.Time, error) {
 	if !ValidID(contentID) {
 		return time.Time{}, ErrInvalidID
@@ -509,7 +495,6 @@ func (s *Store) ObjectTime(contentID string) (time.Time, error) {
 	return info.ModTime(), nil
 }
 
-// ObjectSize returns the stored bytes of a content.
 func (s *Store) ObjectSize(ctx context.Context, contentID string) (n int64, err error) {
 	if !ValidID(contentID) {
 		return 0, ErrInvalidID
@@ -563,7 +548,6 @@ func (s *Store) CleanDeleted() error {
 	return nil
 }
 
-// Abort removes an unfinished upload; a missing one is not an error.
 func (s *Store) Abort(contentID string) error {
 	if !ValidID(contentID) {
 		return ErrInvalidID
@@ -643,7 +627,6 @@ func (s *Store) SweepUploads(ctx context.Context, referenced ReferencedFunc) (Sw
 	return res, err
 }
 
-// CleanObjectTemp removes copies that crashed commits left beside the objects.
 func (s *Store) CleanObjectTemp() error {
 	_, err := cleanTemp(s.objects, time.Now().Add(-MinSweepAge))
 	return err

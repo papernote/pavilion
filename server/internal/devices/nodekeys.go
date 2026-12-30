@@ -15,12 +15,11 @@ const (
 
 var errNodeKeyLen = errors.New("a node key envelope has the wrong length")
 
-// NodeKeys holds sealed node keys in one block of memory whose size is known in advance.
+// NodeKeys stores sealed node keys in one preallocated block.
 type NodeKeys struct{ buf []byte }
 
 func NewNodeKeys(count int) *NodeKeys { return &NodeKeys{make([]byte, 0, NodeKeysSize(count))} }
 
-// NodeKeysSize returns how many bytes a list takes.
 func NodeKeysSize(count int) int64 { return int64(count) * nodeKeyRecord }
 
 // Add fails with ErrNodesChanged for a surplus node or an ID that no node can have.
@@ -62,7 +61,6 @@ func (k *NodeKeys) Repeated() bool {
 	return false
 }
 
-// each calls fn for every node until it fails.
 func (k *NodeKeys) each(fn func(id string, envelope []byte) error) error {
 	for i := range k.Len() {
 		if err := fn(hex.EncodeToString(k.id(i)), k.record(i)[nodeIDLen:]); err != nil {

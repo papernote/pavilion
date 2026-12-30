@@ -22,11 +22,10 @@ const (
 	TypeUser = "user"
 	TypeLink = "link"
 
-	// MaxItems bounds the files and folders of one share.
 	MaxItems = 2000
 
 	day = int64(24 * time.Hour / time.Millisecond)
-	// clockSkew tolerates clients that compute the longest allowed expiry with their own clock.
+	// Tolerates clients that compute the longest allowed expiry with their own clock.
 	clockSkew = int64(5 * time.Minute / time.Millisecond)
 )
 
@@ -52,7 +51,6 @@ type User struct {
 	PublicKey []byte
 }
 
-// Item is a file or folder of a share with its node key, sealed under the key of the share.
 type Item struct {
 	NodeID      string
 	KeyEnvelope []byte
@@ -67,7 +65,6 @@ type New struct {
 	Items       []Item
 }
 
-// Share is the owner's view.
 type Share struct {
 	ID            string
 	Type          string
@@ -76,7 +73,7 @@ type Share struct {
 	Envelope      []byte
 	CreatedAt     int64
 	ExpiresAt     *int64
-	// Roots are the items whose folder is not part of the share.
+	// Items whose parent folder is outside the share.
 	Roots     []string
 	ItemCount int64
 }
@@ -91,7 +88,6 @@ type ReceivedItem struct {
 	Content      *files.Content
 }
 
-// Received is what a recipient or a public link gives access to.
 type Received struct {
 	ID        string
 	Owner     User
@@ -107,7 +103,6 @@ type Receiver interface {
 	End(fileCount int64) error
 }
 
-// Lookup finds an enabled user to share with.
 func (s *Service) Lookup(ctx context.Context, username string) (User, error) {
 	var u User
 	err := s.db.Read().QueryRowContext(ctx, `SELECT id, username, account_public_key FROM users WHERE username = ? AND disabled = 0`,
@@ -250,7 +245,6 @@ func (s *Service) load(ctx context.Context, tx *sql.Tx, id string) (Share, error
 	return list[0], nil
 }
 
-// sameShare recognizes a repeated request.
 func sameShare(ctx context.Context, tx *sql.Tx, existing Share, n New) (bool, error) {
 	if existing.Type != n.Type || !files.SameParent(existing.RecipientID, n.RecipientID) ||
 		!bytes.Equal(existing.Envelope, n.Envelope) || !sameTime(existing.ExpiresAt, n.ExpiresAt) {
@@ -340,7 +334,7 @@ func (s *Service) Delete(ctx context.Context, actor files.Actor, id string) erro
 	})
 }
 
-// parentInShare is the parent of node n if it belongs to the share of item i too; other folders of the owner stay unknown.
+// Parent if it is also in the share; other owner folders stay unknown.
 const parentInShare = `(SELECT p.node_id FROM share_items p WHERE p.share_id = i.share_id AND p.node_id = n.parent_id)`
 
 // selectReceived finds unexpired shares of enabled owners; ?1 is the current time.
@@ -348,7 +342,7 @@ const selectReceived = `SELECT s.id, o.id, o.username, o.account_public_key, s.e
 	FROM shares s CROSS JOIN users o ON o.id = s.owner_id AND o.disabled = 0
 	WHERE (s.expires_at IS NULL OR s.expires_at > ?1) `
 
-// selectItems follows the primary key, so that SQLite does not sort the envelopes; ?3 selects one node or is empty.
+// Primary-key order avoids sorting envelopes; ?3 selects one node if set.
 const selectItems = `SELECT n.id, ` + parentInShare + `, n.kind, i.key_envelope, n.meta_envelope,
 	c.id, c.encrypted_size, c.chunk_size, c.chunk_count, n.content_key_envelope, n.manifest_envelope
 	FROM share_items i
@@ -363,17 +357,15 @@ const selectItems = `SELECT n.id, ` + parentInShare + `, n.kind, i.key_envelope,
 		) SELECT 1 FROM path WHERE trashed_at IS NOT NULL
 	) ORDER BY i.node_id`
 
-// request selects shares and what of them is passed on.
 type request struct {
 	condition string
 	args      []any
 	// rootsOnly passes only the top level on and counts the rest.
 	rootsOnly bool
-	// nodeID limits the items to one node.
-	nodeID string
+	nodeID    string
 }
 
-// receive reads one snapshot and reports whether anything was found; shares without a visible item are left out.
+// One snapshot; shares without a visible item are skipped.
 func (s *Service) receive(ctx context.Context, db *sql.DB, req request, to Receiver) (found bool, err error) {
 	tx, err := db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
@@ -467,7 +459,6 @@ func (s *Service) Incoming(ctx context.Context, userID string, to Receiver) erro
 	return err
 }
 
-// Items passes on a user share with everything in it.
 func (s *Service) Items(ctx context.Context, userID, id string, to Receiver) error {
 	return s.items(ctx, s.db.Bulk(), userID, id, "", to)
 }
@@ -522,20 +513,17 @@ func (l linkReceiver) Begin(r Received) error {
 	return l.Receiver.Begin(r)
 }
 
-// Chunk names a record of a shared file.
 type Chunk struct {
 	ShareID, NodeID, ContentID string
 	Index                      int64
 }
 
-// OpenChunk opens a record for the recipient of a user share.
 func (s *Service) OpenChunk(ctx context.Context, userID string, c Chunk) (*os.File, int64, error) {
 	return s.open(ctx, c, func(ctx context.Context, to Receiver) error {
 		return s.items(ctx, s.db.Read(), userID, c.ShareID, c.NodeID, to)
 	})
 }
 
-// OpenPublicChunk opens a record for anyone who knows the link.
 func (s *Service) OpenPublicChunk(ctx context.Context, c Chunk) (*os.File, int64, error) {
 	return s.open(ctx, c, func(ctx context.Context, to Receiver) error {
 		return s.public(ctx, s.db.Read(), c.ShareID, c.NodeID, to)
@@ -555,7 +543,6 @@ func (s *Service) open(ctx context.Context, c Chunk, find func(context.Context, 
 	})
 }
 
-// contentReceiver keeps the content of a request for one node.
 type contentReceiver struct{ content *files.Content }
 
 func (c *contentReceiver) Begin(Received) error { return nil }

@@ -21,7 +21,7 @@ const (
 	finalFlushTime = 5 * time.Second
 )
 
-// APIRequest is one external API call; TokenID is only set for a verified token.
+// TokenID is set only for a verified token.
 type APIRequest struct {
 	At       int64
 	TokenID  string
@@ -35,13 +35,12 @@ type APIRequest struct {
 
 // Usage queues requests in memory so that a slow disk never delays a response.
 type Usage struct {
-	db      *database.DB
-	log     *slog.Logger
-	queue   chan APIRequest
-	wake    chan struct{}
-	dropped atomic.Int64
-	maxRows int64
-	// untrimmed counts the rows added since the last trim.
+	db        *database.DB
+	log       *slog.Logger
+	queue     chan APIRequest
+	wake      chan struct{}
+	dropped   atomic.Int64
+	maxRows   int64
 	untrimmed int64
 }
 
@@ -64,7 +63,6 @@ func (u *Usage) Record(r APIRequest) {
 	}
 }
 
-// Run stores queued requests until ctx ends, then stores the rest.
 func (u *Usage) Run(ctx context.Context) {
 	tick := time.NewTicker(usageFlush)
 	defer tick.Stop()
@@ -85,7 +83,7 @@ func (u *Usage) Run(ctx context.Context) {
 	}
 }
 
-// Flush stores what is queued now and trims the table once enough was added; only one may run at a time.
+// Flush stores queued requests and trims the table after enough additions.
 func (u *Usage) Flush(ctx context.Context) error {
 	if n := u.dropped.Swap(0); n > 0 {
 		u.log.Warn("API usage records dropped", "count", n)
@@ -133,7 +131,7 @@ func (u *Usage) Flush(ctx context.Context) error {
 	})
 }
 
-// trim limits requests without a valid token apart from the others, so that a flood of them cannot erase the use of tokens.
+// Trims requests without a token separately, so floods cannot erase token use.
 func (u *Usage) trim(ctx context.Context, tx *sql.Tx) error {
 	const query = `DELETE FROM api_requests WHERE token_id IS %[1]s AND id <= (
 		SELECT id FROM api_requests WHERE token_id IS %[1]s ORDER BY id DESC LIMIT 1 OFFSET ?)`
@@ -195,7 +193,6 @@ func (u *Usage) Days(ctx context.Context, userID string) ([]UsageDay, error) {
 	return out, rows.Err()
 }
 
-// Summary counts requests per UTC day, newest first, and lists the latest ones.
 func (u *Usage) Summary(ctx context.Context) (UsageSummary, error) {
 	out := UsageSummary{Days: []UsageDay{}, Recent: []UsageEntry{}}
 	var err error

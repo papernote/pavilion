@@ -1,6 +1,5 @@
 const base = (tag: string) => tag.toLowerCase().split('-')[0]
 
-/** The first preferred language that is available, exactly or in another regional variant. */
 export function matchLocale(preferred: readonly string[], available: readonly string[]): string | null {
   for (const tag of preferred) {
     const match =

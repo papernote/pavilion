@@ -13,7 +13,6 @@ import (
 	"pavilion/server/internal/storage"
 )
 
-// Report compares the database with the stored objects.
 type Report struct {
 	DatabaseID   string
 	StorageID    string
@@ -26,7 +25,7 @@ type Report struct {
 	Miscounted   []files.Count
 }
 
-// Lost is a content that the database lists but that cannot be read completely.
+// Lost is a database content that cannot be read completely.
 type Lost struct {
 	ContentID string
 	Username  string
@@ -46,7 +45,7 @@ func Check(ctx context.Context, databasePath string, store *storage.Store) (Repo
 	if r.StorageID, err = store.Instance(); err != nil {
 		return r, err
 	}
-	// Objects come first, because a live server registers contents after storing them.
+	// Objects first: a live server registers contents after storing them.
 	unknown := map[string]bool{}
 	if err := store.Objects(func(id string) bool { unknown[id] = true; return ctx.Err() == nil }); err != nil {
 		return r, err
@@ -94,14 +93,13 @@ func (r *Report) Doubt() string {
 	return ""
 }
 
-// Unreferenced lists the objects that DeleteUnreferenced may remove.
 type Unreferenced struct {
 	IDs   []string
 	Bytes int64
 	Young int
 }
 
-// OldUnreferenced measures the unreferenced objects of a report and leaves out those younger than a day.
+// OldUnreferenced measures unreferenced objects older than storage.MinSweepAge.
 func OldUnreferenced(ctx context.Context, r Report, store *storage.Store) (Unreferenced, error) {
 	var u Unreferenced
 	for _, id := range r.Unreferenced {
@@ -163,7 +161,7 @@ func (r *Report) contents(ctx context.Context, conn *sql.DB, store *storage.Stor
 		}
 		r.Contents++
 		delete(unknown, l.ContentID)
-		// Some backup tools skip the empty directory of an empty file, which loses nothing.
+		// Backup tools may skip empty directories, which loses nothing.
 		if layout.ChunkCount == 0 {
 			continue
 		}
@@ -174,7 +172,7 @@ func (r *Report) contents(ctx context.Context, conn *sql.DB, store *storage.Stor
 		if !errors.Is(err, storage.ErrNotFound) && !errors.Is(err, storage.ErrIncomplete) {
 			return err
 		}
-		// A live server may have deleted the content in the meantime.
+		// A live server may have deleted the content meanwhile.
 		if used, err := referenced(ctx, conn, l.ContentID); err != nil {
 			return err
 		} else if !used {

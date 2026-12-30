@@ -80,7 +80,6 @@ func NewSetupToken(ctx context.Context, db *database.DB) (string, error) {
 	return newToken(), nil
 }
 
-// Status reports whether a user exists and whether anyone may register.
 func (s *Service) Status(ctx context.Context) (initialized, open bool, err error) {
 	if initialized, err = users.Any(ctx, s.db.Read()); err != nil {
 		return false, false, err
@@ -163,7 +162,6 @@ func (s *Service) lookup(ctx context.Context, username string) (users.Account, b
 // Proof shows that the caller entered the current password; it is void once the password changes.
 type Proof struct{ authHash string }
 
-// ProvePassword verifies the current password of an authenticated caller.
 func (s *Service) ProvePassword(ctx context.Context, p identity.Principal, authKey []byte, ip string) (Proof, error) {
 	// Counted per session or API token, so that a stolen one cannot lock out the others.
 	succeeded, err := s.beginOwn("check|"+p.UserID+"|"+p.SessionID+"|"+p.TokenID, ownRule)
@@ -188,7 +186,6 @@ func (s *Service) ProvePassword(ctx context.Context, p identity.Principal, authK
 	return Proof{account.Password.AuthHash}, nil
 }
 
-// checkUnchanged fails when the password changed after ProvePassword verified it.
 func checkUnchanged(ctx context.Context, tx *sql.Tx, userID, authHash string) error {
 	var current string
 	if err := tx.QueryRowContext(ctx, `SELECT auth_hash FROM users WHERE id = ?`, userID).Scan(&current); err != nil {
@@ -208,7 +205,6 @@ func recordTx(ctx context.Context, tx *sql.Tx, userID, kind, ip, detail string) 
 	return admin.RecordTx(ctx, tx, admin.Event{UserID: userID, Type: kind, IP: ip, Detail: detail})
 }
 
-// Cleanup deletes expired sessions and recovery tokens.
 func Cleanup(ctx context.Context, db *database.DB) error {
 	now := time.Now()
 	return db.Write(ctx, func(tx *sql.Tx) error {

@@ -242,7 +242,6 @@ func (t *Tokens) BindTx(ctx context.Context, tx *sql.Tx, tokenID, deviceID strin
 	return ErrTokenBound
 }
 
-// DeviceTx returns the device bound to the token, or "" when there is none.
 func (t *Tokens) DeviceTx(ctx context.Context, tx *sql.Tx, tokenID string) (string, error) {
 	var device sql.NullString
 	err := tx.QueryRowContext(ctx, `SELECT device_id FROM api_tokens WHERE id = ?`, tokenID).Scan(&device)

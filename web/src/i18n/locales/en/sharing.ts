@@ -1,7 +1,5 @@
 export const sharing = {
-  // Words used in several places
   share: 'Share',
-  shared: 'Shared',
   sharedFile: 'Shared file',
   sharedFiles: 'Shared files',
   sharedWithMe: 'Shared with me',
@@ -11,20 +9,16 @@ export const sharing = {
   revoke: 'Revoke',
   revokeItem: 'Revoke {name}',
   downloadItem: 'Download {name}',
-  downloadAsZip: 'Download as ZIP',
   trustWarning: 'Only open files from people you trust.',
   loadingShares: 'Loading shares',
   sharesNotLoaded: 'Shares could not be loaded',
   itemInTrash: 'One of the items is in the trash.',
 
-  // Names of shares and items
   itemsUnnamed: 'Items',
   namesAndMore: { other: '{name} and {count} more' },
-  unreadableFolder: 'Unreadable folder',
-  unreadableFile: 'Unreadable file',
   unreadableShare: 'Unreadable share',
 
-  // Summaries; {expiry} is one of the three texts that follow
+  // {expiry} is one of the three texts that follow
   expiresNever: 'Does not expire',
   expired: 'Expired {date}',
   expires: 'Expires {date}',
@@ -36,7 +30,6 @@ export const sharing = {
   typeSizeAndExpiry: '{type}, {size}. {expiry}.',
   sizeAndDate: '{size}, {date}',
 
-  // Expiry field
   expiryLabel: 'Expires',
   expiryDate: 'Expiry date',
   expiryDateHint: 'Until the end of this day.',
@@ -48,7 +41,6 @@ export const sharing = {
   expiryDatePast: 'Choose a date in the future.',
   expiryTooLong: { one: 'This server allows at most {count} day.', other: 'This server allows at most {count} days.' },
 
-  // Share dialog
   shareItems: { other: 'Share {count} items' },
   shareItem: 'Share “{name}”',
   lookingForFiles: 'Looking for files',
@@ -66,7 +58,6 @@ export const sharing = {
   noFiles: 'There are no files to share here.',
   tooManyItems: 'One share can hold {max} files and folders, but this selection has {total}.',
 
-  // Sharing with a person
   find: 'Find',
   userNotFound: 'There is no user with this name.',
   usernameInvalid: 'Enter the exact username of the person.',
@@ -82,7 +73,6 @@ export const sharing = {
   userOrItemGone: 'The user or one of the items is no longer available.',
   shareRefused: 'The server did not accept this share.',
 
-  // Creating a public link
   linkRights: {
     one: 'Anyone with the link can read and download the file, including later versions, without an account.',
     other: 'Anyone with the link can read and download these files, including later versions, without an account.',
@@ -100,7 +90,6 @@ export const sharing = {
   closeAnyway: 'Close anyway',
   goBack: 'Go back',
 
-  // Revoking
   revokeLinkQuestion: 'Revoke this link?',
   revokeLink: 'Revoke link',
   stopSharingWith: 'Stop sharing with {name}?',
@@ -108,14 +97,12 @@ export const sharing = {
   stopSharing: 'Stop sharing',
   revokeHint: 'Access ends now. Copies already downloaded cannot be taken back.',
 
-  // Shared by me
   inTrash: 'In the trash',
   nothingSharedByMe: 'You have not shared anything',
   nothingSharedByMeHint: 'Select files or folders in My Files and choose Share.',
   ownLinksOff: 'Public links are switched off on this server, so your links do not work at the moment.',
   revokeItemFor: 'Revoke {name}, {target}',
 
-  // Shared with me
   notAuthentic: 'This share does not match the key that the server sent with it, so it was not opened.',
   newerVersion: 'This was shared with a newer version of Pavilion.',
   damaged: 'This share is damaged and cannot be opened.',
@@ -133,7 +120,6 @@ export const sharing = {
   removeHint: 'You lose access until {owner} shares it again. Nothing changes for the owner.',
   removeHintUnknown: 'You lose access until its owner shares it again. Nothing changes for the owner.',
 
-  // Details of a share
   senderFingerprintFile: 'Fingerprint of the key that shared this file',
   senderFingerprintItems: 'Fingerprint of the key that shared these items',
   senderFingerprintUnproven: 'Fingerprint of the key from the server',
@@ -141,12 +127,9 @@ export const sharing = {
   senderKeyUnusable: 'The server sent an unusable key with this share.',
   senderDescription: 'Description from the sender',
 
-  // Shared folders
   sharedItems: 'Shared items',
   folderEmpty: 'This folder is empty.',
-  folder: 'Folder',
 
-  // Page of a public link
   sharedItemCount: { other: '{count} shared items' },
   downloadAll: 'Download all',
   waitingForConnection: 'Waiting for the connection',

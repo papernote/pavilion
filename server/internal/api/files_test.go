@@ -82,7 +82,6 @@ func newCloud(t *testing.T) *cloud {
 	return c
 }
 
-// serve builds the handler for the current database.
 func (c *cloud) serve() {
 	public, _ := url.Parse("https://cloud.example")
 	rt := NewRouter(Options{PublicURL: public, Log: c.log, Web: http.NotFoundHandler(), Health: c.db.Ping})

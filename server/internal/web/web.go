@@ -44,7 +44,7 @@ const notBuilt = `<!doctype html>
 </html>
 `
 
-// The system MIME table varies between hosts, and nosniff makes a wrong type fatal.
+// Explicit types: system MIME tables vary, and nosniff makes a wrong one fatal.
 var contentTypes = map[string]string{
 	".css":         "text/css; charset=utf-8",
 	".html":        "text/html; charset=utf-8",
@@ -69,13 +69,12 @@ type asset struct {
 	data        []byte
 	etag        string
 	contentType string
-	// gzip returns the compressed file, or nil when that saves too little.
+	// Returns nil when compression saves too little.
 	gzip func() []byte
 }
 
 type handler map[string]asset
 
-// Handler serves the embedded frontend.
 func Handler() (http.Handler, error) {
 	dist, err := fs.Sub(embedded, "dist")
 	if err != nil {
@@ -177,7 +176,6 @@ func (h handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(data))
 }
 
-// SecurityHeaders sets the browser security policy on every response.
 func SecurityHeaders(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()

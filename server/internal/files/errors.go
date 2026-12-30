@@ -27,7 +27,6 @@ func Errorf(kind Kind, message string) error {
 	return &Error{Kind: kind, Message: message}
 }
 
-// Is reports whether err is a domain failure of the given kind.
 func Is(err error, kind Kind) bool {
 	e, ok := errors.AsType[*Error](err)
 	return ok && e.Kind == kind

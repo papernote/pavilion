@@ -10,7 +10,6 @@ export const LOCALE_STORAGE_KEY = 'pavilion-locale'
 
 interface ActiveLocale extends Translator {
   locale: string
-  /** Language tag for Intl formatters. */
   language: string
 }
 
@@ -70,12 +69,11 @@ export async function setLocale(locale: string): Promise<void> {
   }
 }
 
-/** For code outside components. Components use useT, so that they follow a change of the language. */
+/** For code outside components; components should use useT to follow language changes. */
 export const t: Translate = (key, ...params) => active.t(key, ...params)
 
 export const currentLanguage = () => active.language
 
-/** Keeps one costly Intl object and replaces it when the language changes. */
 export function perLanguage<T>(create: (language: string) => T): () => T {
   let cached: { language: string; value: T } | undefined
   return () => {

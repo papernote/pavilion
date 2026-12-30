@@ -8,7 +8,6 @@ const DISGUISING = /[\u00AD\u061C\u180E\u200B\u200E\u200F\u2028-\u202E\u2060-\u2
 /** Names that differ only in case or Unicode form collide on many systems, so they count as equal. */
 export const nameKey = (name: string) => name.normalize('NFC').toLowerCase()
 
-/** Returns why a typed name is not usable, or null. */
 export function nameProblem(name: string): string | null {
   if (name.trim() === '') return t('files.nameMissing')
   if (name === '.' || name === '..') return t('files.nameReserved')
@@ -28,7 +27,6 @@ function truncate(text: string, length: number) {
   return Array.from(text).slice(0, Math.max(1, length)).join('')
 }
 
-/** Adds a number to the name until it is not in the set of name keys. */
 export function uniqueName(name: string, taken: Pick<ReadonlySet<string>, 'has'>): string {
   if (!taken.has(nameKey(name))) return name
   const { stem, extension } = splitName(name)
@@ -39,7 +37,6 @@ export function uniqueName(name: string, taken: Pick<ReadonlySet<string>, 'has'>
   }
 }
 
-/** Adds a remark before the extension and shortens the rest where needed. */
 export function labelledName(name: string, label: string): string {
   const { stem, extension } = splitName(name)
   const suffix = ` (${label})${extension}`
@@ -64,7 +61,6 @@ export function toLocalName(name: string): string {
   return clean === '' || reserved ? `_${clean}` : clean
 }
 
-/** Hides control and text direction characters that could disguise a file extension. */
 export function toDisplayName(name: string): string {
   // eslint-disable-next-line no-control-regex
   return name.replace(DISGUISING, '\uFFFD').replace(/[\u0000-\u001F\u007F-\u009F]/g, '\uFFFD')

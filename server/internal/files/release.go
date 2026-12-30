@@ -13,7 +13,7 @@ import (
 
 const purgeBatch = 200
 
-// ObjectTimes identifies stored objects; it is filled before a transaction, so that a slow disk does not block the database.
+// Filled before the transaction so a slow disk does not block the database.
 type ObjectTimes struct {
 	store *storage.Store
 	known map[string]int64
@@ -48,7 +48,6 @@ func (t ObjectTimes) of(id string) int64 {
 	return objectTime(t.store, id)
 }
 
-// ReleaseContents deletes the rows of contents that no node uses and marks their objects for Purge.
 func ReleaseContents(ctx context.Context, tx *sql.Tx, userID string, contentIDs []string, times ObjectTimes) (released []string, err error) {
 	list, _ := json.Marshal(contentIDs)
 	rows, err := tx.QueryContext(ctx, `DELETE FROM contents WHERE id IN (SELECT value FROM json_each(?)) AND +user_id = ?
@@ -70,7 +69,6 @@ func ReleaseContents(ctx context.Context, tx *sql.Tx, userID string, contentIDs 
 	return released, MarkReleased(ctx, tx, released, times)
 }
 
-// MarkReleased lists the objects of deleted rows for Purge.
 func MarkReleased(ctx context.Context, tx *sql.Tx, ids []string, times ObjectTimes) error {
 	if len(ids) == 0 {
 		return nil
@@ -80,7 +78,7 @@ func MarkReleased(ctx context.Context, tx *sql.Tx, ids []string, times ObjectTim
 		objects[id] = times.of(id)
 	}
 	list, _ := json.Marshal(objects)
-	// The condition only tells SQLite that ON CONFLICT does not belong to a join.
+	// WHERE true keeps ON CONFLICT from being read as a join.
 	_, err := tx.ExecContext(ctx, `INSERT INTO released_contents (id, object_time) SELECT key, value FROM json_each(?) WHERE true
 		ON CONFLICT (id) DO UPDATE SET object_time = excluded.object_time`, string(list))
 	return err

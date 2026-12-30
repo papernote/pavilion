@@ -24,7 +24,7 @@ onVaultChange(() => {
   owner = userId
 })
 
-/** Sizes of the folders in a list, updated when files change; empty until they are known. Null keeps the last ones. */
+/** Folder sizes for the list; a null query keeps the last ones. */
 export function useFolderSizes(query: NodeQuery | null): FolderSizes {
   const parent = query?.type === 'folder' ? (query.parentId ?? 'root') : undefined
   const view = query?.type === 'view' && (query.view === 'starred' || query.view === 'trash') ? query.view : undefined

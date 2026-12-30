@@ -228,7 +228,6 @@ describe('Move', () => {
     type('Vault password', SAFE_PASSWORD)
     await click('button', 'Unlock')
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Unlock Private' })).toBeNull())
-    // The folder that was open before is open again.
     expect(within(dialog).getByText('Letters').closest('[aria-current=page]')).not.toBeNull()
     expect(submit).toBeEnabled()
 

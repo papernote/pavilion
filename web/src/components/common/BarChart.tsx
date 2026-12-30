@@ -6,7 +6,6 @@ import { currentLanguage } from '@/i18n'
 interface Bar {
   id: string
   value: number
-  /** Shown while pointing at the bar. */
   detail: string
 }
 

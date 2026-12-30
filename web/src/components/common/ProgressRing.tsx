@@ -8,7 +8,6 @@ interface ProgressRingProps {
   /** Announced as the name of the progress; without it, the ring is only decoration. */
   label?: string
   size?: number
-  /** Shown in the middle, for example an icon. */
   children?: ReactNode
 }
 

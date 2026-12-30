@@ -20,7 +20,6 @@ type execer interface {
 	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
 }
 
-// RecordTx stores the event together with the change it describes.
 func RecordTx(ctx context.Context, tx *sql.Tx, e Event) error {
 	return record(ctx, tx, e)
 }
@@ -37,7 +36,6 @@ func record(ctx context.Context, x execer, e Event) error {
 	return err
 }
 
-// EventEntry is a stored event as clients see it.
 type EventEntry struct {
 	ID       int64   `json:"id"`
 	At       int64   `json:"at"`
@@ -48,7 +46,7 @@ type EventEntry struct {
 	Detail   string  `json:"detail"`
 }
 
-// Events returns the newest events with an ID below before (0 for all), of one user or, with an empty userID, of everyone.
+// Newest events below ID before (0 for all), optionally for one user.
 func Events(ctx context.Context, db *database.DB, userID string, before int64, limit int) ([]EventEntry, error) {
 	query := `SELECT e.id, e.at, e.user_id, u.username, e.type, e.ip, e.detail
 		FROM events e LEFT JOIN users u ON u.id = e.user_id WHERE (? = 0 OR e.id < ?)`

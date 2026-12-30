@@ -204,7 +204,6 @@ func firstError(errs ...error) error {
 	return nil
 }
 
-// checkWrite requires the scope that matches the kind of the addressed node.
 func (h nodeHandlers) checkWrite(r *http.Request) error {
 	n, err := h.files.Get(r.Context(), caller(r).UserID, r.PathValue("id"))
 	if err != nil {

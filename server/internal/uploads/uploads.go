@@ -31,7 +31,7 @@ const (
 
 var errNotFound = files.Errorf(files.NotFound, "upload not found")
 
-// Service instances may coexist as long as they share one Store, which holds the locks.
+// Instances may coexist if they share one Store, which holds the locks.
 type Service struct {
 	db       *database.DB
 	store    *storage.Store
@@ -255,10 +255,9 @@ func (s *Service) PutChunk(ctx context.Context, p identity.Principal, id string,
 	}
 	defer staged.Discard()
 
-	// From here a disconnected client must not separate the file from its row.
 	ctx = context.WithoutCancel(ctx)
 	defer s.store.LockContent(id)()
-	// The object may belong to a commit that this database does not know, so it is never replaced.
+	// Objects a commit may own are never replaced.
 	moved := s.store.HasObject(id)
 	if moved {
 		if same, err := s.store.Matches(id, int(index), size, sum); err != nil {
@@ -340,7 +339,7 @@ func (s *Service) commit(ctx context.Context, p identity.Principal, id string, c
 	if err != nil {
 		return files.Node{}, nil, err
 	}
-	// Moving the content can outlast the client, and stopping between the disk and the database would undo it.
+	// Moving the content must finish even if the client leaves.
 	ctx = context.WithoutCancel(ctx)
 	fresh := !s.store.HasObject(id)
 	err = s.store.Commit(id, u.RecordSizes())
@@ -481,7 +480,6 @@ func (s *Service) committed(ctx context.Context, userID, id string, c Commit) (f
 	return files.Load(ctx, s.db.Read(), userID, nodeID.String)
 }
 
-// Abort cancels an upload and frees its reservation.
 func (s *Service) Abort(ctx context.Context, p identity.Principal, id string) error {
 	removed, err := s.discard(ctx, func(tx *sql.Tx) error { return identity.Recheck(ctx, tx, p) }, id, `user_id = ?`, p.UserID)
 	if err == nil && !removed {
@@ -490,7 +488,6 @@ func (s *Service) Abort(ctx context.Context, p identity.Principal, id string) er
 	return err
 }
 
-// Expire removes uploads without recent activity; run it periodically.
 func (s *Service) Expire(ctx context.Context) error {
 	now := time.Now().UnixMilli()
 	rows, err := s.db.Read().QueryContext(ctx, `SELECT content_id FROM uploads WHERE expires_at <= ?`, now)
@@ -545,14 +542,14 @@ func (s *Service) discard(ctx context.Context, check func(*sql.Tx) error, id, co
 	if err := s.store.Abort(id); err != nil {
 		s.log.Warn("upload could not be removed yet", "content_id", id, "error", err)
 	}
-	// Another version of the database may list it, so only an administrator can delete it.
+	// Another database version may still list it, so it is only logged.
 	if s.store.HasObject(id) {
 		s.log.Warn("a cancelled upload leaves an unreferenced object", "content_id", id)
 	}
 	return true, nil
 }
 
-// Sweep removes leftovers of uploads that the database does not know, but never an object; run it periodically.
+// Removes leftovers the database does not know, never an object.
 func (s *Service) Sweep(ctx context.Context) error {
 	res, err := s.store.SweepUploads(ctx, func(ctx context.Context, id string) (bool, error) {
 		var used bool
@@ -565,7 +562,6 @@ func (s *Service) Sweep(ctx context.Context) error {
 	return errors.Join(err, s.store.CleanObjectTemp())
 }
 
-// PurgeReleased retries deletions of contents that users deleted.
 func (s *Service) PurgeReleased(ctx context.Context) error {
 	return files.PurgeReleased(ctx, s.db, s.store, s.log)
 }

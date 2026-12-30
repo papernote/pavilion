@@ -17,7 +17,7 @@ import { ApiError } from '@/services/api/client'
 
 export function Component() {
   const t = useT()
-  const rootTitle = t('files.myFiles')
+  const rootTitle = t('common.myFiles')
   const { folderId = null } = useParams()
   const navigate = useNavigate()
   const [createsSafe, setCreatesSafe] = useState(false)
@@ -36,7 +36,7 @@ export function Component() {
           description={t('files.folderNotFoundHint')}
           action={
             <Button component={Link} to={paths.files} variant="outlined" color="inherit">
-              {t('files.goToMyFiles')}
+              {t('common.goToMyFiles')}
             </Button>
           }
         />

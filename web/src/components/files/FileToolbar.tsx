@@ -26,7 +26,7 @@ interface FileToolbarProps {
 }
 
 const sortLabels: Partial<Record<SortKey, PlainMessageKey>> = {
-  name: 'files.columnName',
+  name: 'files.name',
   modified: 'files.columnModified',
   type: 'files.columnType',
   size: 'files.columnSize',
@@ -38,7 +38,6 @@ const bulkMenuIds = [...menuIds, 'move', 'copy']
 interface SelectionActionsProps {
   actions: Action[]
   visible: number
-  /** Actions that never become buttons. */
   inMenu: readonly string[]
 }
 
@@ -60,7 +59,7 @@ function SelectionActions({ actions, visible, inMenu }: SelectionActionsProps) {
   )
 }
 
-/** Stays visible while the list scrolls and keeps its height, so nothing jumps when a selection starts. */
+/** Keeps its height so nothing jumps when a selection starts. */
 export function FileToolbar({ total, selected, actions, onClear, view, onViewChange, sort, onSort }: FileToolbarProps) {
   const t = useT()
   const isMobile = useIsMobile()

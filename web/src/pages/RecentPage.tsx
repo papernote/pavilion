@@ -11,7 +11,7 @@ export function Component() {
       label={t('files.recentFiles')}
       query={{ type: 'view', view: 'recent' }}
       fixedSort={{ key: 'activity', direction: 'desc' }}
-      header={() => <PageHeader title={t('files.recent')} />}
+      header={() => <PageHeader title={t('common.recent')} />}
       empty={() => <EmptyState icon={Icon} title={t('files.noRecentFiles')} description={t('files.noRecentFilesHint')} />}
     />
   )

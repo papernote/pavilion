@@ -251,7 +251,6 @@ class NodeStore {
     }
   }
 
-  /** Refreshes everything on screen and forgets the rest. */
   invalidate(): void {
     this.watchers.forEach((listener) => listener())
     for (const [key, entry] of this.entries) {

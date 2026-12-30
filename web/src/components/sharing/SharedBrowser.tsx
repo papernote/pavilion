@@ -25,7 +25,6 @@ interface SharedBrowserProps {
   onDownload: (source: Downloadable) => void
 }
 
-/** Lets a recipient walk through shared folders, preview files and download them. */
 export function SharedBrowser({ entries, onDownload }: SharedBrowserProps) {
   const t = useT()
   const [path, setPath] = useState<readonly Crumb[]>([])
@@ -42,7 +41,7 @@ export function SharedBrowser({ entries, onDownload }: SharedBrowserProps) {
     <>
       {path.length > 0 && (
         <FolderBreadcrumbs
-          rootLabel={t('sharing.shared')}
+          rootLabel={t('common.shared')}
           path={path}
           onOpen={(id) => setPath(path.slice(0, path.findIndex((crumb) => crumb.id === id) + 1))}
         />
@@ -80,11 +79,11 @@ export function SharedBrowser({ entries, onDownload }: SharedBrowserProps) {
                 item.readable &&
                 (file
                   ? t('sharing.sizeAndDate', { size: formatBytes(file.size), date: formatDate(item.modified) })
-                  : t('sharing.folder'))
+                  : t('files.folder'))
               }
               actions={
                 item.readable && (
-                  <Tooltip title={t(isFolder ? 'sharing.downloadAsZip' : 'common.download')}>
+                  <Tooltip title={t(isFolder ? 'files.downloadAsZip' : 'common.download')}>
                     <IconButton
                       aria-label={t('sharing.downloadItem', { name })}
                       onClick={() => onDownload(file ?? sharedArchive(entries, [entry]))}

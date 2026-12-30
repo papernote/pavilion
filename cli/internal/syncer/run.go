@@ -68,7 +68,7 @@ type Options struct {
 
 type Result struct {
 	Changes, Conflicts, Notices, Failures int
-	// QuotaExceeded is set when at least one failure was caused by the quota or the limit for one file.
+	// QuotaExceeded is set when a failure was caused by the quota or a per-file limit.
 	QuotaExceeded bool
 }
 
@@ -106,7 +106,7 @@ type runner struct {
 	later            bool
 }
 
-// Run synchronizes once; a returned error means that the run stopped early.
+// A returned error means that the run stopped early.
 func Run(ctx context.Context, s *remote.Session, o Options) (Result, error) {
 	local, err := filepath.Abs(o.Local)
 	if err == nil {
@@ -219,7 +219,7 @@ func (r *runner) pass(ctx context.Context) error {
 	return nil
 }
 
-// save makes every rename durable first; otherwise a power loss could leave old files that look like new changes.
+// save makes renames durable first, else a power loss could mistake old files for new changes.
 func (r *runner) save() error {
 	start := time.Now()
 	defer func() {
@@ -235,7 +235,7 @@ func (r *runner) save() error {
 	return r.state.save(r.s.Dir)
 }
 
-// savePause aims at 5% of the run, because every save writes the whole state, but limits what a crash can lose.
+// savePause aims saves at about 5% of run time, since each save writes the whole state.
 func savePause(took time.Duration) time.Duration {
 	return min(max(minSavePause, 20*took), maxSavePause)
 }
@@ -603,7 +603,7 @@ func (r *runner) fetch(ctx context.Context, p string, mode *fs.FileMode, n *remo
 	return localfs.WriteTemp(r.root, dir, options, func(w io.Writer) error { return r.read(ctx, n, w) })
 }
 
-// read reports a file that was replaced or deleted during the transfer as a remote change, which is planned again.
+// read reports a file replaced or deleted during the transfer as a remote change to plan again.
 func (r *runner) read(ctx context.Context, n *remote.Node, w io.Writer) error {
 	err := r.s.WriteContent(ctx, n, w)
 	if api.IsCode(err, "not_found") {

@@ -25,8 +25,8 @@ const loadBackups = (signal: AbortSignal) => api.get<BackupsResponse>('/admin/ba
 
 const columns: Column<Backup>[] = [
   { id: 'created', label: 'admin.columnCreated', render: ({ created_at }) => formatDateTime(created_at) },
-  { id: 'size', label: 'admin.columnSize', align: 'right', render: ({ size }) => formatBytes(size) },
-  { id: 'name', label: 'admin.columnFile', render: ({ name }) => <ForeignText maxLength={255}>{name}</ForeignText> },
+  { id: 'size', label: 'files.columnSize', align: 'right', render: ({ size }) => formatBytes(size) },
+  { id: 'name', label: 'files.typeFile', render: ({ name }) => <ForeignText maxLength={255}>{name}</ForeignText> },
 ]
 
 export function BackupsSection() {

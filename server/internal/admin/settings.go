@@ -42,12 +42,11 @@ type querier interface {
 	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
 }
 
-// Get reads the database every time, so a change applies to the next request.
+// Get reads the database each time, so changes apply to the next request.
 func (s *SettingsStore) Get(ctx context.Context) (Settings, error) {
 	return readSettings(ctx, s.db.Read())
 }
 
-// GetTx reads the settings inside a write transaction.
 func (s *SettingsStore) GetTx(ctx context.Context, tx *sql.Tx) (Settings, error) {
 	return readSettings(ctx, tx)
 }
@@ -68,7 +67,6 @@ func readSettings(ctx context.Context, q querier) (Settings, error) {
 	return out, nil
 }
 
-// Update applies change to the current settings in one transaction.
 func (s *SettingsStore) Update(ctx context.Context, change func(*Settings) error) (Settings, error) {
 	var out Settings
 	err := s.db.Write(ctx, func(tx *sql.Tx) error {
@@ -96,7 +94,7 @@ func updateSettings(ctx context.Context, tx *sql.Tx, change func(*Settings) erro
 	return out, err
 }
 
-// SettingsPatch holds the changes to the settings; nil means unchanged.
+// Nil fields mean unchanged.
 type SettingsPatch struct {
 	ExternalAPIEnabled  *bool  `json:"external_api_enabled"`
 	RegistrationOpen    *bool  `json:"registration_open"`
@@ -108,7 +106,6 @@ type SettingsPatch struct {
 	BackupKeep          *int64 `json:"backup_keep"`
 }
 
-// Patch validates and stores the changes and records them as one event.
 func (s *SettingsStore) Patch(ctx context.Context, p SettingsPatch, actor identity.Principal, ip string) (Settings, error) {
 	var out Settings
 	err := s.db.Write(ctx, func(tx *sql.Tx) error {

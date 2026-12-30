@@ -16,7 +16,7 @@ type replacedCopy struct {
 	ContentID crypto.ID  `json:"content_id"`
 }
 
-// untouched is false once somebody renamed, moved, edited or restored the copy, because each raises its revision.
+// untouched is false once the copy is renamed, moved, edited or restored, each of which raises its revision.
 func (c replacedCopy) untouched(n *api.Node) bool {
 	sameParent := (n.ParentID == nil) == (c.ParentID == nil) && (n.ParentID == nil || *n.ParentID == *c.ParentID)
 	return n.TrashedAt == nil && n.Revision == 1 && sameParent && n.Content != nil && n.Content.ID == c.ContentID
@@ -24,7 +24,7 @@ func (c replacedCopy) untouched(n *api.Node) bool {
 
 func isGone(err error) bool { return api.IsCode(err, "not_found") || api.IsCode(err, "gone") }
 
-// finishCopies trashes copies that an interrupted run left behind and returns their IDs, which the plan must ignore.
+// finishCopies trashes copies left by an interrupted run and returns their IDs for the plan to skip.
 func (r *runner) finishCopies(ctx context.Context, tree *remote.Tree) (map[crypto.ID]bool, error) {
 	skip := map[crypto.ID]bool{}
 	for original, c := range r.state.Replaced {

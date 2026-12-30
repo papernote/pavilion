@@ -41,7 +41,6 @@ function Panel({ id, tabId, hidden, maxWidth, onReady, children }: PanelProps) {
 }
 
 interface TabPanelProps<T extends string> {
-  /** The selected tab. */
   value: T
   /** Tabs need the id `{name}-tab-{value}` and control `{name}-panel-{value}`. */
   name: string

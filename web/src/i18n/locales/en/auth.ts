@@ -1,11 +1,9 @@
 export const auth = {
-  // Used on several pages
   signIn: 'Sign in',
   recoveryKey: 'Recovery key',
   noAnswer: 'No answer from the server',
   checkAgain: 'Check again',
 
-  // Sign-in page
   signInDetailsMissing: 'Enter your username and password.',
   signInRejected: 'The username or password is not correct.',
   useRecoveryKey: 'Use your recovery key',
@@ -14,12 +12,10 @@ export const auth = {
   // Divider between the two ways to sign in
   or: 'or',
 
-  // Second step of the sign-in
   enterCode: 'Enter your code',
   enterCodeDescription: 'Open your authenticator app and type the code it shows for Pavilion.',
   lostAuthenticator: 'Lost your authenticator app? Use your recovery key',
 
-  // Passkeys
   signInWithPasskey: 'Sign in with a passkey',
   passkeyNotRegistered: 'This passkey is not registered here. Sign in with your password.',
   noPasskeysHere: 'Passkeys not configured.',
@@ -27,20 +23,17 @@ export const auth = {
   passkeyWrongAddress: 'Passkeys do not work at this address. Open Pavilion at its configured public address.',
   passkeyCancelled: 'No passkey was used. The request was cancelled or timed out.',
 
-  // Signing out during transfers
   signOutTitle: 'Sign out?',
   signOutDuringTransfers: 'Sign out during transfers?',
   transfersStop:
     'Files that are not finished yet stop. Started uploads can be continued after the next sign-in, waiting files have to be selected again.',
 
-  // Choosing a password
   passwordHint: 'At least 12 characters. Several random words work well.',
   repeatPassword: 'Repeat password',
   passwordMismatch: 'The passwords are not the same.',
   passwordUnusual:
     'This password has characters outside the basic English set. Some devices may type or read them differently.',
 
-  // Setup and registration
   createYourAccount: 'Create your account',
   saveRecoveryKey: 'Save your recovery key',
   creatingAccount: 'Creating your account',
@@ -60,7 +53,6 @@ export const auth = {
   registrationUnknown:
     'Your account may or may not exist now. Keep your password and your recovery key. Checking again is safe and finishes the account if needed. If it keeps failing, try to sign in, or reload this page to start again.',
 
-  // Saving a new recovery key
   recoveryKeyIntro: 'This key is the only way back to your files if you lose access. Never share it.',
   // Content of the downloaded text file; {host} is the address of the server
   recoveryKeyFile:
@@ -69,12 +61,10 @@ export const auth = {
   savedKey: 'I saved it',
   checkKeyIntro:
     'Look at the copy you saved and type these two groups. This makes sure that you can read it later.',
-  // A recovery key is written as groups of characters
   keyGroup: 'Group {number} of {total}',
   keyMismatch: 'This does not match the recovery key. Check your saved copy.',
   showKeyAgain: 'Show the key again',
 
-  // Recovery page
   recoverYourAccount: 'Recover your account',
   chooseNewPassword: 'Choose a new password',
   saveNewRecoveryKey: 'Save your new recovery key',
@@ -98,12 +88,10 @@ export const auth = {
   recoveryFailedAdvice: 'The new recovery key and the new password are not valid. Throw the new key away.',
   startAgain: 'Start again',
 
-  // Unlocking with the password
   unlockFiles: 'Unlock your files',
   enterPasswordFor: 'Enter the password for {username}. This browser then remembers how to open your files.',
   unlock: 'Unlock',
 
-  // Reasons why the files stay locked
   keyChanged: 'The account key has changed',
   keyChangedMessage:
     'The server sent a different account key than the one this browser trusts. Your files were not opened.',

@@ -36,7 +36,7 @@ export function NewButton({ onUpload, onNewFolder, onNewSafe }: NewButtonProps) 
   }
 
   const actions: Action[] = [
-    { id: 'folder', label: t('transfers.newFolder'), icon: <NewFolderIcon />, onSelect: onNewFolder },
+    { id: 'folder', label: t('files.newFolder'), icon: <NewFolderIcon />, onSelect: onNewFolder },
     ...(onNewSafe ? [{ id: 'safe', label: t('safes.newVault'), icon: <SafeIcon />, onSelect: onNewSafe }] : []),
     { id: 'files', label: t('transfers.uploadFiles'), icon: <UploadIcon />, dividerBefore: true, onSelect: () => files.current?.click() },
     ...(canPickFolders

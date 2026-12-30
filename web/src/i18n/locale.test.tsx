@@ -11,21 +11,43 @@ import { locales } from './registry'
 import { Trans } from './Trans'
 import type { Messages } from './translate'
 
-const catalogs = { de: vi.fn<() => Promise<Messages>>(), pl: vi.fn<() => Promise<Messages>>() }
+const catalogs = {
+  de: vi.fn<() => Promise<Messages>>(),
+  pl: vi.fn<() => Promise<Messages>>(),
+  ru: vi.fn<() => Promise<Messages>>(),
+}
 
-// Two small test languages stand in for translations. The setup file loads the registry early, so a mock would not apply.
+// Test languages, since the setup file loads the registry before any mock applies.
 const shipped = { ...locales }
 Object.assign(locales, {
   de: { name: 'Deutsch', load: catalogs.de },
   pl: { name: 'Polski', load: catalogs.pl },
+  ru: { name: 'Русский', load: catalogs.ru },
 })
 
 const german: Messages = {
   ...en,
-  app: { ...en.app, navTrash: 'Papierkorb' },
-  common: { ...en.common, language: 'Sprache', settings: 'Einstellungen', unknown: 'Unbekannt', usedOf: 'Von {total} sind {used} belegt' },
+  common: {
+    ...en.common,
+    language: 'Sprache',
+    settings: 'Einstellungen',
+    trash: 'Papierkorb',
+    unknown: 'Unbekannt',
+    usedOf: 'Von {total} sind {used} belegt',
+  },
 }
 const polish: Messages = { ...en, common: { ...en.common, settings: 'Ustawienia' } }
+const russian: Messages = {
+  ...en,
+  common: {
+    ...en.common,
+    language: 'Язык',
+    settings: 'Настройки',
+    trash: 'Корзина',
+    unknown: 'Неизвестно',
+    usedOf: 'Занято {used} из {total}',
+  },
+}
 
 const browserLanguages = (...languages: string[]) =>
   vi.spyOn(navigator, 'languages', 'get').mockReturnValue(languages)
@@ -33,6 +55,7 @@ const browserLanguages = (...languages: string[]) =>
 beforeEach(() => {
   catalogs.de.mockReset().mockResolvedValue(german)
   catalogs.pl.mockReset().mockResolvedValue(polish)
+  catalogs.ru.mockReset().mockResolvedValue(russian)
 })
 
 afterEach(async () => {
@@ -125,6 +148,15 @@ describe('interface', () => {
     expect(await screen.findByRole('heading', { name: 'Einstellungen' })).toBeVisible()
     expect(screen.getByRole('link', { name: 'Papierkorb' })).toBeVisible()
     expect(screen.getByRole('combobox', { name: 'Sprache' })).toHaveTextContent('Deutsch')
+  })
+
+  it('shows non-Latin text in a Cyrillic language', async () => {
+    renderApp(paths.settings)
+    await userEvent.click(await screen.findByRole('combobox', { name: 'Language' }))
+    await userEvent.click(screen.getByRole('option', { name: 'Русский' }))
+    expect(await screen.findByRole('heading', { name: 'Настройки' })).toBeVisible()
+    expect(screen.getByRole('link', { name: 'Корзина' })).toBeVisible()
+    expect(screen.getByRole('combobox', { name: 'Язык' })).toHaveTextContent('Русский')
   })
 
   it('offers the languages before sign-in', async () => {

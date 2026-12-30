@@ -60,7 +60,6 @@ async function checkOwnVault(session: Session, wrapKey: CryptoKey): Promise<void
   }
 }
 
-/** Accepts the session of a prepared account only. */
 export async function openedFor(userId: string, username: string, session: Session): Promise<Session> {
   if (session.user.id !== userId || session.user.username !== username) refuse(session)
   await withKeyStore((store) => store.nameAccount(userId, username, true))
@@ -109,7 +108,6 @@ export async function newDeviceFor(
   }
 }
 
-/** Seals the vault key under the password and under a new recovery key. */
 export async function sealCredentials(password: string, vaultKey: VaultKey, scope: VaultScope) {
   const recoveryKey = generateRecoveryKey()
   const [passwordKeys, recoveryKeys] = await Promise.all([createPasswordKeys(password), deriveRecoveryKeys(recoveryKey)])

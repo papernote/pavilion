@@ -14,7 +14,7 @@ function setActive(count: number) {
   listeners.forEach((listener) => listener())
 }
 
-/** Unfinished uploads and downloads; separate from the queues, so pages outside the vault do not load them. */
+/** Unfinished transfers; kept apart so pages outside the vault do not load the queues. */
 export const useActiveTransfers = () => useSyncExternalStore(subscribe, () => active)
 
 export function useReportTransfers(count: number) {

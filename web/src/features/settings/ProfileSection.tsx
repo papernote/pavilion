@@ -41,7 +41,7 @@ export function ProfileSection() {
           control={<Value>{role === 'admin' ? t('settings.roleAdmin') : t('settings.roleUser')}</Value>}
         />
         <SettingRow
-          label={t('settings.storage')}
+          label={t('common.storage')}
           control={
             <Value>
               {quota === 0

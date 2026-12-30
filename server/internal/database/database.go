@@ -23,17 +23,15 @@ const (
 	maxBulk       = 8
 
 	readerPragmas = "_pragma=busy_timeout(10000)&_pragma=foreign_keys(1)&_pragma=query_only(1)"
-	// FULL keeps a deleted row from reappearing after a power loss once its objects are gone.
+	// synchronous=FULL keeps deleted rows gone after a power loss.
 	writerPragmas = "_txlock=immediate&_pragma=busy_timeout(10000)&_pragma=foreign_keys(1)&_pragma=journal_mode(WAL)&_pragma=synchronous(FULL)&_pragma=journal_size_limit(67108864)"
 	// Foreign keys stay off here because table rebuilds need it; each migration checks them before commit.
 	migratePragmas = "_txlock=immediate&_pragma=busy_timeout(10000)&_pragma=foreign_keys(0)&_pragma=synchronous(FULL)"
 	plainPragmas   = "_pragma=busy_timeout(10000)"
 )
 
-// ErrMissing means there is no database at the path, or only an empty file.
 var ErrMissing = errors.New("database does not exist or is empty")
 
-// ErrNewerSchema means the database was written by a newer server.
 var ErrNewerSchema = errors.New("database schema is newer than this server supports; install a newer version")
 
 // DB has one serialized writer connection and a pool of read-only connections.
@@ -103,7 +101,6 @@ func connect(path, params string) (*sql.DB, error) {
 	return sql.Open("sqlite", "file:"+u.EscapedPath()+"?"+params)
 }
 
-// Read returns the read-only pool.
 func (db *DB) Read() *sql.DB { return db.read }
 
 // Bulk is a separate read-only pool for long lists, so that they cannot block other reads.
@@ -122,10 +119,8 @@ func (db *DB) Write(ctx context.Context, fn func(tx *sql.Tx) error) error {
 	return tx.Commit()
 }
 
-// SchemaVersion returns the number of the last applied migration.
 func (db *DB) SchemaVersion() int { return db.version }
 
-// Ping checks that the database can still be read.
 func (db *DB) Ping(ctx context.Context) error {
 	var n int
 	return db.read.QueryRowContext(ctx, "SELECT count(*) FROM sqlite_schema").Scan(&n)

@@ -20,12 +20,12 @@ const (
 	purgeBatch    = 1000
 )
 
-// blockQuota is also written in the triggers that maintain users.used_bytes.
+// Also hard-coded in the triggers that maintain users.used_bytes.
 const blockQuota = files.ContentOverhead + files.BlockSize
 
 var errBlockNotFound = files.Errorf(files.NotFound, "block not found")
 
-// keepBlocks takes stored blocks out of expiry and fails unless every one of them was waiting for it.
+// Fails unless every block was stored and waiting to expire.
 func keepBlocks(ctx context.Context, tx *sql.Tx, safeID string, ids []string) error {
 	if len(ids) == 0 {
 		return nil
@@ -43,7 +43,7 @@ func keepBlocks(ctx context.Context, tx *sql.Tx, safeID string, ids []string) er
 	return nil
 }
 
-// dropBlocks marks blocks for purge, which happens in batches outside of the transaction.
+// Purge runs later, in batches outside the transaction.
 func dropBlocks(ctx context.Context, tx *sql.Tx, safeID string, ids []string, condition string) error {
 	if len(ids) == 0 {
 		return nil
@@ -186,7 +186,7 @@ func (s *Service) unreserve(ctx context.Context, id string) {
 	}
 }
 
-// publish moves a staged block to the object store; the caller holds the content lock and owns the row.
+// publish moves a staged block to the object store; the caller holds the content lock.
 func (s *Service) publish(ctx context.Context, id string, staged *storage.Staged, sum [sha256.Size]byte) error {
 	if s.store.HasObject(id) {
 		if same, err := s.store.Matches(id, 0, files.BlockSize, sum); err != nil || same {
@@ -215,7 +215,6 @@ func (s *Service) publish(ctx context.Context, id string, staged *storage.Staged
 	return nil
 }
 
-// OpenBlock opens a stored block of the user's safe.
 func (s *Service) OpenBlock(ctx context.Context, userID, safeID, id string) (*os.File, int64, error) {
 	return files.OpenChunk(ctx, s.store, s.log, 0, func(ctx context.Context) (files.Content, error) {
 		var found bool
@@ -231,7 +230,7 @@ func (s *Service) OpenBlock(ctx context.Context, userID, safeID, id string) (*os
 	})
 }
 
-// purge removes the matching blocks in batches, so that a large deletion does not block other writers.
+// Deletes matching blocks in batches so large deletions do not block writers.
 func (s *Service) purge(ctx context.Context, condition string, arg any) error {
 	for {
 		ids, err := s.matching(ctx, condition, arg)

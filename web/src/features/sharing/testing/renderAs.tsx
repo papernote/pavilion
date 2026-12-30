@@ -7,7 +7,6 @@ import { setVault } from '@/services/vault/session'
 import { renderUi, sessionValue, testUser } from '@/test/utils'
 import type { Account } from './fakeShareServer'
 
-/** Opens the application signed in with the keys of this account, or signed out. */
 export function renderAs(account: Account | null, path: string, role: Role = 'user') {
   setVault(account?.vault ?? null)
   const router = createMemoryRouter(routes, { initialEntries: [path] })

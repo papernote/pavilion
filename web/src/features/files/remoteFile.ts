@@ -135,7 +135,6 @@ class ContentTooLargeError extends Error {
   override name = 'ContentTooLargeError'
 }
 
-/** Collects what the reader passes on in a Blob of the given type. */
 export async function collectBlob(read: (sink: ByteSink) => Promise<unknown>, type: string, maxBytes: number): Promise<Blob> {
   let parts: Blob[] = []
   let size = 0

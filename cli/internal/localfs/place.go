@@ -57,7 +57,6 @@ type TempOptions struct {
 	Owner crypto.ID
 }
 
-// IsTempOf reports whether name is a temporary file that was written with this owner.
 func IsTempOf(owner crypto.ID, name string) bool {
 	id, ok := strings.CutPrefix(name, tempPrefix(owner))
 	id, tmp := strings.CutSuffix(id, ".tmp")
@@ -117,7 +116,7 @@ func (t *Temp) finish(modified time.Time, mode fs.FileMode) error {
 	return err
 }
 
-// tolerate ignores that a filesystem has no permissions or times to set, as on FAT and some network mounts.
+// tolerate ignores filesystems that cannot set permissions or times, such as FAT.
 func tolerate(err error) error {
 	if errors.Is(err, errors.ErrUnsupported) || errors.Is(err, fs.ErrPermission) {
 		return nil
@@ -208,7 +207,7 @@ func ModTime(ms *int64) time.Time {
 	return time.UnixMilli(*ms)
 }
 
-// Modified is the inverse of ModTime; an absurd time gives nil, because the web app rejects such metadata.
+// Modified inverts ModTime; an absurd time gives nil, which the web app rejects.
 func Modified(t time.Time) *int64 {
 	if t.Before(time.UnixMilli(minModified)) || t.After(time.UnixMilli(maxModified)) {
 		return nil

@@ -28,11 +28,11 @@ export interface VaultScope {
   vaultVersion: number
 }
 
-export interface DeviceScope extends VaultScope {
+interface DeviceScope extends VaultScope {
   deviceId: string
 }
 
-export interface ShareScope {
+interface ShareScope {
   shareId: string
   ownerId: string
   recipientId: string

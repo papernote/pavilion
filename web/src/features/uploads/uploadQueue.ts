@@ -55,7 +55,6 @@ const RESTARTS = 2
 const EMIT_DELAY = 50
 const LISTING_LIFETIME = 5000
 
-/** The readable items of a folder by name key. */
 type Listing = Map<string, ReadableItem>
 
 export type UploadStatus =
@@ -74,7 +73,6 @@ export type ConflictChoice = 'replace' | 'keep-both' | 'skip'
 
 export interface UploadItem {
   id: string
-  /** Files that were added together. */
   batch: string
   /** Null when the name of an interrupted upload is not known. */
   name: string | null
@@ -99,7 +97,7 @@ interface Batch {
   id: string
   /** Stops creating folders when the session ends or nothing is left to upload. */
   controller: AbortController
-  /** Files written by this batch and the job that wrote each, so that no job replaces the work of another. */
+  /** Files written by this batch, with the job that wrote each, so no job replaces another's work. */
   written: Map<string, string>
   parentId: string | null
   folders: Map<string, Promise<string | null>>
@@ -201,7 +199,7 @@ export class UploadQueue {
   private readonly chunkSlots = new Semaphore(uploadLimits.chunks)
   /** Names of running uploads per folder, which the server does not list yet. */
   private readonly reserved = new Map<string | null, Map<string, string>>()
-  /** Shared by files that go to the same folder, because a request per file would get slower with every file. */
+  /** Shared by files going to the same folder, to avoid a request per file. */
   private readonly listings = new Map<string | null, { time: number; items: Promise<Listing> }>()
   private store: Promise<KeyStore> | null = null
   private userId: string | null = null
@@ -326,7 +324,7 @@ export class UploadQueue {
   }
 
   private pump() {
-    // Files that continue without the page make room, so that as many as possible get that far.
+    // Background uploads do not take a slot.
     let running = this.jobs.filter((job) => job.running && !job.item.background).length
     for (const job of this.jobs) {
       if (running >= uploadLimits.files) return
@@ -806,7 +804,6 @@ export class UploadQueue {
     await store.deleteUpload(state.userId, state.contentId)
   }
 
-  /** Gives up the content ID here and on the server. */
   private async discard(job: Job) {
     const contentId = job.prepared?.state.contentId ?? job.interrupted?.state.contentId
     // An upload that stays behind expires on the server.

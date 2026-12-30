@@ -12,7 +12,7 @@ interface SidebarProps {
   onToggle: () => void
 }
 
-/** Logo, icons and avatar share one vertical axis in both states; only the width and the labels change. */
+/** Logo, icons and avatar stay on one vertical axis when collapsed. */
 export function Sidebar({ collapsed, onToggle }: SidebarProps) {
   const t = useT()
   return (

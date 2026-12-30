@@ -18,7 +18,7 @@ const (
 	spoolMemory = 1 << 20
 	// The files of all lists together may use this much, and at most a tenth of the free space.
 	maxSpoolBytes = 2 << 30
-	// Lists of public links have a budget and few queries of their own, so that visitors cannot get in the way of users.
+	// Public lists get their own budget so that visitors cannot starve users.
 	maxPublicBytes = 512 << 20
 	publicQueries  = 2
 
@@ -218,7 +218,7 @@ func (l *spooledList) store() error {
 	return nil
 }
 
-// sendDirectly lets a user with a full disk still see and delete files, at the price of a snapshot held for a short time.
+// sendDirectly lets users on a full disk still list files, at the cost of a briefly held snapshot.
 func (l *spooledList) sendDirectly() error {
 	release, ok := l.spooler.directUser.Try(l.userID)
 	if !ok {

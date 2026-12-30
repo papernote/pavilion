@@ -1,35 +1,40 @@
 import { t } from '@/i18n'
-import { ApiError } from '@/services/api/client'
+import { ApiError, type ApiErrorCode } from '@/services/api/client'
+import { describeError as describeApiError } from '@/services/auth/errors'
 import { CryptoError } from '@/services/crypto'
-import { quotaMessage } from '@/utils/quotaMessage'
 
 /** An error whose message is written for the user. */
 export class UserError extends Error {
   override name = 'UserError'
 }
 
+/** File operations word every code themselves; quota messages come from the shared mapping. */
+const fileMessages = (): Record<Exclude<ApiErrorCode, 'quota_exceeded'>, string> => {
+  const failed = t('errors.requestFailed')
+  return {
+    bad_request: failed,
+    unauthorized: failed,
+    forbidden: failed,
+    device_required: failed,
+    totp_required: failed,
+    totp_invalid: failed,
+    csrf: failed,
+    external_api_disabled: failed,
+    insufficient_scope: failed,
+    internal: failed,
+    invalid_response: failed,
+    network: navigator.onLine ? t('errors.network') : t('errors.offline'),
+    too_large: t('errors.fileTooLarge'),
+    not_found: t('errors.itemNotFound'),
+    gone: t('errors.contentGone'),
+    conflict: t('errors.itemConflict'),
+    rate_limited: t('errors.tooManyRequests'),
+  }
+}
+
 export function describeError(error: unknown): string {
   if (error instanceof UserError) return error.message
-  if (error instanceof ApiError) {
-    switch (error.code) {
-      case 'network':
-        return navigator.onLine ? t('errors.network') : t('errors.offline')
-      case 'quota_exceeded':
-        return quotaMessage(error.message)
-      case 'too_large':
-        return t('errors.fileTooLarge')
-      case 'not_found':
-        return t('errors.itemNotFound')
-      case 'gone':
-        return t('errors.contentGone')
-      case 'conflict':
-        return t('errors.itemConflict')
-      case 'rate_limited':
-        return t('errors.tooManyRequests')
-      default:
-        return t('errors.requestFailed')
-    }
-  }
+  if (error instanceof ApiError) return describeApiError(error, fileMessages())
   if (error instanceof CryptoError) return t('errors.dataCheckFailed')
   return t('errors.generic')
 }

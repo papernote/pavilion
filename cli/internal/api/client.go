@@ -187,7 +187,7 @@ type request struct {
 
 var errOversized = errors.New("the server sent an oversized response")
 
-// send retries transient failures with the same bytes; repeated tells whether an earlier try may have succeeded.
+// send retries transient failures with the same bytes; repeated means an earlier try may have succeeded.
 func (c *Client) send(ctx context.Context, r request) (body []byte, repeated bool, err error) {
 	for attempt := 1; ; attempt++ {
 		body, err = c.once(ctx, r)

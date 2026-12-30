@@ -21,7 +21,7 @@ type job struct {
 	run   func(context.Context) error
 }
 
-// startJobs runs every job at once and then at its interval; stop cancels them and waits for them to end.
+// startJobs runs jobs at once and then per interval; stop cancels them and waits.
 func startJobs(log *slog.Logger, jobs []job) (stop func()) {
 	ctx, cancel := context.WithCancel(context.Background())
 	var wg sync.WaitGroup

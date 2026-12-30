@@ -481,7 +481,6 @@ export const safeSessions = new SafeSessions()
 
 export const useSafeList = () => useSyncExternalStore(safeSessions.subscribe, safeSessions.getList)
 
-/** Null while the vault is locked. */
 export function useOpenSafe(id: string): OpenSafe | null {
   const read = useCallback(() => safeSessions.get(id), [id])
   return useSyncExternalStore(safeSessions.subscribe, read)

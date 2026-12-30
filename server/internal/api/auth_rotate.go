@@ -37,7 +37,7 @@ type rotationBody struct {
 	safes       []safeReplacementView
 }
 
-// safeReplacementView has only the hash of the previous header, because all safes together must fit into rotationValueLimit.
+// Holds only the previous hash so that all safes together fit into rotationValueLimit.
 type safeReplacementView struct {
 	ID           string `json:"id"`
 	PreviousHash Bytes  `json:"previous_sha256"`
@@ -152,7 +152,7 @@ func (m *memoryBudget) give(n int64) { m.used.Add(-n) }
 
 var errValueTooLarge = errors.New("a value is too large")
 
-// pacedReader cuts off a sender below the minimum speed and a value that would not fit into rotationValueLimit.
+// Cuts off senders below the minimum speed and values above the limit.
 type pacedReader struct {
 	body    io.Reader
 	control *http.ResponseController
@@ -166,7 +166,6 @@ func (p *pacedReader) Read(b []byte) (int, error) {
 		return 0, errValueTooLarge
 	}
 	due := rotationGrace + time.Duration(p.total)*time.Second/rotationMinSpeed
-	// Only test recorders lack deadlines, and they need none.
 	p.control.SetReadDeadline(p.start.Add(min(due, rotationTimeout)))
 	n, err := p.body.Read(b[:min(int64(len(b)), p.allowed-p.total)])
 	p.total += int64(n)
@@ -200,7 +199,6 @@ func (r *rotationReader) expect(kind jsontext.Kind) error {
 	return nil
 }
 
-// fields reads everything before the nodes.
 func (r *rotationReader) fields(b *rotationBody) error {
 	fields := map[string]any{
 		"current_auth_key": &b.currentAuthKey, "from_version": &b.fromVersion, "device_envelope": &b.deviceEnvelope, "kdf": &b.kdf,
@@ -233,7 +231,6 @@ func (r *rotationReader) fields(b *rotationBody) error {
 	}
 }
 
-// nodes reads the list and the end of the body.
 func (r *rotationReader) nodes(into *devices.NodeKeys) error {
 	if err := r.expect('['); err != nil {
 		return err

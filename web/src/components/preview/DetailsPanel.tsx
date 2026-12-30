@@ -86,10 +86,10 @@ interface DetailsPanelProps {
 }
 
 function factsOf(t: Translate, item: FileItem, location: string | undefined): [string, string][] {
-  const facts: [string, string][] = [[t('preview.type'), fileType(item).label]]
-  if (item.size !== null) facts.push([t('preview.size'), formatBytes(item.size)])
+  const facts: [string, string][] = [[t('files.columnType'), fileType(item).label]]
+  if (item.size !== null) facts.push([t('files.columnSize'), formatBytes(item.size)])
   facts.push(
-    [t('preview.modified'), formatDateTime(item.modified)],
+    [t('files.columnModified'), formatDateTime(item.modified)],
     [t('preview.added'), formatDateTime(item.node.created_at)],
   )
   if (item.node.trashed_at !== null) facts.push([t('preview.deleted'), formatDateTime(item.node.trashed_at)])
@@ -101,7 +101,7 @@ export function DetailsPanel({ item, location, isTrash, showPreview, onOpen, onC
   const t = useT()
   const file = item?.readable ? remoteFile(item) : null
   return (
-    <RightPanel open={item !== null} onClose={onClose} title={item?.label ?? t('preview.details')}>
+    <RightPanel open={item !== null} onClose={onClose} title={item?.label ?? t('files.details')}>
       {item && (
         <Box sx={{ display: 'grid', gap: 2.5, gridTemplateColumns: 'minmax(0, 1fr)' }}>
           {file && item.readable && showPreview ? (

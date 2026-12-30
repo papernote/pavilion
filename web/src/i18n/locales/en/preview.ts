@@ -1,10 +1,5 @@
 export const preview = {
-  // Details panel
-  details: 'Details',
   description: 'Description',
-  type: 'Type',
-  size: 'Size',
-  modified: 'Modified',
   added: 'Added',
   deleted: 'Deleted',
   location: 'Location',
@@ -12,7 +7,6 @@ export const preview = {
     'This item could not be decrypted. Its data may be damaged or was encrypted with a key this account does not have. Other items are not affected.',
   unsupported: 'This item was saved by a newer version of Pavilion. Update Pavilion to open it.',
 
-  // Preview
   loading: 'Loading preview',
   failed: 'Preview failed',
   none: 'No preview',
@@ -23,7 +17,6 @@ export const preview = {
   contentOf: 'Content of {name}',
   truncated: 'Only the beginning of this file is shown. Download it to see everything.',
 
-  // PDF
   openingPdf: 'Opening PDF',
   pdfLocked: 'This PDF is protected with a password. Download it to open it.',
   pdfFailed: 'This PDF could not be displayed.',

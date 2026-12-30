@@ -29,7 +29,7 @@ import (
 	"pavilion/server/internal/storage"
 )
 
-// adminEnv replaces session login with the principal in as, so that these tests cover only administration.
+// adminEnv replaces session login with the principal in as, so tests cover only administration.
 type adminEnv struct {
 	t       *testing.T
 	db      *database.DB
@@ -76,7 +76,6 @@ func newAdminEnv(t *testing.T) *adminEnv {
 	return e
 }
 
-// signIn opens a session of the user on a registered browser.
 func (e *adminEnv) signIn(n int) identity.Principal {
 	e.t.Helper()
 	session := fmt.Sprintf("s%d", n)

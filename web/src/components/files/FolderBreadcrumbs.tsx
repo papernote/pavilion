@@ -14,7 +14,6 @@ export interface Crumb {
 interface FolderBreadcrumbsProps {
   path: readonly Crumb[]
   rootLabel?: string
-  /** Without it the entries link to the folder pages. */
   onOpen?: (id: string | null) => void
 }
 
@@ -24,7 +23,7 @@ const ellipsis = { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'no
 export function FolderBreadcrumbs({ path, rootLabel, onOpen }: FolderBreadcrumbsProps) {
   const t = useT()
   const isMobile = useIsMobile()
-  const entries: { id: string | null; label: string }[] = [{ id: null, label: rootLabel ?? t('files.myFiles') }, ...path]
+  const entries: { id: string | null; label: string }[] = [{ id: null, label: rootLabel ?? t('common.myFiles') }, ...path]
   return (
     <Breadcrumbs
       aria-label={t('files.folderPath')}

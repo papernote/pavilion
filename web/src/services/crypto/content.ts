@@ -186,7 +186,7 @@ export interface ContentSink {
   abort(reason: unknown): void | Promise<void>
 }
 
-export type ChunkSource = (index: number, signal?: AbortSignal) => Promise<Bytes>
+type ChunkSource = (index: number, signal?: AbortSignal) => Promise<Bytes>
 
 export async function decryptContent(
   key: ContentKey,

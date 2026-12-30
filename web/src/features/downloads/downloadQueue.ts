@@ -161,7 +161,6 @@ export class DownloadQueue {
     return skipped
   }
 
-  /** Call it directly in a click handler; returns how many unreadable items were left out. */
   async startZip(items: readonly FileItem[]): Promise<number> {
     return this.startZipOf(await Promise.all((await withoutNested(items)).map((item) => loadTree(item))))
   }

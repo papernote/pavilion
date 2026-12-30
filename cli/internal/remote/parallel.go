@@ -8,7 +8,7 @@ import (
 const (
 	uploadWorkers  = 4
 	downloadWindow = 3
-	// maxInFlight limits the chunks held at once, so files with very large chunks are sent one at a time.
+	// maxInFlight caps chunks held at once, so huge chunks are sent one at a time.
 	maxInFlight = 16 << 20
 )
 
@@ -22,7 +22,7 @@ type fetched struct {
 	err    error
 }
 
-// readAhead fetches records before they are needed; next returns them in order and must not be called concurrently.
+// readAhead fetches records early; next must not be called concurrently.
 type readAhead struct {
 	ctx     context.Context
 	cancel  context.CancelFunc

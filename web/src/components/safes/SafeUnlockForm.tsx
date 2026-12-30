@@ -51,7 +51,7 @@ export function SafeUnlockForm({ safeId }: { safeId: string }) {
         onValueChange={setPassword}
       />
       <Button type="submit" variant="contained" loading={busy} disabled={!password}>
-        {t('safes.unlock')}
+        {t('auth.unlock')}
       </Button>
     </Stack>
   )

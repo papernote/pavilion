@@ -19,8 +19,7 @@ import (
 
 const (
 	// maxSafes keeps all headers of a user within one value of a key rotation.
-	maxSafes = 20
-	// maxTransfers bounds the block uploads of one user at the same time.
+	maxSafes     = 20
 	maxTransfers = 8
 )
 
@@ -141,7 +140,7 @@ func (s *Service) Create(ctx context.Context, actor files.Actor, n New) (Safe, e
 	return out, err
 }
 
-// ReplaceHeader fails when another device changed the header first, so that no old password comes back.
+// ReplaceHeader fails when another device changed the header first, so no old password returns.
 func (s *Service) ReplaceHeader(ctx context.Context, p identity.Principal, id string, previous, header []byte) error {
 	return files.Write(ctx, s.db, p, func(tx *sql.Tx) error {
 		f, err := load(ctx, tx, p.UserID, id)
@@ -159,7 +158,7 @@ func (s *Service) ReplaceHeader(ctx context.Context, p identity.Principal, id st
 	})
 }
 
-// IndexChange replaces the index of a revision; the new index refers to the blocks in Add and no longer to those in Remove.
+// Add and Remove list the block IDs that the new index gains and drops.
 type IndexChange struct {
 	Revision int64
 	Index    []byte
@@ -205,7 +204,7 @@ func (s *Service) SaveIndex(ctx context.Context, p identity.Principal, id string
 	return c.Revision + 1, nil
 }
 
-// Delete hides a safe at once and then removes its blocks, which Purge finishes after an interruption.
+// Hides the safe at once; Purge finishes removing its blocks after an interruption.
 func (s *Service) Delete(ctx context.Context, actor files.Actor, id string) error {
 	if err := files.Write(ctx, s.db, actor.Principal, func(tx *sql.Tx) error {
 		if _, err := load(ctx, tx, actor.UserID, id); err != nil {

@@ -35,7 +35,6 @@ type Device struct {
 	LastIP     string
 }
 
-// Matches reports whether a repeated registration describes the same device.
 func (d Device) Matches(name, kind string, publicKey, envelope []byte) bool {
 	return d.Name == name && d.Kind == kind && bytes.Equal(d.PublicKey, publicKey) && bytes.Equal(d.Envelope, envelope)
 }
@@ -51,7 +50,7 @@ func scan(row interface{ Scan(...any) error }) (Device, error) {
 	return d, err
 }
 
-// Get returns a device of the user; devices of others are ErrNotFound.
+// Get returns ErrNotFound for devices of other users.
 func Get(ctx context.Context, q users.Querier, userID, id string) (Device, error) {
 	return scan(q.QueryRowContext(ctx, `SELECT `+columns+` FROM devices WHERE id = ? AND user_id = ?`, id, userID))
 }
@@ -84,7 +83,7 @@ type NewDevice struct {
 	Envelope   []byte
 }
 
-// Register adds a device and fails with ErrExists for any used ID, so a retry must prove ownership first.
+// Register fails with ErrExists for a used ID, so a retry must prove ownership first.
 func Register(ctx context.Context, tx *sql.Tx, n NewDevice) (Device, error) {
 	var exists bool
 	if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM devices WHERE id = ?)`, n.ID).Scan(&exists); err != nil {
@@ -108,7 +107,6 @@ func record(ctx context.Context, tx *sql.Tx, userID, kind, ip, detail string) er
 	return admin.RecordTx(ctx, tx, admin.Event{UserID: userID, Type: kind, IP: ip, Detail: detail})
 }
 
-// SetSecret replaces the stored hash of the device cookie secret.
 func SetSecret(ctx context.Context, tx *sql.Tx, id string, hash []byte) error {
 	_, err := tx.ExecContext(ctx, `UPDATE devices SET secret_hash = ? WHERE id = ?`, hash, id)
 	return err
@@ -125,7 +123,6 @@ func Remove(ctx context.Context, tx *sql.Tx, userID, id, ip string) error {
 	return record(ctx, tx, userID, "device_removed", ip, id)
 }
 
-// RemoveAll deletes every device of the user.
 func RemoveAll(ctx context.Context, tx *sql.Tx, userID string) error {
 	_, err := tx.ExecContext(ctx, `DELETE FROM devices WHERE user_id = ?`, userID)
 	return err

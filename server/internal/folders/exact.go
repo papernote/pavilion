@@ -15,8 +15,7 @@ type Version struct {
 	Revision int64
 }
 
-// DeleteExact permanently removes unchanged nodes outside of the trash, and returns the IDs that no longer exist, so it can be repeated.
-// A folder only goes when nothing is left in it, so list what is below it first.
+// Deletes unchanged nodes outside the trash; a folder goes only once empty, so list children first.
 func (s *Service) DeleteExact(ctx context.Context, actor files.Actor, nodes []Version) (gone []string, err error) {
 	ctx = context.WithoutCancel(ctx)
 	var contents []string

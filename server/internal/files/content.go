@@ -20,7 +20,6 @@ const (
 	recordOverhead = 12 + 16
 )
 
-// Layout describes how a content is split into encrypted records.
 type Layout struct {
 	EncryptedSize int64
 	ChunkSize     int64
@@ -50,7 +49,6 @@ func (l Layout) lastRecord() int64 {
 	return l.EncryptedSize - (l.ChunkCount-1)*(l.ChunkSize+recordOverhead)
 }
 
-// RecordSize returns the exact record length for index, or false when the index is out of range.
 func (l Layout) RecordSize(index int64) (int64, bool) {
 	if index < 0 || index >= l.ChunkCount {
 		return 0, false
@@ -61,7 +59,6 @@ func (l Layout) RecordSize(index int64) (int64, bool) {
 	return l.ChunkSize + recordOverhead, true
 }
 
-// RecordSizes returns the lengths of all records in order.
 func (l Layout) RecordSizes() []int64 {
 	sizes := make([]int64, l.ChunkCount)
 	for i := range sizes {
@@ -70,7 +67,6 @@ func (l Layout) RecordSizes() []int64 {
 	return sizes
 }
 
-// PlaintextSize returns the size of the file before encryption.
 func (l Layout) PlaintextSize() int64 {
 	return l.EncryptedSize - l.ChunkCount*recordOverhead
 }
@@ -78,7 +74,6 @@ func (l Layout) PlaintextSize() int64 {
 // BlockSize is the length of every block of a safe, which holds 1 MiB of plaintext.
 const BlockSize = 1<<20 + recordOverhead
 
-// BlockLayout describes a block of a safe as an object with one record.
 var BlockLayout = Layout{EncryptedSize: BlockSize, ChunkSize: 1 << 20, ChunkCount: 1}
 
 type Content struct {
@@ -88,7 +83,6 @@ type Content struct {
 	ManifestEnvelope []byte
 }
 
-// OpenChunk opens a record of the content that lookup authorizes.
 func OpenChunk(ctx context.Context, store *storage.Store, log *slog.Logger, index int64, lookup func(context.Context) (Content, error)) (*os.File, int64, error) {
 	c, err := lookup(ctx)
 	if err != nil {
@@ -100,7 +94,7 @@ func OpenChunk(ctx context.Context, store *storage.Store, log *slog.Logger, inde
 	}
 	f, size, err := store.OpenChunk(c.ID, int(index))
 	if errors.Is(err, storage.ErrNotFound) {
-		// The content may have been replaced since the lookup, which is not a storage failure.
+		// Replacement since the lookup is not a storage failure.
 		if _, err := lookup(ctx); err != nil {
 			return nil, 0, err
 		}

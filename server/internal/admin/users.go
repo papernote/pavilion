@@ -25,12 +25,10 @@ type UserPatch struct {
 	Role       *string `json:"role"`
 }
 
-// ValidName checks a display name of a token or device.
 func ValidName(s string) bool {
 	return s != "" && utf8.ValidString(s) && utf8.RuneCountInString(s) <= 100 && !strings.ContainsFunc(s, func(r rune) bool { return !unicode.IsPrint(r) })
 }
 
-// UpdateUser applies the patch; disabling also ends the user's sessions.
 func UpdateUser(ctx context.Context, db *database.DB, id string, p UserPatch, actor identity.Principal, ip string) error {
 	if p.Role != nil && *p.Role != "admin" && *p.Role != "user" {
 		return InputError("role must be admin or user")

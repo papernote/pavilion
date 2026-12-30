@@ -33,7 +33,6 @@ export function expiryTime({ choice, date }: Expiry, now = Date.now()): number |
   return now + Number(choice) * DAY
 }
 
-/** Returns why the expiry cannot be used, or null. */
 export function expiryProblem(expiry: Expiry, maxDays = 0, now = Date.now()): string | null {
   if (expiry.choice !== 'date') return null
   const time = expiryTime(expiry, now)

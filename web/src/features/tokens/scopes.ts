@@ -4,7 +4,7 @@ import type { TokenScope } from '@/services/api/types'
 export const SCOPES: { scope: TokenScope; label: PlainMessageKey; description: PlainMessageKey }[] = [
   { scope: 'files:read', label: 'tokens.readFiles', description: 'tokens.readFilesHelp' },
   { scope: 'files:write', label: 'tokens.writeFiles', description: 'tokens.writeFilesHelp' },
-  { scope: 'files:delete', label: 'tokens.deleteFiles', description: 'tokens.deleteFilesHelp' },
+  { scope: 'files:delete', label: 'common.delete', description: 'tokens.deleteFilesHelp' },
   { scope: 'folders:write', label: 'tokens.writeFolders', description: 'tokens.writeFoldersHelp' },
   { scope: 'shares:read', label: 'tokens.readShares', description: 'tokens.readSharesHelp' },
   { scope: 'shares:write', label: 'tokens.writeShares', description: 'tokens.writeSharesHelp' },

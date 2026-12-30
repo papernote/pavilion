@@ -12,7 +12,7 @@ export function TouchSwitch({ label, checked, onChange }: TouchSwitchProps) {
       checked={checked}
       onChange={(_event, next) => onChange(next)}
       slotProps={{ input: { 'aria-label': label } }}
-      // Grows the touch target to 44px, with enough room around it for the whole hover circle.
+      // Grows the touch target to 44px.
       sx={{ width: 64, height: 44, p: '15px', '& .MuiSwitch-switchBase': { p: '12px' } }}
     />
   )

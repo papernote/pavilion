@@ -12,7 +12,6 @@ import { SafeFolderPicker } from './SafeFolderPicker'
 interface MoveInSafeDialogProps {
   safe: OpenSafe
   items: readonly FileItem[]
-  /** The folder that is shown first. */
   startId: string | null
   onClose: () => void
 }

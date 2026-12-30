@@ -18,8 +18,8 @@ const (
 	// TOTPSecretLen is the length that RFC 4226 recommends.
 	TOTPSecretLen = 20
 
-	totpPeriod = 30 // seconds
-	totpDrift  = 1  // accepted steps before and after the current one
+	totpPeriod = 30
+	totpDrift  = 1 // accepted steps before and after the current one
 )
 
 var (
@@ -38,7 +38,6 @@ func totpCode(secret []byte, step int64) string {
 	return fmt.Sprintf("%06d", (binary.BigEndian.Uint32(sum[offset:])&0x7fffffff)%1_000_000)
 }
 
-// matchTOTP returns the time step that the code belongs to.
 func matchTOTP(secret []byte, code string, now time.Time) (step int64, ok bool) {
 	current := now.Unix() / totpPeriod
 	for candidate := current - totpDrift; candidate <= current+totpDrift; candidate++ {
@@ -79,7 +78,7 @@ func (s *Service) TOTPEnabled(ctx context.Context, userID string) (enabled bool,
 	return enabled, err
 }
 
-// EnableTOTP needs a code of the new secret, so that nobody is locked out by an app that was not set up.
+// Needs a code from the new secret, so an unconfigured app cannot lock the user out.
 func (s *Service) EnableTOTP(ctx context.Context, p identity.Principal, authKey, secret []byte, code, ip string) error {
 	proof, err := s.ProvePassword(ctx, p, authKey, ip)
 	if err != nil {

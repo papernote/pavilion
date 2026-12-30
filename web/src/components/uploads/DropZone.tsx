@@ -16,7 +16,6 @@ const DRAG_TIMEOUT = 1000
 
 const hasFiles = (event: DragEvent) => event.dataTransfer?.types.includes('Files') ?? false
 
-/** Accepts files anywhere in the window. */
 export function DropZone() {
   const t = useT()
   const notify = useNotify()

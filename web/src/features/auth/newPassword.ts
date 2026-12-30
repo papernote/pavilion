@@ -29,7 +29,6 @@ export function useNewPassword() {
     mismatch: showProblems && !problem && mismatch,
     // eslint-disable-next-line no-control-regex
     unusual: /[^\x00-\x7f]/.test(password),
-    /** Shows the problems and returns whether the password can be used. */
     validate: () => {
       setShowProblems(true)
       return !problem && !mismatch

@@ -151,7 +151,7 @@ func TestRestoreKeepsPairing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Afterwards the file gets new content, which deletes the old one, and another file is uploaded.
+	// Later changes that the restore must not undo.
 	i.exec(t, append(addContent(contentC), `INSERT INTO contents VALUES ('`+contentB+`', 'u', 29, 65536, 1, 0)`,
 		`UPDATE nodes SET content_id = '`+contentB+`' WHERE id = 'n`+contentA+`'`, `DELETE FROM contents WHERE id = '`+contentA+`'`)...)
 	os.RemoveAll(i.object(t, contentA))
@@ -172,7 +172,6 @@ func TestRestoreKeepsPairing(t *testing.T) {
 		}
 	}
 
-	// A new machine gets the same objects and the same backup.
 	next := newInstance(t)
 	if _, err := next.run(t, "cert"); err != nil {
 		t.Fatal(err)

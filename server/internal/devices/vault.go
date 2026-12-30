@@ -16,14 +16,14 @@ type SafeHeader struct {
 	Header []byte
 }
 
-// SafeReplacement is a header sealed again, with the SHA-256 of the one that it was made from.
+// SafeReplacement is a re-sealed header with the SHA-256 of the one it replaces.
 type SafeReplacement struct {
 	ID           string
 	PreviousHash []byte
 	Header       []byte
 }
 
-// VaultKeys passes the vault version with the headers of all safes, and then every node key of one consistent snapshot; an envelope is only valid during its call.
+// VaultKeys reads safe headers and node keys in one snapshot; envelopes are valid only during the call.
 func VaultKeys(ctx context.Context, db *database.DB, userID string, begin func(version int64, safes []SafeHeader) error, each func(id string, envelope []byte) error) error {
 	tx, err := db.Bulk().BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
@@ -41,7 +41,6 @@ func VaultKeys(ctx context.Context, db *database.DB, userID string, begin func(v
 	if err := begin(version, safes); err != nil {
 		return err
 	}
-	// Unordered, because sorting every envelope would fill the space for temporary files.
 	rows, err := tx.QueryContext(ctx, `SELECT id, key_envelope FROM nodes WHERE user_id = ?`, userID)
 	if err != nil {
 		return err
@@ -77,7 +76,7 @@ func safeHeaders(ctx context.Context, tx *sql.Tx, userID string) ([]SafeHeader, 
 	return out, rows.Err()
 }
 
-// replaceSafeHeaders fails when a header changed since the client read it, so that no old password comes back.
+// replaceSafeHeaders fails when a header changed since the client read it, so no old password returns.
 func replaceSafeHeaders(ctx context.Context, tx *sql.Tx, userID string, headers []SafeReplacement) error {
 	current, err := safeHeaders(ctx, tx, userID)
 	if err != nil {
@@ -103,7 +102,6 @@ func replaceSafeHeaders(ctx context.Context, tx *sql.Tx, userID string, headers 
 	return nil
 }
 
-// CountNodes returns how many node keys a rotation must replace.
 func CountNodes(ctx context.Context, q users.Querier, userID string) (n int, err error) {
 	err = q.QueryRowContext(ctx, `SELECT count(*) FROM nodes WHERE user_id = ?`, userID).Scan(&n)
 	return n, err
@@ -123,7 +121,7 @@ type Rotation struct {
 	IP             string
 }
 
-// Rotate replaces everything sealed under the vault key and removes every device, session and API token but the calling ones.
+// Rotate re-seals all vault-keyed data and ends other devices, sessions and API tokens.
 func Rotate(ctx context.Context, tx *sql.Tx, r Rotation) error {
 	if err := users.CheckVersion(ctx, tx, r.UserID, r.FromVersion); err != nil {
 		return err
@@ -165,7 +163,7 @@ func Rotate(ctx context.Context, tx *sql.Tx, r Rotation) error {
 		r.AccountPrivate, r.UserID); err != nil {
 		return err
 	}
-	// Foreign keys end the sessions and API tokens of the removed devices, but not those without a device.
+	// Foreign keys end the sessions and tokens of removed devices, not tokens without a device.
 	if _, err := tx.ExecContext(ctx, `DELETE FROM devices WHERE user_id = ? AND id <> ?`, r.UserID, r.DeviceID); err != nil {
 		return err
 	}

@@ -2,7 +2,6 @@ import { toStoredName } from '@/features/files/names'
 
 interface CollectedFile {
   file: File
-  /** Names of the folders above the file, relative to the upload target. */
   path: string[]
 }
 
@@ -10,7 +9,6 @@ export interface Collected {
   files: CollectedFile[]
   /** Folders without files, which would otherwise be lost. */
   folders: string[][]
-  /** Local files and folders the browser could not read. */
   unreadable: number
 }
 

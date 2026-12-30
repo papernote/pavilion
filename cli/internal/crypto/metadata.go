@@ -15,7 +15,7 @@ const (
 	MaxNameLength = 255
 )
 
-// Metadata is decrypted node metadata; nil fields are absent and unknown fields survive a rewrite.
+// Metadata is decrypted node metadata; unknown fields survive a rewrite.
 type Metadata struct {
 	Name        string
 	Mime        *string
@@ -32,7 +32,7 @@ func NewFileMetadata(name, mime string, size, modified int64, description string
 
 func NewFolderMetadata(name string) *Metadata { return &Metadata{Name: name} }
 
-// DecodeMetadata treats its input as untrusted; the name still needs CheckDiskName before disk use.
+// DecodeMetadata input is untrusted; the name still needs CheckDiskName before disk use.
 func DecodeMetadata(plaintext []byte) (*Metadata, error) {
 	if !utf8.Valid(plaintext) {
 		return nil, fmt.Errorf("%w: metadata is not valid UTF-8", ErrMalformed)
@@ -173,7 +173,6 @@ func OpenMetadata(nodeKey Key, nodeID ID, envelope []byte) (*Metadata, error) {
 	return DecodeMetadata(plaintext)
 }
 
-// CheckDiskName must pass before a decrypted name is used as a path component.
 func CheckDiskName(name string) error {
 	if name == "" || name == "." || name == ".." || strings.ContainsAny(name, "/\\\x00") {
 		return ErrUnsafeName

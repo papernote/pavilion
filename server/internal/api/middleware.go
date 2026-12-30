@@ -46,7 +46,6 @@ func ClientIP(r *http.Request) string {
 	return ap.Addr().Unmap().WithZone("").String()
 }
 
-// StatusWriter records the response status for logging middleware.
 type StatusWriter struct {
 	http.ResponseWriter
 	status int

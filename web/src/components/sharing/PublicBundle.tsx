@@ -13,7 +13,6 @@ import { formatBytes } from '@/utils/formatBytes'
 import { DownloadStatus } from './DownloadStatus'
 import { SharedBrowser } from './SharedBrowser'
 
-/** The page of a public link to a folder or to several items. */
 export function PublicBundle({ entries, expiresAt }: { entries: readonly SharedEntry[]; expiresAt: Timestamp | null }) {
   const t = useT()
   const { state, start, cancel } = useDirectDownload()

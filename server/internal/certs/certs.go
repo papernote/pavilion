@@ -81,7 +81,7 @@ func (r *Reloader) Watch(ctx context.Context, interval time.Duration) {
 		if err != nil || stamps == r.seen {
 			continue
 		}
-		// A failed pair is tried again every time, because fixed permissions do not change the stamps.
+		// Failed pairs are retried each time, since fixed permissions keep the stamps.
 		if err := r.load(); err != nil {
 			if stamps != failed {
 				r.log.Warn("certificate reload failed, keeping the previous one", "error", err)
@@ -103,7 +103,6 @@ func (r *Reloader) TLSConfig() *tls.Config {
 	}
 }
 
-// NotAfter returns when the current certificate expires.
 func (r *Reloader) NotAfter() time.Time { return r.current.Load().Leaf.NotAfter }
 
 // GenerateSelfSigned writes a test certificate for hosts and never overwrites existing files.

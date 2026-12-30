@@ -75,7 +75,7 @@ func openAccount(c *store.Credentials, vault crypto.Key, envelope []byte) (crypt
 	return private, nil
 }
 
-// Enrol opens the vault with the password and registers this device with the vault key sealed to it.
+// Enrol registers this device by sealing the vault key to it.
 func Enrol(ctx context.Context, client *api.Client, dir *store.Dir, c *store.Credentials, kdf api.KDF, password string) error {
 	if kdf.Alg != "argon2id" {
 		return fmt.Errorf("%w: unknown algorithm", crypto.ErrPasswordParams)

@@ -9,7 +9,7 @@ import (
 	"pavilion/cli/internal/crypto"
 )
 
-// valueReader limits the whole body and, between two resets of value, the size of one JSON value.
+// valueReader caps the whole body and each JSON value between resets.
 type valueReader struct {
 	r           io.Reader
 	total       int64

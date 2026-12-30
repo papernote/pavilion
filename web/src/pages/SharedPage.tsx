@@ -13,7 +13,7 @@ export function Component() {
   return (
     <>
       <PageHeader
-        title={t('sharing.shared')}
+        title={t('common.shared')}
         actions={
           <SegmentedTabs
             name="shared"

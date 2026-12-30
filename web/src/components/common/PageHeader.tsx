@@ -8,7 +8,6 @@ interface PageHeaderProps {
   /** Replaces the title in the browser history, which must not contain decrypted names. */
   documentTitle?: string
   description?: ReactNode
-  /** Rendered above the title, for example folder breadcrumbs. */
   breadcrumbs?: ReactNode
   actions?: ReactNode
 }

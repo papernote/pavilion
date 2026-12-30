@@ -25,7 +25,6 @@ const (
 	hashWait    = 10 * time.Second
 )
 
-// ErrBusy means too many logins are being checked at once.
 var ErrBusy = errors.New("too many logins at once")
 
 var errMalformedHash = errors.New("stored password hash is malformed")

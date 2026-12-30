@@ -17,7 +17,7 @@ export function Component() {
         description={t('app.pageNotFoundDescription')}
         action={
           <Button component={Link} to="/" variant="outlined" color="inherit">
-            {t('app.goToFiles')}
+            {t('common.goToMyFiles')}
           </Button>
         }
       />

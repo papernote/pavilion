@@ -46,7 +46,6 @@ func (i *Invites) Create(ctx context.Context, creator identity.Principal, expire
 	return inv, code, err
 }
 
-// List names the creating and registered users by username.
 func (i *Invites) List(ctx context.Context) ([]Invite, error) {
 	rows, err := i.db.Read().QueryContext(ctx, `SELECT i.id, c.username, i.created_at, i.expires_at, u.username
 		FROM invites i JOIN users c ON c.id = i.created_by LEFT JOIN users u ON u.id = i.used_by

@@ -1,5 +1,4 @@
 export const tokens = {
-  // List
   title: 'API tokens',
   help: 'Tokens let the command line client and your own programs use your account.',
   empty: 'You have no API tokens.',
@@ -17,11 +16,8 @@ export const tokens = {
   noDevice: 'No device connected.',
   boundToDevice: 'Bound to a device.',
 
-  // Create
   createTitle: 'Create an API token',
-  name: 'Name',
   nameHelp: 'For example the computer that will use it.',
-  nameMissing: 'Enter a name.',
   permissions: 'Permissions',
   permissionsHelp: 'Choose only what the program needs.',
   permissionsMissing: 'Choose at least one permission.',
@@ -29,12 +25,10 @@ export const tokens = {
   secretLabel: 'API token',
   secretHelp: 'Copy the token now, it cannot be shown again. Keep it like a password.',
 
-  // Permissions
   readFiles: 'Read files',
   readFilesHelp: 'List folders and download files.',
   writeFiles: 'Write files',
   writeFilesHelp: 'Upload, replace, rename, move and copy files.',
-  deleteFiles: 'Delete',
   deleteFilesHelp: 'Move files and folders to the trash, restore them and delete them for good.',
   writeFolders: 'Write folders',
   writeFoldersHelp: 'Create, rename and move folders.',
@@ -43,9 +37,6 @@ export const tokens = {
   writeShares: 'Write shares',
   writeSharesHelp: 'Look up users, share files and revoke shares.',
 
-  // Revoke
-  revoke: 'Revoke',
-  revokeItem: 'Revoke {name}',
   revokeToken: 'Revoke token',
   revokeTitle: 'Revoke “{name}”?',
   revokeText: 'Programs that use this token stop working at once. Files they already downloaded stay where they are.',
@@ -55,7 +46,6 @@ export const tokens = {
   revokeOtherDeviceText:
     'The command line device of this token is removed, but it may still hold the vault key. If it was lost or stolen, its owner should replace the vault key afterwards.',
 
-  // Command line client
   cliClient: 'Command line client',
   cliConnect: 'Connect a computer',
   /** {command} is the command to type. */

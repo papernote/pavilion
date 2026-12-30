@@ -304,7 +304,7 @@ func (s *Session) sendChunks(ctx context.Context, f *os.File, j *journal, u *upl
 	return crypto.NewManifest(uint64(h.SourceSize), h.ChunkSize, hashes)
 }
 
-// sendChunk encrypts one chunk with a fresh nonce and returns the hash of the record that the server accepted.
+// sendChunk encrypts a chunk under a fresh nonce and returns the hash the server accepted.
 func (s *Session) sendChunk(ctx context.Context, f *os.File, u *upload, index uint32, buf []byte) (crypto.Hash, error) {
 	h := u.header
 	offset := int64(index) * int64(h.ChunkSize)

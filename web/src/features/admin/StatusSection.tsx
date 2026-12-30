@@ -75,7 +75,7 @@ export function StatusSection() {
         <Fact label={t('admin.databaseSchema')} value={status.schema_version} />
         <Fact label={t('admin.tlsValidUntil')} value={tls === null ? t('admin.tlsNotUsed') : formatDateTime(tls)} />
       </SectionCard>
-      <SectionCard title={t('admin.storage')} description={t('admin.storageHelp')}>
+      <SectionCard title={t('common.storage')} description={t('admin.storageHelp')}>
         <Fact label={t('admin.users')} value={status.users.toLocaleString(currentLanguage())} />
         <Fact label={t('admin.filesAndFolders')} value={status.nodes.toLocaleString(currentLanguage())} />
         <Fact label={t('admin.encryptedData')} value={formatBytes(status.stored_bytes)} />
@@ -84,7 +84,7 @@ export function StatusSection() {
           value={
             total > 0
               ? t('admin.freeOf', { free: formatBytes(free), total: formatBytes(total) })
-              : t('admin.freeUnknown')
+              : t('common.unknown')
           }
         >
           {total > 0 && (

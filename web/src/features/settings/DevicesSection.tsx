@@ -17,7 +17,7 @@ import type { AccountSession, Device } from '@/services/api/types'
 import { removeDevice } from '@/services/auth/devices'
 import { describeError } from '@/services/auth/errors'
 import { cleanText } from '@/utils/foreignText'
-import { formatDateTime } from '@/utils/formatTime'
+import { formatDateTime } from '@/utils/formatDate'
 import { describeUserAgent } from '@/utils/userAgent'
 import { ResourceList } from './ResourceList'
 

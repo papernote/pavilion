@@ -6,7 +6,6 @@ import type { FileItem } from '@/features/files/item'
 import { useT } from '@/i18n'
 import { canShare } from './collectItems'
 
-/** Adds the Share action to the file manager and shows its dialog. */
 export function ShareLayer({ children }: { children: ReactNode }) {
   const t = useT()
   const [items, setItems] = useState<readonly FileItem[] | null>(null)

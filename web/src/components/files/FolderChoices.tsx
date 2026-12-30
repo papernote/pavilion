@@ -15,7 +15,6 @@ export interface FolderChoice extends Crumb {
 
 interface FolderChoicesProps {
   folders: readonly FolderChoice[]
-  /** These folders cannot be opened. */
   blocked: ReadonlySet<string>
   disabled: boolean
   onOpen: (folder: FolderChoice) => void

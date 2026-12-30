@@ -17,7 +17,7 @@ const SECTIONS = [
   { id: 'status', label: 'admin.status', Section: StatusSection },
   { id: 'users', label: 'admin.users', Section: UsersSection },
   { id: 'invites', label: 'admin.invites', Section: InvitesSection },
-  { id: 'settings', label: 'admin.settings', Section: SettingsSection },
+  { id: 'settings', label: 'common.settings', Section: SettingsSection },
   { id: 'api', label: 'admin.externalApi', Section: ApiSection },
   { id: 'events', label: 'admin.securityEvents', Section: EventsSection },
   { id: 'backups', label: 'admin.backups', Section: BackupsSection },
@@ -36,7 +36,7 @@ export function Component() {
   if (!current) return <Navigate to={paths.admin} replace />
   return (
     <>
-      <PageHeader title={t('admin.title')} />
+      <PageHeader title={t('common.administration')} />
       <Tabs
         value={current.id}
         onChange={(_event, id: string) => void navigate(`${paths.admin}/${id}`)}

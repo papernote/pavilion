@@ -23,7 +23,7 @@ const MIN_INDEX_LENGTH = 65536
 const MAX_INDEX_LENGTH = 16777216
 const SPACE = 0x20
 
-export interface SafeScope {
+interface SafeScope {
   userId: string
   safeId: string
 }

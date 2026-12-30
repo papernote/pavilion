@@ -9,7 +9,6 @@ import (
 	"pavilion/server/internal/identity"
 )
 
-// AddDevice registers the browser, binds the session to it and returns the new device cookie.
 func (s *Service) AddDevice(ctx context.Context, p identity.Principal, authKey []byte, version int64, d Device, ip string) (string, error) {
 	proof, err := s.ProvePassword(ctx, p, authKey, ip)
 	if err != nil {
@@ -32,12 +31,12 @@ func (s *Service) AddDevice(ctx context.Context, p identity.Principal, authKey [
 	})
 }
 
-// removeOwn deletes the device that the browser was before; p.DeviceID is only set by a valid device cookie.
+// Deletes the browser's previous device; p.DeviceID comes only from a valid cookie.
 func removeOwn(ctx context.Context, tx *sql.Tx, p identity.Principal, ip string) error {
 	if p.DeviceID == "" {
 		return nil
 	}
-	// Deleting a device also deletes the sessions bound to it.
+	// Unbinds this session first, so deleting the device keeps it.
 	if _, err := tx.ExecContext(ctx, `UPDATE sessions SET device_id = NULL WHERE id = ?`, p.SessionID); err != nil {
 		return err
 	}

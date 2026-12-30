@@ -27,7 +27,7 @@ func (s *Service) Get(ctx context.Context, userID, id string) (Node, error) {
 	return Load(ctx, s.db.Read(), userID, id)
 }
 
-// Children calls fn for each node in a folder that is not trashed; a nil parent is the root.
+// Calls fn for each live child; a nil parent is the root.
 func (s *Service) Children(ctx context.Context, userID string, parent *string, fn func(Node) error) error {
 	if parent == nil {
 		return s.list(ctx, fn, selectNode+`WHERE n.user_id = ?1 AND n.parent_id IS NULL AND n.trashed_at IS NULL`, userID)
@@ -38,7 +38,6 @@ func (s *Service) Children(ctx context.Context, userID string, parent *string, f
 	return s.list(ctx, fn, selectNode+`WHERE n.user_id = ?1 AND n.parent_id = ?2 AND n.trashed_at IS NULL`, userID, *parent)
 }
 
-// checkFolder verifies that a folder can be listed.
 func (s *Service) checkFolder(ctx context.Context, userID, id string) error {
 	folder, err := Load(ctx, s.db.Read(), userID, id)
 	if err != nil {
@@ -50,13 +49,12 @@ func (s *Service) checkFolder(ctx context.Context, userID, id string) error {
 	return nil
 }
 
-// FolderSize is the plaintext size of all files below a folder; copies count separately although they share content.
+// Plaintext size; copies count separately though they share content.
 type FolderSize struct {
 	ID   string
 	Size int64
 }
 
-// ChildSizes calls fn for each folder that Children lists.
 func (s *Service) ChildSizes(ctx context.Context, userID string, parent *string, fn func(FolderSize) error) error {
 	if parent != nil {
 		if err := s.checkFolder(ctx, userID, *parent); err != nil {
@@ -66,7 +64,6 @@ func (s *Service) ChildSizes(ctx context.Context, userID string, parent *string,
 	return s.sizes(ctx, userID, parent, false, `n.parent_id IS ?2 AND n.trashed_at IS NULL`, fn)
 }
 
-// ViewSizes calls fn for each folder in starred or trash.
 func (s *Service) ViewSizes(ctx context.Context, userID, view string, fn func(FolderSize) error) error {
 	switch view {
 	case "starred":
@@ -77,9 +74,9 @@ func (s *Service) ViewSizes(ctx context.Context, userID, view string, fn func(Fo
 	return Errorf(Invalid, "view must be starred or trash")
 }
 
-// sizes includes items that were trashed earlier only for folders in the trash, which take them along when deleted.
+// Earlier-trashed items count only inside the trash, where deleting takes them along.
 func (s *Service) sizes(ctx context.Context, userID string, parent *string, trashed bool, roots string, fn func(FolderSize) error) error {
-	// Files are added up inside each folder, so that temporary space depends only on the number of folders.
+	// Sums per folder, so temp space depends only on the folder count.
 	rows, err := s.db.Bulk().QueryContext(ctx, withLive+`, below(root, id) AS (
 		SELECT n.id, n.id FROM nodes n WHERE n.user_id = ?1 AND n.kind = 'folder' AND `+roots+`
 		UNION
@@ -106,7 +103,6 @@ func (s *Service) sizes(ctx context.Context, userID string, parent *string, tras
 	return rows.Err()
 }
 
-// View calls fn for each node of recent, starred, trash, shared or all.
 func (s *Service) View(ctx context.Context, userID, view string, fn func(Node) error) error {
 	const live = withLive + selectNode + `WHERE n.user_id = ?1 AND ` + isLive + ` `
 	switch view {
@@ -145,7 +141,6 @@ func (s *Service) list(ctx context.Context, fn func(Node) error, query string, a
 	return rows.Err()
 }
 
-// Copy describes a new file that refers to the current content of an existing one.
 type Copy struct {
 	ID                 string
 	ParentID           *string
@@ -156,7 +151,7 @@ type Copy struct {
 	ContentKeyEnvelope []byte
 }
 
-// Copy shares the stored content, so only its envelopes count towards the quota.
+// Shares the content, so only the envelopes count towards the quota.
 func (s *Service) Copy(ctx context.Context, p identity.Principal, sourceID string, c Copy) (Node, error) {
 	var out Node
 	userID := p.UserID
@@ -209,10 +204,9 @@ func (s *Service) Copy(ctx context.Context, p identity.Principal, sourceID strin
 	return out, err
 }
 
-// ErrIDInUse means the ID belongs to something that differs from the request.
 var ErrIDInUse = Errorf(Conflict, "the ID is already in use")
 
-// FindForCreate looks up an ID before it is created; an ID of another user is a conflict.
+// An ID used by another user is a conflict.
 func FindForCreate(ctx context.Context, tx *sql.Tx, userID, id string) (Node, bool, error) {
 	n, err := Load(ctx, tx, userID, id)
 	if err == nil {
@@ -231,7 +225,6 @@ func FindForCreate(ctx context.Context, tx *sql.Tx, userID, id string) (Node, bo
 	return Node{}, false, nil
 }
 
-// OpenChunk opens a record of the node's current content.
 func (s *Service) OpenChunk(ctx context.Context, userID, nodeID, contentID string, index int64) (*os.File, int64, error) {
 	return OpenChunk(ctx, s.store, s.log, index, func(ctx context.Context) (Content, error) {
 		n, err := s.Get(ctx, userID, nodeID)

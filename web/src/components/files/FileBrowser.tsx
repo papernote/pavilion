@@ -40,7 +40,6 @@ interface FileBrowserProps {
   /** The order of time based pages; others remember what the user chose. */
   fixedSort?: Sort
   isTrash?: boolean
-  /** Search covers all files, or only the trash. */
   searchLabel?: string
 }
 
@@ -91,7 +90,7 @@ function useRefreshOnReturn() {
   }, [])
 }
 
-/** Shared by all pages that list files; use the folder as its key, so state never leaks between folders. */
+/** Use the folder as its key so state never leaks between folders. */
 export function FileBrowser({
   label,
   query,
@@ -138,7 +137,7 @@ export function FileBrowser({
   }, [sized, showsVaults, vaults.items, isSearch, searchText, sort, t])
   const selection = useMemo(() => prune(rawSelection, items.map((item) => item.id)), [rawSelection, items])
   const selected = useMemo(() => items.filter((item) => selection.ids.has(item.id)), [items, selection])
-  const locationOf = useMemo(() => (searchesAll ? locationNames(listed ?? [], t('files.myFiles')) : undefined), [searchesAll, listed, t])
+  const locationOf = useMemo(() => (searchesAll ? locationNames(listed ?? [], t('common.myFiles')) : undefined), [searchesAll, listed, t])
 
   const find = (id: string | null) => (id === null ? null : (items.find((item) => item.id === id) ?? null))
   const panelItem = find(panelId)

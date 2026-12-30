@@ -60,7 +60,6 @@ func ShareItemContext(shareID, nodeID ID) Context {
 	return Context{fmt.Sprintf("pavilion/v1/share-item|%s|%s", shareID, nodeID)}
 }
 
-// Seal returns a symmetric envelope with a fresh random nonce.
 func Seal(key Key, ctx Context, plaintext []byte) ([]byte, error) {
 	if ctx.value == "" {
 		return nil, fmt.Errorf("%w: empty context", ErrInvalidArgument)

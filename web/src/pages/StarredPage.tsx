@@ -10,7 +10,7 @@ export function Component() {
     <FileBrowser
       label={t('files.starredFiles')}
       query={{ type: 'view', view: 'starred' }}
-      header={() => <PageHeader title={t('files.starred')} />}
+      header={() => <PageHeader title={t('common.starred')} />}
       empty={() => <EmptyState icon={Icon} title={t('files.nothingStarred')} description={t('files.nothingStarredHint')} />}
     />
   )

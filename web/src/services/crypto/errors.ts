@@ -48,7 +48,7 @@ export class AccountNameMismatchError extends CryptoError {
   }
 }
 
-export type PasswordProblem = 'too-short' | 'invalid-unicode'
+type PasswordProblem = 'too-short' | 'invalid-unicode'
 
 export class PasswordError extends CryptoError {
   override name = 'PasswordError'

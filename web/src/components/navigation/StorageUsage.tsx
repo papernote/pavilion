@@ -10,10 +10,8 @@ import { fadingLabel } from './fadingLabel'
 import { useStorage } from './useStorage'
 
 const RING = 36
-// The bar keeps its width while the sidebar closes over it.
 const BAR_WIDTH = layout.sidebarWidth - 24
 
-/** A bar with the numbers in the open sidebar, and a ring in the collapsed one. */
 export function StorageUsage({ collapsed }: { collapsed: boolean }) {
   const t = useT()
   const { percent, label, text, color } = useStorage()
@@ -21,7 +19,7 @@ export function StorageUsage({ collapsed }: { collapsed: boolean }) {
   const ring = { size: RING, thickness: 4, variant: 'determinate' } as const
   return (
     <Tooltip title={collapsed ? label : ''} placement="right">
-      <Box role="group" aria-label={t('app.storage')} sx={{ position: 'relative', height: 52 }}>
+      <Box role="group" aria-label={t('common.storage')} sx={{ position: 'relative', height: 52 }}>
         <Box
           sx={{
             position: 'absolute',
@@ -64,12 +62,11 @@ export function StorageUsage({ collapsed }: { collapsed: boolean }) {
   )
 }
 
-/** Without a limit there is nothing to measure against. */
 function PlainUsage({ label, collapsed }: { label: string; collapsed: boolean }) {
   const t = useT()
   return (
     <Tooltip title={collapsed ? label : ''} placement="right">
-      <Box role="group" aria-label={t('app.storage')} sx={{ display: 'flex', alignItems: 'center', gap: '14px', px: '13px', height: 40, color: 'text.secondary' }}>
+      <Box role="group" aria-label={t('common.storage')} sx={{ display: 'flex', alignItems: 'center', gap: '14px', px: '13px', height: 40, color: 'text.secondary' }}>
         <StorageIcon titleAccess={label} sx={{ fontSize: iconSize.medium, flexShrink: 0 }} />
         <Typography variant="caption" aria-hidden sx={fadingLabel(collapsed)}>
           {label}

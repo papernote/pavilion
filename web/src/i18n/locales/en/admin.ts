@@ -1,16 +1,12 @@
 export const admin = {
-  // Page
-  title: 'Administration',
   sections: 'Administration sections',
   status: 'Status',
   users: 'Users',
   invites: 'Invites',
-  settings: 'Settings',
   externalApi: 'External API',
   securityEvents: 'Security events',
   backups: 'Backups',
 
-  // Status
   statusLoading: 'Loading status',
   statusLoadFailed: 'The status could not be loaded',
   tlsExpired: 'The TLS certificate has expired. Replace it so that browsers can keep connecting.',
@@ -26,15 +22,12 @@ export const admin = {
   databaseSchema: 'Database schema',
   tlsValidUntil: 'TLS certificate valid until',
   tlsNotUsed: 'Not used',
-  storage: 'Storage',
   storageHelp: 'Files are stored encrypted. Their names and contents are not visible on the server.',
   filesAndFolders: 'Files and folders',
   encryptedData: 'Encrypted data',
   freeDiskSpace: 'Free disk space',
   freeOf: '{free} of {total}',
-  freeUnknown: 'Unknown',
 
-  // Users
   usersHelp: 'You cannot see users’ files or reset lost passwords.',
   noUsers: 'There are no users.',
   storageUsed: '{used} used.',
@@ -42,7 +35,6 @@ export const admin = {
   neverSignedIn: 'Never signed in.',
   lastSignIn: 'Last sign-in {time}.',
   you: 'You',
-  administrator: 'Administrator',
   disabled: 'Disabled',
   userUpdated: '{name} was updated.',
   ownAccountWarning: 'This is your own account, so you lose access to this page.',
@@ -64,7 +56,6 @@ export const admin = {
   removeRights: 'Remove rights',
   demoteText: 'The user keeps the account and all files, but can no longer manage this server.',
 
-  // Storage limit of a user
   changeStorageLimit: 'Change storage limit',
   storageLimitTitle: 'Storage limit of {name}',
   storageLimitHelp: 'Currently {used} are used. A lower limit deletes nothing, it only stops new uploads.',
@@ -72,14 +63,12 @@ export const admin = {
   limitInvalid: 'Enter a number, for example 50.',
   limitEmptyHelp: 'Leave empty for no limit.',
 
-  // API usage of a user
   showApiUsage: 'Show API usage',
   userUsageTitle: 'API usage of {name}',
   userUsageHelp: 'Requests to the external API in the last 30 days. Use of the web app is not counted.',
   usageOfDay: '{day}. Requests: {requests}. Denied: {denied}.',
   noRecentRequests: 'There were no requests in the last 30 days.',
 
-  // Invites
   invitesHelp: 'People need an invite to create an account while open registration is off.',
   noInvites: 'There are no invites.',
   createInvite: 'Create invite',
@@ -87,7 +76,6 @@ export const admin = {
   createInviteHelp: 'Whoever has the code can create one account on this server.',
   inviteReady: 'Your invite is ready',
   inviteLink: 'Invite link',
-  inviteCode: 'Invite code',
   inviteSecretHelp: 'Copy the link or the code now, they cannot be shown again. An invite creates one account.',
   inviteUnused: 'Unused invite',
   inviteUsedBy: 'Used by {name}',
@@ -100,7 +88,6 @@ export const admin = {
   deleteUnusedInviteText: 'The code can no longer be used to create an account.',
   deleteInvite: 'Delete invite',
 
-  // Settings
   settingsLoading: 'Loading settings',
   settingsLoadFailed: 'The settings could not be loaded',
   settingsSaved: 'Settings saved.',
@@ -140,7 +127,6 @@ export const admin = {
   wholeNumberInvalid: 'Enter a whole number up to {max}, or leave it empty.',
   sizeInvalid: 'Enter a number, for example 50, or leave it empty.',
 
-  // External API
   externalApiHelp:
     'The command line client and other programs connect through the external API. Browsers do not need it.',
   externalApiIsOn: 'On. Requests with a valid API token are answered.',
@@ -167,22 +153,17 @@ export const admin = {
   columnRequests: 'Requests',
   columnDenied: 'Denied',
   columnTime: 'Time',
-  columnUser: 'User',
   columnRequest: 'Request',
   columnStatus: 'Status',
   columnAddress: 'Address',
-  unknownUser: 'Unknown',
 
-  // Security events
   securityEventsHelp: 'Sign-ins and changes to accounts, devices, shares and settings.',
   noEvents: 'There are no events yet.',
   loadOlderEvents: 'Load older events',
   eventOfUser: '{event}: {user}',
-  eventFrom: '{time} from {address}',
   /** {origin} is the time, or the time and address; {detail} comes from the server. */
   eventWithDetail: '{origin}. {detail}',
 
-  // Backups
   backupsWarning: 'Backups do not include the files. Also copy the storage folder, and keep backups private.',
   databaseBackups: 'Database backups',
   backupsHelp: 'Backups are stored on the server. Keep a copy on another machine.',
@@ -191,6 +172,4 @@ export const admin = {
   backupsLoadFailed: 'The backups could not be loaded',
   noBackups: 'There are no backups yet.',
   columnCreated: 'Created',
-  columnSize: 'Size',
-  columnFile: 'File',
 } as const

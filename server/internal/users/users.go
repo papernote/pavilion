@@ -24,13 +24,11 @@ var (
 	ErrVersion       = errors.New("the vault key was rotated; reload and try again")
 )
 
-// Querier is satisfied by the read pool and by transactions.
 type Querier interface {
 	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
 	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
 }
 
-// User is the User shape of the API contract.
 type User struct {
 	ID         string `json:"id"`
 	Username   string `json:"username"`
@@ -52,7 +50,6 @@ func notFound(err error) error {
 	return err
 }
 
-// KDF holds the client-side password derivation parameters.
 type KDF struct {
 	Alg  string `json:"alg"`
 	M    int64  `json:"m"`
@@ -61,12 +58,11 @@ type KDF struct {
 	Salt []byte `json:"salt"`
 }
 
-// DefaultKDF returns the protocol's parameters with the given salt.
 func DefaultKDF(salt []byte) KDF {
 	return KDF{Alg: "argon2id", M: 65536, T: 3, P: 1, Salt: salt}
 }
 
-// Validate applies the limits that clients enforce as well.
+// Limits match the ones clients enforce.
 func (k KDF) Validate() error {
 	if k.Alg != "argon2id" || k.M < 65536 || k.M > 262144 || k.T < 3 || k.T > 10 || k.P < 1 || k.P > 4 || len(k.Salt) != 16 {
 		return errors.New("kdf parameters are outside the allowed range")
@@ -93,7 +89,6 @@ func NormalizeUsername(name string) string {
 	}, name)
 }
 
-// ValidUsername checks a normalized username.
 func ValidUsername(name string) bool {
 	if len(name) < 3 || len(name) > 32 {
 		return false
@@ -116,7 +111,7 @@ type Recovery struct {
 	Envelope []byte
 }
 
-// Account is a complete row for internal use; it must never be sent to a client as a whole.
+// Internal row; never send it to a client whole.
 type Account struct {
 	ID               string
 	Username         string
@@ -156,7 +151,6 @@ func ByUsername(ctx context.Context, q Querier, username string) (Account, error
 	return find(ctx, q, "username", username)
 }
 
-// Any reports whether at least one account exists.
 func Any(ctx context.Context, q Querier) (bool, error) {
 	var any bool
 	err := q.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM users)`).Scan(&any)
@@ -187,7 +181,7 @@ func Create(ctx context.Context, tx *sql.Tx, a Account) error {
 	return err
 }
 
-// CheckVersion compares the vault version inside the transaction that stores data sealed under it.
+// Must run in the transaction that stores data sealed under the version.
 func CheckVersion(ctx context.Context, tx *sql.Tx, userID string, version int64) error {
 	var current int64
 	if err := tx.QueryRowContext(ctx, `SELECT vault_version FROM users WHERE id = ?`, userID).Scan(&current); err != nil {

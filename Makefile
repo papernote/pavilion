@@ -11,7 +11,7 @@ GO_PACKAGES = ./server/... ./cli/...
 INTEROP_DIR = $(CURDIR)/bin/interop
 RELEASE_DIR = bin/release
 
-.PHONY: all web server cli build test test-go test-web lint vectors release docker clean
+.PHONY: all web server cli build test test-go test-web lint lint-go vectors release docker clean
 
 all: web build
 
@@ -38,10 +38,12 @@ test-go:
 test-web: web/node_modules/.installed
 	cd web && bun run test
 
-lint: web/node_modules/.installed
+lint: lint-go web/node_modules/.installed
+	cd web && bun run typecheck && bun run lint
+
+lint-go:
 	@files=$$(gofmt -l server cli); test -z "$$files" || { echo "gofmt needed:"; echo "$$files"; exit 1; }
 	go vet $(GO_PACKAGES)
-	cd web && bun run typecheck && bun run lint
 
 vectors: web/node_modules/.installed
 	rm -rf $(INTEROP_DIR) && mkdir -p $(INTEROP_DIR)

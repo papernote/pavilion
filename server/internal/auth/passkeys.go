@@ -108,7 +108,6 @@ func (u *passkeyUser) WebAuthnName() string                       { return u.use
 func (u *passkeyUser) WebAuthnDisplayName() string                { return u.username }
 func (u *passkeyUser) WebAuthnCredentials() []webauthn.Credential { return u.credentials }
 
-// row returns the ID and stored state of the passkey with the credential ID.
 func (u *passkeyUser) row(credentialID []byte) (string, webauthn.Credential, bool) {
 	for i, c := range u.credentials {
 		if bytes.Equal(c.ID, credentialID) {
@@ -146,7 +145,6 @@ func loadPasskeyUser(ctx context.Context, q users.Querier, id string) (*passkeyU
 	return u, rows.Err()
 }
 
-// BeginPasskeyLogin returns a challenge ID and the publicKey request options.
 func (s *Service) BeginPasskeyLogin(ip string) (string, json.RawMessage, error) {
 	if s.webauthn == nil {
 		return "", nil, ErrNoPasskeys
@@ -234,7 +232,6 @@ func (s *Service) FinishPasskeyLogin(ctx context.Context, challengeID string, cr
 	return g, nil
 }
 
-// BeginPasskeyRegistration needs the current password and returns the publicKey creation options.
 func (s *Service) BeginPasskeyRegistration(ctx context.Context, p identity.Principal, authKey []byte, ip string) (string, json.RawMessage, error) {
 	if s.webauthn == nil {
 		return "", nil, ErrNoPasskeys

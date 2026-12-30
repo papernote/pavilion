@@ -33,11 +33,9 @@ interface SafeActionsOptions {
   onDetails: (item: FileItem) => void
 }
 
-/** What can be done with files and folders inside an open vault. */
 interface SafeActions {
   actionsFor: (items: readonly FileItem[]) => Action[]
   startCreate: () => void
-  /** Renames the item if exactly one is given. */
   startRename: (items: readonly FileItem[]) => void
   startDelete: (items: readonly FileItem[]) => void
   dialogs: ReactNode

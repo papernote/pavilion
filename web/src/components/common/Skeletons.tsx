@@ -6,7 +6,7 @@ import { useT } from '@/i18n'
 import { motion } from '@/theme/motion'
 import { LOADING_DELAY, useReportLoading } from './loadingGate'
 
-/** Takes no space at first, so that quick loads neither flash nor give the page a scrollbar for a moment. */
+/** Takes no space at first, so quick loads neither flash nor add a scrollbar. */
 function Loading({ label, children }: { label: string | undefined; children: ReactNode }) {
   const t = useT()
   const isSlow = useElapsed(LOADING_DELAY)

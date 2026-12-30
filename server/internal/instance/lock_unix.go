@@ -13,7 +13,7 @@ func lockFile(f *os.File) error {
 	if errors.Is(err, syscall.EWOULDBLOCK) {
 		return ErrLocked
 	}
-	// Some network filesystems for objects have no locks, but the database is always on a local disk.
+	// Object filesystems may lack locks; the database is always on a local disk.
 	if errors.Is(err, syscall.ENOTSUP) || errors.Is(err, syscall.ENOSYS) {
 		return nil
 	}

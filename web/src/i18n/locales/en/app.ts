@@ -19,7 +19,6 @@ export const app = {
 
   pageNotFound: 'Page not found',
   pageNotFoundDescription: 'The address may be wrong, or the page may have moved.',
-  goToFiles: 'Go to My Files',
 
   accountOf: 'Account of {name}',
   closePanel: 'Close panel',
@@ -29,15 +28,7 @@ export const app = {
   mainNavigation: 'Main',
   sections: 'Sections',
   skipToContent: 'Skip to content',
-  storage: 'Storage',
   storageOf: '{used} of {total}',
-
-  navFiles: 'My Files',
-  navShared: 'Shared',
-  navRecent: 'Recent',
-  navStarred: 'Starred',
-  navTrash: 'Trash',
-  navAdmin: 'Administration',
 
   installCard: 'App',
   install: 'Install',

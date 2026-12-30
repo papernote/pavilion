@@ -18,7 +18,7 @@ const (
 	eventsShared  = 100_000
 )
 
-// Failed logins and file events are counted apart from account events, so that no kind can push out another.
+// Event kinds are counted apart, so no kind pushes out another.
 const (
 	eventKind = `CASE WHEN type IN ('login_failed', 'totp_failed', 'recovery_failed', 'passkey_failed', 'credential_check_failed') THEN 1
 		WHEN type IN ('node_deleted', 'trash_emptied', 'share_created', 'share_revoked', 'share_removed') THEN 2 ELSE 0 END`
@@ -30,7 +30,6 @@ const (
 		WHERE user_id IN (SELECT id FROM users WHERE role = 'user')) WHERE place > ?)`
 )
 
-// CleanCredentials removes expired API tokens and unused invites after 30 days.
 func CleanCredentials(ctx context.Context, db *database.DB) error {
 	old := time.Now().Add(-expiredKept).UnixMilli()
 	return db.Write(ctx, func(tx *sql.Tx) error {
@@ -43,7 +42,7 @@ func CleanCredentials(ctx context.Context, db *database.DB) error {
 	})
 }
 
-// TrimHistory limits events and API request records by age, events also per user and over all ordinary users.
+// TrimHistory limits events and API requests by age, and events by count.
 func TrimHistory(ctx context.Context, db *database.DB) error {
 	return trimHistory(ctx, db, eventsPerUser, eventsShared)
 }

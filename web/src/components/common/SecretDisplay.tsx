@@ -56,7 +56,6 @@ function CopyButton({ value, label, onCopied }: CopyButtonProps) {
 interface SecretDisplayProps {
   label: string
   value: string
-  /** Starts hidden behind a reveal button. */
   concealed?: boolean
   /** Also called when the text is selected and copied by hand. */
   onCopied?: () => void

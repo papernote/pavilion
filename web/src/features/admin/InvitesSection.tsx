@@ -60,7 +60,7 @@ function CreateInviteDialog({ onClose, onCreated }: { onClose: () => void; onCre
       >
         <Stack spacing={2}>
           <SecretDisplay label={t('admin.inviteLink')} value={inviteLink(code)} />
-          <SecretDisplay label={t('admin.inviteCode')} value={code} />
+          <SecretDisplay label={t('auth.inviteCode')} value={code} />
           <Alert severity="info" variant="outlined">
             {t('admin.inviteSecretHelp')}
           </Alert>

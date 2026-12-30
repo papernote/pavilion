@@ -70,7 +70,7 @@ func (s *Service) Create(ctx context.Context, p identity.Principal, f NewFolder)
 	return out, err
 }
 
-// Change holds the fields to update; nil fields stay as they are.
+// Nil fields stay unchanged.
 type Change struct {
 	Revision     int64
 	MetaEnvelope []byte

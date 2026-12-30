@@ -4,7 +4,6 @@ import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { useActiveTransfers } from '@/features/transfers/activity'
 import { useT } from '@/i18n'
 
-/** Asks before signing out, and warns while files are being transferred. */
 export function useConfirmedSignOut() {
   const t = useT()
   const { signOut } = useSession()
