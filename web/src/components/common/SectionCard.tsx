@@ -11,7 +11,7 @@ interface SectionCardProps {
   children?: ReactNode
 }
 
-export function SectionCard({ title, description, actions, children }: SectionCardProps) {
+export function SectionCard({ title, description, actions, children, decoration }: SectionCardProps & { decoration?: ReactNode }) {
   const titleId = useId()
   return (
     <Paper
@@ -20,7 +20,8 @@ export function SectionCard({ title, description, actions, children }: SectionCa
       aria-labelledby={titleId}
       sx={{ borderRadius: `${radius.surface}px` }}
     >
-      <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2, alignItems: 'center', justifyContent: 'space-between', px: { xs: 2, md: 3 }, py: 2 }}>
+      <Box sx={{ position: 'relative', display: 'flex', flexWrap: 'wrap', gap: 2, alignItems: 'center', justifyContent: 'space-between', px: { xs: 2, md: 3 }, py: 2 }}>
+        {decoration}
         <Box sx={{ minWidth: 0 }}>
           <Typography id={titleId} variant="h2">
             {title}

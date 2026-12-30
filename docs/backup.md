@@ -1,0 +1,85 @@
+# Backup and restore
+
+> **Warning:** The backups that Pavilion makes by itself contain the database only. They do not contain your files. Make a full backup to be safe.
+
+| Kind | Contains | Made by |
+| --- | --- | --- |
+| Full backup | Files, database and certificate | You, with the commands below |
+| Database backup | Accounts, names, shares and settings | Pavilion, every 24 hours |
+
+Run all commands in your `pavilion` folder.
+
+## Make a full backup
+
+Pavilion is stopped for a short time, so that the files and the database match.
+
+```bash
+docker compose stop
+docker run --rm \
+  -v pavilion_db:/v/db \
+  -v pavilion_files:/v/files \
+  -v pavilion_certs:/v/certs \
+  -v pavilion_backups:/v/backups \
+  -v "$PWD":/out \
+  alpine tar -czf /out/pavilion-backup.tar.gz -C /v .
+docker compose start
+```
+
+Now copy these to another machine or drive.
+
+| Copy | Why |
+| --- | --- |
+| `pavilion-backup.tar.gz` | Your data |
+| `.env`, `compose.yaml` and the `config` folder | Your setup |
+| `certs`, `Caddyfile` and `compose.override.yaml`, if you have them | Your certificate and domain setup |
+
+Keep the backup private. Test a restore from time to time.
+
+## Restore a full backup
+
+> **Warning:** This replaces everything on the server with the backup. Changes made after the backup are lost.
+
+Put your setup files and `pavilion-backup.tar.gz` in the `pavilion` folder. Then run these commands. They also work on a new machine.
+
+```bash
+docker compose down
+docker compose create
+docker run --rm \
+  -v pavilion_db:/v/db \
+  -v pavilion_files:/v/files \
+  -v pavilion_certs:/v/certs \
+  -v pavilion_backups:/v/backups \
+  -v "$PWD":/in:ro \
+  alpine sh -c 'find /v -mindepth 2 -delete && tar -xzf /in/pavilion-backup.tar.gz -C /v'
+docker compose up -d
+```
+
+## Database backups
+
+Choose **Back up now** on the **Backups** tab, or wait for the next scheduled one. To copy them off the server, run this.
+
+```bash
+docker compose cp pavilion:/data/backups ./database-backups
+```
+
+### Restore the database only
+
+Use this if the database is damaged but your files are fine. Replace `FILE.db` with the name of a backup.
+
+```bash
+docker compose stop pavilion
+docker compose run --rm pavilion restore --config /config/config.json /data/backups/FILE.db
+docker compose up -d
+```
+
+The previous database is kept next to the new one.
+
+## Check your data
+
+This compares the database with the stored files and reports problems. It changes nothing.
+
+```bash
+docker compose run --rm pavilion check --config /config/config.json
+```
+
+> **Warning:** After restoring an older database, newer files are reported as unreferenced. Do not use `-delete-unreferenced` then, or those files are destroyed for good.

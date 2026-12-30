@@ -5,6 +5,7 @@ import { useCurrentUser } from '@/app/session'
 import { AnimationSwitch } from '@/components/common/AnimationSwitch'
 import { CodeGroups } from '@/components/common/CodeGroups'
 import { LanguageSelect } from '@/components/common/LanguageSelect'
+import { SeasonalDecoration } from '@/components/common/SeasonalDecoration'
 import { SectionCard, SettingRow } from '@/components/common/SectionCard'
 import { ListSkeleton } from '@/components/common/Skeletons'
 import { ThemeSelect } from '@/components/common/ThemeSelect'
@@ -34,7 +35,7 @@ export function ProfileSection() {
 
   return (
     <Stack spacing={3}>
-      <SectionCard title={t('settings.profile')}>
+      <SectionCard title={t('settings.profile')} decoration={<SeasonalDecoration />}>
         <SettingRow label={t('common.username')} control={<Value>{username}</Value>} />
         <SettingRow
           label={t('settings.role')}

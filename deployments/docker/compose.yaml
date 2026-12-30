@@ -1,23 +1,16 @@
 name: pavilion
-
 services:
   pavilion:
-    image: ${PAVILION_IMAGE:-pavilion:local}
-    build:
-      context: ../..
-      dockerfile: deployments/docker/Dockerfile
-      args:
-        VERSION: ${PAVILION_VERSION:-dev}
+    image: ${PAVILION_IMAGE}
+    user: "65532:65532"
     environment:
       PAVILION_PUBLIC_URL: ${PAVILION_PUBLIC_URL:?copy .env.example to .env first}
     ports:
-      # Only this machine can connect; set PAVILION_PUBLISH=0.0.0.0:443 in .env to expose Pavilion.
-      - "${PAVILION_PUBLISH:-127.0.0.1:8443}:8443"
+      - "${PAVILION_PUBLISH}:8443"
     volumes:
       - ./config:/config:ro
       - ${PAVILION_CERTS:-certs}:/certs:ro
       - db:/data/db
-      # Objects and uploads share one volume so that finishing an upload is a rename.
       - files:/data/files
       - backups:/data/backups
       - logs:/data/logs
@@ -28,7 +21,7 @@ services:
     security_opt:
       - no-new-privileges:true
     restart: unless-stopped
-    # The server allows running requests 30 seconds to finish.
+    # Recommended to keep
     stop_grace_period: 45s
     logging:
       driver: json-file
@@ -36,9 +29,10 @@ services:
         max-size: 10m
         max-file: "3"
 
-  # Creates a self-signed trial certificate: docker compose run --rm cert
+  # Creates a self-signed trial certificate (docker compose run --rm cert), safe to remove once used.
   cert:
-    image: ${PAVILION_IMAGE:-pavilion:local}
+    image: ${PAVILION_IMAGE}
+    user: "65532:65532"
     profiles: [tools]
     command: [cert, --config, /config/config.json]
     environment:
