@@ -53,9 +53,22 @@ export function toBase64Url(bytes: Uint8Array): string {
   return btoa(binary).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '')
 }
 
+// The TypeScript library for ES2023 does not cover it, and older browsers lack it.
+const { fromBase64 } = Uint8Array as {
+  fromBase64?: (text: string, options: { alphabet: 'base64url'; lastChunkHandling: 'strict' }) => Bytes
+}
+
 export function fromBase64Url(text: string): Bytes {
   if (!/^[A-Za-z0-9_-]*$/.test(text) || text.length % 4 === 1) {
     throw new FormatError('Invalid base64url')
+  }
+  if (fromBase64) {
+    try {
+      const padded = text.padEnd(Math.ceil(text.length / 4) * 4, '=')
+      return fromBase64(padded, { alphabet: 'base64url', lastChunkHandling: 'strict' })
+    } catch {
+      throw new FormatError('Non-canonical base64url')
+    }
   }
   const binary = atob(text.replaceAll('-', '+').replaceAll('_', '/'))
   const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0))

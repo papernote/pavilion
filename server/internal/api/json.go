@@ -15,11 +15,18 @@ import (
 	"time"
 
 	"pavilion/server/internal/database"
+	"pavilion/server/internal/files"
 	"pavilion/server/internal/identity"
 )
 
 // DefaultBodyLimit suits ordinary JSON requests; bulk endpoints pass their own limit.
 const DefaultBodyLimit = 1 << 20
+
+const (
+	// smallMemory is what a request may hold without counting towards the limits below.
+	smallMemory = 64 << 10
+	userBodies  = 4
+)
 
 // Error is a failure that is safe to show to the client.
 type Error struct {
@@ -93,19 +100,25 @@ func changesState(r *http.Request) bool {
 }
 
 // holdBody buffers a JSON body of ordinary size, so that a slow sender is authenticated again once it has arrived.
-func holdBody(r *http.Request) (held bool, err error) {
+func holdBody(r *http.Request, slots *files.Slots, userID string) (release func(), held bool, err error) {
+	release = func() {}
 	if !changesState(r) || !isJSON(r) || r.ContentLength == 0 || r.ContentLength > DefaultBodyLimit {
-		return false, nil
+		return release, false, nil
+	}
+	if r.ContentLength < 0 || r.ContentLength > smallMemory {
+		if release, err = slots.Wait(r.Context(), userID); err != nil {
+			return func() {}, false, err
+		}
 	}
 	body, err := io.ReadAll(io.LimitReader(r.Body, DefaultBodyLimit+1))
 	if err != nil {
-		return false, bodyError(err)
+		return release, false, bodyError(err)
 	}
 	r.Body = struct {
 		io.Reader
 		io.Closer
 	}{io.MultiReader(bytes.NewReader(body), r.Body), r.Body}
-	return true, nil
+	return release, true, nil
 }
 
 // DecodeJSON reads one JSON value of at most limit bytes, rejecting unknown and duplicate fields.

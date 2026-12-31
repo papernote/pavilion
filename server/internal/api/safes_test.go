@@ -268,8 +268,10 @@ func TestSafeIndexSize(t *testing.T) {
 }
 
 func TestSafeMemoryIsBounded(t *testing.T) {
-	h := safeHandlers{slots: files.NewSlots(1), memory: &memoryBudget{}}
-	hold := func(user string, n int64) (func(), error) { return h.hold(httptest.NewRecorder(), user, n) }
+	h := safeHandlers{slots: files.NewSlots(1), small: files.NewSlots(1), memory: &memoryBudget{}}
+	hold := func(user string, n int64) (func(), error) {
+		return h.hold(t.Context(), httptest.NewRecorder(), user, n)
+	}
 	var releases []func()
 	for i := range int64(safeMemory / (safeCopies * safeBodyLimit)) {
 		release, err := hold(hexID(int(i)), safeBodyLimit)

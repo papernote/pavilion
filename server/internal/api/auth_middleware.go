@@ -54,7 +54,8 @@ func (a *authHandlers) authenticate(next http.Handler) http.Handler {
 				WriteError(w, r, a.log, NewError(http.StatusForbidden, "csrf", "the X-CSRF-Token header is missing or wrong"))
 				return
 			}
-			held, err := holdBody(r)
+			release, held, err := holdBody(r, a.bodies, c.UserID)
+			defer release()
 			if err == nil && held {
 				c, ok, err = a.auth.Authenticate(r.Context(), cookieValue(r, sessionCookie), a.client(r))
 			}

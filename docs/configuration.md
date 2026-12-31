@@ -13,6 +13,7 @@ Run `docker compose up -d` after changing it.
 | `PAVILION_IMAGE` | Which version to run | `ghcr.io/papernote/pavilion:latest` |
 | `PAVILION_CERTS` | Folder with your own certificate, optional | `./certs` |
 | `PAVILION_TRUSTED_PROXY` | Address or network of your [proxy](reverse-proxy.md), optional | `172.30.0.200` |
+| `PAVILION_MEMORY_TARGET` | Memory the server tries to stay below, optional. The default is `768MiB`. | `512MiB` |
 
 Always set `PAVILION_PUBLISH`. Without it, Docker opens a random port on every network of your machine.
 

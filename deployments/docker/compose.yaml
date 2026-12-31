@@ -7,6 +7,8 @@ services:
       PAVILION_PUBLIC_URL: ${PAVILION_PUBLIC_URL:?copy .env.example to .env first}
       # Passed on only when it is set in .env
       PAVILION_TRUSTED_PROXY:
+      # A soft target: the server frees memory more eagerly near it, but never fails because of it
+      GOMEMLIMIT: ${PAVILION_MEMORY_TARGET:-768MiB}
     ports:
       - "${PAVILION_PUBLISH}:8443"
     volumes:

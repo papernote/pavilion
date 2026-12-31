@@ -1,11 +1,11 @@
 @font-face {
   font-family: 'Mako';
-  src: url('../assets/fonts/Mako-Regular.ttf') format('truetype');
+  src: url('../assets/fonts/Mako-Regular.woff2') format('woff2');
   font-display: swap;
 }
 
 @font-face {
   font-family: 'Oxygen Mono';
-  src: url('../assets/fonts/OxygenMono-Regular.ttf') format('truetype');
+  src: url('../assets/fonts/OxygenMono-Regular.woff2') format('woff2');
   font-display: swap;
 }

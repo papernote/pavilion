@@ -56,7 +56,16 @@ export const derivePasswordWrapKey = (master: Bytes) => deriveWrapKey(master, 'p
 export const deriveRecoveryAuth = (recoveryKey: Bytes) => deriveSecret(recoveryKey, 'recovery-auth')
 export const deriveRecoveryWrapKey = (recoveryKey: Bytes) =>
   deriveWrapKey(recoveryKey, 'recovery-wrap')
-export const deriveNodeWrapKey = (vaultKey: VaultKey) => deriveWrapKey(vaultKey, 'node-wrap')
+
+const nodeWrapKeys = new WeakMap<VaultKey, Promise<CryptoKey>>()
+
+/** Derived once per vault key, because every listed node needs it. */
+export function deriveNodeWrapKey(vaultKey: VaultKey): Promise<CryptoKey> {
+  let wrapKey = nodeWrapKeys.get(vaultKey)
+  if (!wrapKey) nodeWrapKeys.set(vaultKey, (wrapKey = deriveWrapKey(vaultKey, 'node-wrap')))
+  return wrapKey
+}
+
 export const deriveAccountWrapKey = (vaultKey: VaultKey) => deriveWrapKey(vaultKey, 'account-wrap')
 export const deriveLinkWrapKey = (secret: LinkSecret) => deriveWrapKey(secret, 'link-wrap')
 export const deriveSafeHeaderKey = (vaultKey: VaultKey) => deriveWrapKey(vaultKey, 'safe-header')
