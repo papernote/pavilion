@@ -25,6 +25,14 @@ Pavilion stores your files on your own server. Files are encrypted on your devic
 | [Updating](updating.md) | Move to a newer version |
 | [Configuration](configuration.md) | Settings and server commands |
 
+## Taking part
+
+| Page | What you learn |
+| --- | --- |
+| [Discussions](discussions.md) | Ask questions and share ideas |
+| [Development](development.md) | Run Pavilion from source and find your way around |
+| [Contributing](../CONTRIBUTING.md) | Report bugs and send changes |
+
 ## Something is wrong
 
 See [Troubleshooting](troubleshooting.md).
