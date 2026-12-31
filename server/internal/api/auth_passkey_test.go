@@ -8,6 +8,7 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -135,6 +136,28 @@ func TestPasskeyRegistration(t *testing.T) {
 	other.wantCode("not_found", "DELETE", "/account/passkeys/"+id, nil)
 	p.want(204, "DELETE", "/account/passkeys/"+id, nil)
 	s.browser().wantCode("unauthorized", "POST", "/auth/passkey/finish", passkeyLogin(s.browser(), a))
+}
+
+func TestPasskeysAreBounded(t *testing.T) {
+	s := newSite(t)
+	p := s.admin()
+	begin := func() obj { return p.want(200, "POST", "/account/passkeys/begin", obj{"current_auth_key": p.authKey}) }
+	finish := func(begin obj) obj {
+		return obj{"challenge_id": begin["challenge_id"], "name": "Key", "credential": newAuthenticator(t).create(begin["options"].(obj))}
+	}
+	large := finish(begin())
+	large["credential"].(obj)["pad"] = strings.Repeat("x", publicBodyLimit)
+	p.wantCode("too_large", "POST", "/account/passkeys/finish", large)
+
+	early := begin()
+	for range 20 {
+		p.addPasskey(newAuthenticator(t))
+	}
+	p.wantCode("conflict", "POST", "/account/passkeys/begin", obj{"current_auth_key": p.authKey})
+	p.wantCode("conflict", "POST", "/account/passkeys/finish", finish(early))
+	if n := s.number(`SELECT count(*) FROM passkeys`); n != 20 {
+		t.Errorf("%d passkeys", n)
+	}
 }
 
 func TestPasskeyLogin(t *testing.T) {

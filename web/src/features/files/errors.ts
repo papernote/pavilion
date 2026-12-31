@@ -29,6 +29,7 @@ const fileMessages = (): Record<Exclude<ApiErrorCode, 'quota_exceeded'>, string>
     gone: t('errors.contentGone'),
     conflict: t('errors.itemConflict'),
     rate_limited: t('errors.tooManyRequests'),
+    server_full: t('errors.serverFull'),
   }
 }
 

@@ -10,8 +10,10 @@ Copy these lines into a terminal.
 version=$(curl -fsSLI -o /dev/null -w '%{url_effective}' https://github.com/papernote/pavilion/releases/latest)
 version=${version##*/}
 name=pavilion_${version}_linux_$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')
-curl -fL https://github.com/papernote/pavilion/releases/download/$version/$name.tar.gz | tar -xz
-sudo install $name/pavilion /usr/local/bin/
+url=https://github.com/papernote/pavilion/releases/download/$version
+curl -fLO $url/$name.tar.gz
+curl -fLO $url/SHA256SUMS
+sha256sum --ignore-missing -c SHA256SUMS && tar -xzf $name.tar.gz && sudo install $name/pavilion /usr/local/bin/
 ```
 
 Check that it works with `pavilion version`.

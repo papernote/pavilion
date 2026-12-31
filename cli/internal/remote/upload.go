@@ -79,7 +79,8 @@ func (s *Session) uploadOnce(ctx context.Context, f *os.File, source string, t T
 	}
 	manifest, err := s.sendChunks(ctx, f, j, u)
 	if err != nil {
-		if errors.Is(err, ErrSourceChanged) || errors.Is(err, errStale) {
+		// On a full disk an unfinished upload would block everyone until it expires.
+		if errors.Is(err, ErrSourceChanged) || errors.Is(err, errStale) || api.IsCode(err, "server_full") {
 			s.abandon(ctx, j)
 		}
 		return nil, nil, err
@@ -91,7 +92,7 @@ func (s *Session) uploadOnce(ctx context.Context, f *os.File, source string, t T
 	}
 	n, err := s.commit(ctx, info, t, u, manifest)
 	if err != nil {
-		if errors.Is(err, errStale) || errors.Is(err, ErrRemoteChanged) {
+		if errors.Is(err, errStale) || errors.Is(err, ErrRemoteChanged) || api.IsCode(err, "server_full") {
 			s.abandon(ctx, j)
 		}
 		return nil, nil, err

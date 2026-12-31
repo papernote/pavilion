@@ -2,7 +2,9 @@
 package remote
 
 import (
+	"bytes"
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"time"
@@ -15,7 +17,7 @@ import (
 var (
 	ErrKeyChanged     = errors.New("the server presented a different account key than the one pinned at login; this can mean an attack, so nothing was decrypted")
 	ErrUnfinished     = errors.New("the login is not finished; run pavilion login to continue")
-	ErrVaultChanged   = errors.New("the server presented a different vault version than at login; nothing was decrypted")
+	ErrVaultChanged   = errors.New("the server presented a different vault key than at login; nothing was decrypted")
 	ErrSourceChanged  = errors.New("the file changed while it was being read")
 	ErrRemoteChanged  = errors.New("the remote file was changed by someone else in the meantime")
 	ErrUploadIsActive = errors.New("another pavilion process is uploading this file")
@@ -89,6 +91,10 @@ func Enrol(ctx context.Context, client *api.Client, dir *store.Dir, c *store.Cre
 	if err != nil {
 		return err
 	}
+	// The same password still opens an older vault, which the server could send again.
+	if sealed.Version < c.VaultVersion {
+		return ErrVaultChanged
+	}
 	vault, err := crypto.OpenKey(crypto.PasswordWrapKey(master), crypto.VaultKeyPasswordContext(c.UserID, sealed.Version), sealed.PasswordEnvelope)
 	if err != nil {
 		return fmt.Errorf("opening the vault: %w", err)
@@ -106,7 +112,8 @@ func Enrol(ctx context.Context, client *api.Client, dir *store.Dir, c *store.Cre
 		return err
 	}
 	// Saved first, so that a lost answer still leaves a login that works.
-	c.VaultVersion = sealed.Version
+	hash := sha256.Sum256(vault[:])
+	c.VaultVersion, c.VaultKeyHash = sealed.Version, hash[:]
 	if err := dir.SaveCredentials(c); err != nil {
 		return err
 	}
@@ -140,6 +147,10 @@ func Unlock(client *api.Client, dir *store.Dir, c *store.Credentials, me *api.Me
 	vault, err := crypto.OpenKeyFrom(deviceKey, account, ctx, me.Vault.DeviceEnvelope)
 	if err != nil {
 		return nil, fmt.Errorf("opening the vault: %w", err)
+	}
+	// The account key alone proves nothing, because it stays the same when the vault key is replaced.
+	if hash := sha256.Sum256(vault[:]); !bytes.Equal(hash[:], c.VaultKeyHash) {
+		return nil, ErrVaultChanged
 	}
 	if _, err := openAccount(c, vault, me.Vault.AccountPrivateEnvelope); err != nil {
 		return nil, err

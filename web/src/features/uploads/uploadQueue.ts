@@ -139,7 +139,11 @@ class StaleUploadError extends Error {
 const hasCode = (error: unknown, code: ApiError['code']) => error instanceof ApiError && error.code === code
 /** Says nothing about the upload itself, which can continue after a pause or a new sign-in. */
 const isTemporary = (error: unknown) =>
-  isRetryable(error) || hasCode(error, 'unauthorized') || hasCode(error, 'device_required') || hasCode(error, 'csrf')
+  isRetryable(error) ||
+  hasCode(error, 'unauthorized') ||
+  hasCode(error, 'device_required') ||
+  hasCode(error, 'csrf') ||
+  hasCode(error, 'server_full')
 const ended = (status: UploadStatus) => status === 'done' || status === 'skipped' || status === 'failed' || status === 'interrupted'
 
 const describeFile = (file: File): NodeMetadata => ({

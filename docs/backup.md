@@ -21,7 +21,8 @@ docker run --rm \
   -v pavilion_certs:/v/certs \
   -v pavilion_backups:/v/backups \
   -v "$PWD":/out \
-  alpine tar -czf /out/pavilion-backup.tar.gz -C /v .
+  alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e \
+  tar -czf /out/pavilion-backup.tar.gz -C /v .
 docker compose start
 ```
 
@@ -50,7 +51,8 @@ docker run --rm \
   -v pavilion_certs:/v/certs \
   -v pavilion_backups:/v/backups \
   -v "$PWD":/in:ro \
-  alpine sh -c 'find /v -mindepth 2 -delete && tar -xzf /in/pavilion-backup.tar.gz -C /v'
+  alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e \
+  sh -c 'find /v -mindepth 2 -delete && tar -xzf /in/pavilion-backup.tar.gz -C /v'
 docker compose up -d
 ```
 

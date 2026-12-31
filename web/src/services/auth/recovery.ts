@@ -89,6 +89,7 @@ export async function prepareRecovery(started: StartedRecovery, password: string
   const device: StoredDevice = { deviceId: newId(), keyPair: await generateDeviceKeyPair() }
   await withKeyStore(async (store) => {
     await store.pinAccountKey(scope.userId, account.publicKey)
+    await store.pinVault(scope.userId, scope.vaultVersion, vaultKey)
     await store.nameAccount(scope.userId, username, true)
     await store.saveCandidateDevice(scope.userId, device)
   })

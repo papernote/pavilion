@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"time"
 
+	"pavilion/server/internal/database"
 	"pavilion/server/internal/identity"
 )
 
@@ -169,6 +170,9 @@ func WriteError(w http.ResponseWriter, r *http.Request, log *slog.Logger, err er
 			log.Error("request failed", "request_id", RequestID(r.Context()), "error", err)
 		}
 		apiErr = NewError(http.StatusInternalServerError, "internal", "internal server error")
+		if database.IsFull(err) {
+			apiErr = NewError(http.StatusInsufficientStorage, "server_full", "the server has no free space")
+		}
 	}
 	if apiErr.RetryAfter > 0 {
 		w.Header().Set("Retry-After", strconv.Itoa(int(math.Ceil(apiErr.RetryAfter.Seconds()))))

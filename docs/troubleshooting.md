@@ -64,6 +64,10 @@ Firefox and Safari have limits for large files. Use Chrome, or the [command line
 
 Empty the **Trash**, because it still uses space. Or ask your administrator for a higher limit.
 
+### The disk of the server is full
+
+Discard unfinished uploads and empty the **Trash**. If that fails with the same message, the administrator must first free some space on the disk, because deleting also needs a little. Unfinished uploads that nobody continues are removed after 7 days.
+
 ## Command line
 
 ### The program cannot log in

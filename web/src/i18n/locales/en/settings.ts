@@ -28,7 +28,7 @@ export const settings = {
 
   changePassword: 'Change password',
   changePasswordEffects:
-    'Your other browsers are signed out. Your files, your recovery key and your command line devices do not change.',
+    'Your other browsers are signed out. Your files, your recovery key and your command line devices do not change. Passkeys and API tokens keep working, so remove any that you do not know.',
   changePasswordSending: 'Changing your password',
   changePasswordUnknown:
     'The server did not answer, so the change may or may not be done. Remember both passwords until you have checked again.',
@@ -53,6 +53,8 @@ export const settings = {
   replaceVaultKeyEffectPassword: 'Your password stays the same.',
   replaceVaultKeyLimits:
     'Only new files are protected. Re-upload old files as new ones to shut out anyone with the old key.',
+  replaceVaultKeyShares:
+    'Shares are not protected. Someone who copied your old keys can still open what others share with you.',
   replaceVaultKeySending: 'Sealing your keys again. Keep this page open.',
   replaceVaultKeyUnknown:
     'The server did not answer, so the change may or may not be done. Keep both recovery keys and this page open, and check again.',
@@ -85,6 +87,7 @@ export const settings = {
   addPasskey: 'Add passkey',
   addPasskeyTitle: 'Add a passkey',
   addPasskeyHelp: 'Your browser then asks you to create the passkey.',
+  passkeyLimit: 'You can have up to 20 passkeys. Remove one that you no longer use.',
   noPasskeys: 'You have no passkeys.',
   passkeysUnsupported: 'This browser does not support passkeys.',
   passkeyNeverUsed: 'Added {time}, never used',

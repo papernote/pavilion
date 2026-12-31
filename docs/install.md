@@ -56,6 +56,10 @@ Open your address in a browser and accept the certificate warning. Enter the set
 
 > **Warning:** Do this right away. Anyone who has the setup token can become the administrator.
 
+## 6. Set a storage limit
+
+New users have no storage limit, so one person can fill the disk. Before you invite people, open **Administration**, then **Settings**, and set **Storage limit of new users**.
+
 ## Change the address later
 
 Edit `.env`, then make a new certificate.

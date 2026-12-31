@@ -12,6 +12,7 @@ Run `docker compose up -d` after changing it.
 | `PAVILION_PUBLISH` | Where the server listens on your machine | `127.0.0.1:8443` |
 | `PAVILION_IMAGE` | Which version to run | `ghcr.io/papernote/pavilion:latest` |
 | `PAVILION_CERTS` | Folder with your own certificate, optional | `./certs` |
+| `PAVILION_TRUSTED_PROXY` | Address or network of your [proxy](reverse-proxy.md), optional | `172.30.0.200` |
 
 Always set `PAVILION_PUBLISH`. Without it, Docker opens a random port on every network of your machine.
 
@@ -25,6 +26,7 @@ The file `config/config.json` is already set up for Docker. Each value can also 
 | `public_url` | Public address |
 | `tls_cert` and `tls_key` | Certificate files |
 | `http_redirect_listen` | Port that sends HTTP visitors to HTTPS |
+| `trusted_proxy` | Address or network of a proxy whose `X-Forwarded-For` header is believed. Empty trusts none. |
 | `insecure_http` | Allows plain HTTP on the local machine only, for development |
 | `database_path` | Database file |
 | `storage_path` | Stored files |

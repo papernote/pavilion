@@ -33,6 +33,7 @@ var (
 	ErrNoPasskeys         = errors.New("passkeys need a public_url with a domain name")
 	ErrPasskey            = errors.New("the passkey response is not valid")
 	ErrPasskeyExists      = errors.New("this passkey is already registered")
+	ErrTooManyPasskeys    = errors.New("an account can have at most 20 passkeys")
 )
 
 type Options struct {

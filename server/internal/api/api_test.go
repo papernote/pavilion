@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"net/url"
 	"strings"
 	"testing"
@@ -198,6 +199,42 @@ func TestErrorsAndPanics(t *testing.T) {
 		}
 	}()
 	f.do("GET", "/api/v1/late", "")
+}
+
+func TestClientIPBehindProxy(t *testing.T) {
+	f := newFixture(t)
+	var got string
+	f.router.Internal.Handle("GET", "/ip", func(w http.ResponseWriter, r *http.Request) error {
+		got = ClientIP(r)
+		return nil
+	})
+	for _, tc := range []struct {
+		proxies, peer, want string
+		header              []string
+	}{
+		{"", "172.30.0.200", "172.30.0.200", []string{"198.51.100.7"}},
+		{"172.30.0.200/32", "172.30.0.200", "198.51.100.7", []string{"198.51.100.7"}},
+		{"172.30.0.200/32", "203.0.113.9", "203.0.113.9", []string{"198.51.100.7"}},
+		{"172.30.0.0/24", "172.30.0.200", "198.51.100.7", []string{"1.1.1.1", "2.2.2.2, 198.51.100.7"}},
+		{"172.30.0.0/24", "172.30.0.200", "2001:db8::1", []string{"2001:db8::1"}},
+		{"172.30.0.0/24", "172.30.0.200", "172.30.0.200", []string{"198.51.100.7, unknown"}},
+		{"172.30.0.0/24", "172.30.0.200", "172.30.0.200", nil},
+	} {
+		f.router.opts.Proxies = netip.Prefix{}
+		if tc.proxies != "" {
+			f.router.opts.Proxies = netip.MustParsePrefix(tc.proxies)
+		}
+		r := httptest.NewRequest("GET", "https://cloud.example/api/v1/ip", nil)
+		r.RemoteAddr = tc.peer + ":1000"
+		r.Header["X-Forwarded-For"] = tc.header
+		f.router.Handler().ServeHTTP(httptest.NewRecorder(), r)
+		if got != tc.want {
+			t.Errorf("%+v: client is %s", tc, got)
+		}
+	}
+	if !strings.Contains(f.logs.String(), "ip=198.51.100.7") {
+		t.Error("the log shows the proxy instead of the client")
+	}
 }
 
 func TestLogsHoldNoSecrets(t *testing.T) {

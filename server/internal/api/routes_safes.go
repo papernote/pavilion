@@ -3,6 +3,7 @@ package api
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"io"
 	"net/http"
 	"time"
 
@@ -181,6 +182,13 @@ func (h safeHandlers) saveIndex(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	defer release()
+	if r.ContentLength > DefaultBodyLimit {
+		// A sender that stalls would otherwise keep the reserved memory from everyone else.
+		r.Body = struct {
+			io.Reader
+			io.Closer
+		}{newPacedReader(w, r.Body, limit+1), r.Body}
+	}
 	var in struct {
 		Revision int64    `json:"revision"`
 		Index    Bytes    `json:"index_envelope"`

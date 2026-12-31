@@ -10,8 +10,10 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"syscall"
 
-	_ "modernc.org/sqlite"
+	"modernc.org/sqlite"
+	sqlite3 "modernc.org/sqlite/lib"
 
 	"pavilion/server/migrations"
 )
@@ -33,6 +35,12 @@ const (
 var ErrMissing = errors.New("database does not exist or is empty")
 
 var ErrNewerSchema = errors.New("database schema is newer than this server supports; install a newer version")
+
+// IsFull reports whether SQLite or a file operation failed because the disk is full.
+func IsFull(err error) bool {
+	e, ok := errors.AsType[*sqlite.Error](err)
+	return ok && e.Code()&0xff == sqlite3.SQLITE_FULL || errors.Is(err, syscall.ENOSPC)
+}
 
 // DB has one serialized writer connection and a pool of read-only connections.
 type DB struct {

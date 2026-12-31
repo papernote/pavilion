@@ -12,7 +12,7 @@
   <a href="#common-issues">Common issues</a>
 </p>
 
-<p align="center">Self-hosted, end-to-end encrypted cloud storage.<br>Your files are encrypted on your device before they reach the server, so the server can't read them or their names.</p>
+<p align="center">Self-hosted, end-to-end encrypted cloud storage.<br>Your files are encrypted on your device before they reach the server, so the files and names it stores are unreadable to it.<br>This has <a href="SECURITY.md#what-encryption-does-not-cover">limits</a> that you should know.</p>
 
 <p align="center"><img src="docs/images/files.png" width="650px" alt="Files in Pavilion"></p>
 
@@ -86,8 +86,10 @@ The `pavilion` client uploads, downloads and syncs folders. Install the latest [
 version=$(curl -fsSLI -o /dev/null -w '%{url_effective}' https://github.com/papernote/pavilion/releases/latest)
 version=${version##*/}
 name=pavilion_${version}_linux_$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')
-curl -fL https://github.com/papernote/pavilion/releases/download/$version/$name.tar.gz | tar -xz
-sudo install $name/pavilion /usr/local/bin/
+url=https://github.com/papernote/pavilion/releases/download/$version
+curl -fLO $url/$name.tar.gz
+curl -fLO $url/SHA256SUMS
+sha256sum --ignore-missing -c SHA256SUMS && tar -xzf $name.tar.gz && sudo install $name/pavilion /usr/local/bin/
 ```
 
 An administrator has to switch on the external API first, it is off by default. Then create a token in **Settings → API tokens** and connect:

@@ -279,6 +279,12 @@ func (p *person) rotation(version int, nodes ...string) obj {
 	}
 }
 
+func passwordCheck(body obj) string {
+	envelope, _ := base64.RawURLEncoding.DecodeString(body["vault_password_envelope"].(string))
+	hash := sha256.Sum256(envelope)
+	return b64(slices.Concat(envelope[:14], hash[:]))
+}
+
 func recoveryFinish(token string, version int) obj {
 	return obj{
 		"recovery_token": token, "vault_version": version, "kdf": testKDF(), "auth_key": random32(), "vault_password_envelope": symmetric(32),
@@ -300,7 +306,7 @@ func TestRegistration(t *testing.T) {
 	st := p.want(200, "POST", "/auth/register", p.registration)
 	user, vault, device := st["user"].(obj), st["vault"].(obj), st["device"].(obj)
 	if user["username"] != "admin.1" || user["role"] != "admin" || device["current"] != true ||
-		vault["version"] != 1.0 || vault["password_envelope"] != p.registration["vault_password_envelope"] ||
+		vault["version"] != 1.0 || vault["password_envelope"] != "" || vault["password_check"] != passwordCheck(p.registration) ||
 		vault["device_envelope"] != p.registration["device"].(obj)["envelope"] || vault["kdf"].(obj)["salt"] != p.registration["kdf"].(obj)["salt"] ||
 		vault["account_private_envelope"] != p.registration["account_private_envelope"] || st["account_public_key"] != p.registration["account_public_key"] {
 		t.Fatalf("session = %v", st)
@@ -467,6 +473,13 @@ func TestVaultNeedsPasswordOrDevice(t *testing.T) {
 		}
 	}
 	b.wantCode("forbidden", "POST", "/vault/unlock", obj{"current_auth_key": random32()})
+	if code, text := p.send(p.request("GET", "/session", nil)); code != 200 || strings.Contains(text, secrets[0].(string)) {
+		t.Errorf("session of a registered browser = %d %s", code, text)
+	}
+	proven := p.want(200, "POST", "/vault/unlock", obj{"current_auth_key": p.authKey})["vault"].(obj)
+	if proven["password_envelope"] != secrets[0] || proven["password_check"] != passwordCheck(p.registration) {
+		t.Errorf("vault of a registered browser = %v", proven)
+	}
 	again := b.want(200, "POST", "/vault/unlock", obj{"current_auth_key": p.authKey})
 	if !maps.EqualFunc(vault, again["vault"].(obj), func(a, b any) bool { return fmt.Sprint(a) == fmt.Sprint(b) }) || again["device"] != nil {
 		t.Fatalf("unlock = %v", again)
@@ -565,7 +578,7 @@ func TestPasswordChange(t *testing.T) {
 	change := p.passwordChange(1)
 	p.want(204, "POST", "/account/password", change)
 
-	if st := p.want(200, "GET", "/session", nil); st["vault"].(obj)["password_envelope"] != change["vault_password_envelope"] {
+	if st := p.want(200, "GET", "/session", nil); st["vault"].(obj)["password_check"] != passwordCheck(change) {
 		t.Fatalf("vault = %v", st["vault"])
 	}
 	second.wantCode("unauthorized", "GET", "/session", nil)
@@ -620,7 +633,7 @@ func TestAccountRecovery(t *testing.T) {
 	guest.wantCode("conflict", "POST", "/auth/recovery/finish", recoveryFinish(token, 2))
 	finish := recoveryFinish(token, 1)
 	st := guest.want(200, "POST", "/auth/recovery/finish", finish)
-	if st["device"].(obj)["id"] != finish["device"].(obj)["id"] || st["vault"].(obj)["password_envelope"] != finish["vault_password_envelope"] {
+	if st["device"].(obj)["id"] != finish["device"].(obj)["id"] || st["vault"].(obj)["password_check"] != passwordCheck(finish) {
 		t.Fatalf("session = %v", st)
 	}
 	s.browser().wantCode("unauthorized", "POST", "/auth/recovery/finish", recoveryFinish(token, 1))
@@ -678,7 +691,7 @@ func TestVaultRotation(t *testing.T) {
 	rotation := p.rotation(1, a, trashed)
 	p.want(204, "POST", "/vault/rotate", rotation)
 	vault := p.want(200, "GET", "/session", nil)["vault"].(obj)
-	if vault["version"] != 2.0 || vault["device_envelope"] != rotation["device_envelope"] || vault["password_envelope"] != rotation["vault_password_envelope"] ||
+	if vault["version"] != 2.0 || vault["device_envelope"] != rotation["device_envelope"] || vault["password_check"] != passwordCheck(rotation) ||
 		vault["account_private_envelope"] != rotation["account_private_envelope"] {
 		t.Fatalf("vault = %v", vault)
 	}
@@ -866,7 +879,11 @@ func TestRateLimits(t *testing.T) {
 	limited("203.0.113.1").untilLimited(31, "POST", "/auth/login", func() obj { return obj{"username": testID(), "auth_key": random32()} })
 	limited("203.0.113.2").untilLimited(61, "POST", "/auth/prelogin", func() obj { return obj{"username": testID()} })
 	limited("203.0.113.3").untilLimited(6, "POST", "/auth/recovery/start", func() obj { return obj{"username": p.name, "recovery_auth": random32()} })
-	limited("203.0.113.4").untilLimited(21, "POST", "/auth/register", func() obj { return s.person("eve").registration })
+	s.openRegistration()
+	for range 20 {
+		limited("203.0.113.4").want(200, "POST", "/auth/register", s.person("eve-"+testID()[:8]).registration)
+	}
+	limited("203.0.113.4").wantCode("rate_limited", "POST", "/auth/register", s.person("eve").registration)
 	limited("203.0.113.5").untilLimited(31, "POST", "/auth/passkey/begin", func() obj { return obj{} })
 	limited("203.0.113.6").untilLimited(21, "POST", "/auth/passkey/finish", func() obj { return obj{"challenge_id": "x", "credential": obj{}} })
 	limited("203.0.113.7").untilLimited(21, "POST", "/auth/recovery/finish", func() obj { return recoveryFinish("x", 1) })

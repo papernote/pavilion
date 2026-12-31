@@ -510,6 +510,23 @@ func TestDownloadRefusesTrashedFolder(t *testing.T) {
 	}
 }
 
+func TestFullServerKeepsNoUnfinishedUpload(t *testing.T) {
+	e, f := setup(t)
+	source := e.write("a", "a")
+	for _, request := range []struct{ method, path string }{{"POST", "/uploads"}, {"PUT", "/chunks/0"}, {"POST", "/commit"}} {
+		e.slept = nil
+		f.failTimes(1, request.method, request.path, 507, "server_full", nil)
+		got := e.expect(ExitQuota, "upload", source, "/")
+		if len(e.slept) != 0 || !strings.Contains(got.errOut, "disk of the server is full") {
+			t.Fatalf("%v: slept %v, stderr = %q", request, e.slept, got.errOut)
+		}
+		if len(f.uploads) != 0 {
+			t.Fatalf("%v: the upload still takes up space", request)
+		}
+	}
+	e.ok("upload", source, "/")
+}
+
 func TestFatalErrorNamesAllFailures(t *testing.T) {
 	e, f := setup(t)
 	f.put("a", "x")

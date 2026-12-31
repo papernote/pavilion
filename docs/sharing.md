@@ -35,4 +35,6 @@ The code check makes sure that you share with the right person. They can view an
 
 Open **Shared**, then **Shared by me**. Choose the share and revoke it.
 
+Revoking does not change the key of a file. Someone who kept the key could still read later versions if they got hold of the stored data. To shut them out for good, delete the file and upload it as a new one.
+
 Files that others share with you are on the **Shared with me** tab. You can remove them from your list there.

@@ -186,6 +186,26 @@ func TestPublicShare(t *testing.T) {
 	}
 }
 
+func TestEndedShareIDsStayTaken(t *testing.T) {
+	c := newCloud(t)
+	anna, mallory := c.user("anna"), c.user("mallory")
+	revoked, emptied := c.file(anna, nil), c.file(anna, nil)
+	first, second := shareBody(revoked, "", nil), shareBody(emptied, "", nil)
+	c.want(200, anna, "POST", "/shares", first)
+	c.want(200, anna, "POST", "/shares", second)
+	c.want(204, anna, "DELETE", "/shares/"+first["id"].(string), nil)
+	// The last file of a share takes the share with it.
+	c.want(200, anna, "POST", "/nodes/"+emptied.node+"/trash", nil)
+	c.want(204, anna, "DELETE", "/nodes/"+emptied.node, nil)
+	for _, ended := range []obj{first, second} {
+		body := shareBody(c.file(mallory, nil), "", nil)
+		body["id"] = ended["id"]
+		c.want(409, mallory, "POST", "/shares", body)
+		c.want(410, testCaller{}, "GET", "/public/shares/"+ended["id"].(string), nil)
+	}
+	c.want(409, anna, "POST", "/shares", first)
+}
+
 func TestShareOfFolders(t *testing.T) {
 	c := newCloud(t)
 	u, bob := c.user("anna"), c.user("bob")

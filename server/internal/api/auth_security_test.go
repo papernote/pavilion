@@ -186,6 +186,18 @@ func TestBodyIsNotReadWithoutAccess(t *testing.T) {
 	}
 }
 
+func TestPublicBodiesAreSmall(t *testing.T) {
+	s := newSite(t)
+	s.admin()
+	for _, path := range []string{"/auth/prelogin", "/auth/register", "/auth/login", "/auth/passkey/finish", "/auth/recovery/start", "/auth/recovery/finish"} {
+		s.browser().wantCode("too_large", "POST", path, obj{"username": strings.Repeat("a", publicBodyLimit)})
+	}
+	raw, _ := json.Marshal(s.person("somebody").registration)
+	if len(raw) > publicBodyLimit/4 {
+		t.Errorf("a registration takes %d bytes", len(raw))
+	}
+}
+
 func TestSessionCookieRemovesNoDevice(t *testing.T) {
 	s := newSite(t)
 	p := s.admin()

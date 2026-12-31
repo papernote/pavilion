@@ -49,7 +49,7 @@ vectors: web/node_modules/.installed
 	rm -rf $(INTEROP_DIR) && mkdir -p $(INTEROP_DIR)
 	go test ./cli/internal/crypto -count=1
 	go test ./cli/internal/crypto -run TestInteropWrite -count=1 -interop-out=$(INTEROP_DIR)/go.json
-	cd web && PAVILION_INTEROP_IN=$(INTEROP_DIR)/go.json PAVILION_INTEROP_OUT=$(INTEROP_DIR)/ts.json bunx vitest run src/services/crypto
+	cd web && PAVILION_INTEROP_IN=$(INTEROP_DIR)/go.json PAVILION_INTEROP_OUT=$(INTEROP_DIR)/ts.json bunx --bun vitest run src/services/crypto
 	go test ./cli/internal/crypto -run TestInteropOpen -count=1 -interop-in=$(INTEROP_DIR)/ts.json
 
 # Only the server embeds the web build.

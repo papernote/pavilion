@@ -39,8 +39,8 @@ func authError(err error) error {
 		return BadRequest(err.Error())
 	case is(auth.ErrNotFound, devices.ErrNotFound):
 		return NotFound(err.Error())
-	case is(auth.ErrChanged, auth.ErrPasskeyExists, auth.ErrTOTPEnabled, auth.ErrTOTPDisabled, users.ErrUsernameTaken, users.ErrIDTaken,
-		users.ErrVersion, devices.ErrExists, devices.ErrNodesChanged, admin.ErrTokenBound):
+	case is(auth.ErrChanged, auth.ErrPasskeyExists, auth.ErrTooManyPasskeys, auth.ErrTOTPEnabled, auth.ErrTOTPDisabled,
+		users.ErrUsernameTaken, users.ErrIDTaken, users.ErrVersion, devices.ErrExists, devices.ErrNodesChanged, admin.ErrTokenBound):
 		return Conflict(err.Error())
 	}
 	return err

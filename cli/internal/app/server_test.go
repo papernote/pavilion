@@ -23,6 +23,7 @@ import (
 	"regexp"
 	"runtime"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -342,16 +343,40 @@ func TestRealServer(t *testing.T) {
 		t.Fatal(got.out)
 	}
 
-	// Enough requests to exceed the server's burst limit, with real waiting.
 	many := map[string]string{}
 	for i := range 200 {
 		name := fmt.Sprintf("f%03d", i)
 		many[name] = name
 		e.write("many/"+name, name)
 	}
-	e.slept = nil
-	e.onSleep = func() { time.Sleep(e.slept[len(e.slept)-1]) }
 	e.ok("mkdir", "/many")
+	// Other requests with the same token use up the burst until the client has to wait for real.
+	owned := &App{Getenv: func(k string) string { return e.vars[k] }}
+	bearer := http.Header{"Authorization": {"Bearer " + must(must(owned.openStore()).LoadCredentials()).Token}}
+	burn := func() error { _, err := s.request("GET", "/external/me", nil, bearer); return err }
+	waited := make(chan struct{})
+	stop := sync.OnceFunc(func() { close(waited) })
+	defer stop()
+	for range 8 {
+		go func() {
+			for {
+				select {
+				case <-waited:
+					return
+				default:
+					burn()
+				}
+			}
+		}()
+	}
+	err := burn()
+	for ; err == nil; err = burn() {
+	}
+	if !api.IsCode(err, "rate_limited") {
+		t.Fatal(err)
+	}
+	e.slept = nil
+	e.onSleep = func() { stop(); time.Sleep(e.slept[len(e.slept)-1]) }
 	e.ok("sync", e.path("many"), "/many")
 	e.ok("download", "-r", "/many", e.path("copy"))
 	wantTree(t, "many files", e.tree("copy"), many)

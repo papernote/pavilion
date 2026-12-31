@@ -163,7 +163,7 @@ func exitCode(err error) int {
 	}
 	if e, ok := errors.AsType[*api.Error](err); ok {
 		switch {
-		case e.Code == "quota_exceeded" || e.Code == "too_large":
+		case e.Code == "quota_exceeded" || e.Code == "too_large" || e.Code == "server_full":
 			return ExitQuota
 		case e.Status == 401 || e.Status == 403:
 			return ExitAccess
@@ -209,6 +209,8 @@ func hintFor(err error) string {
 		return "The item was removed on the server in the meantime. List the folder again."
 	case "too_large":
 		return "The file is larger than the server allows."
+	case "server_full":
+		return "The disk of the server is full. Delete files and empty the trash, or ask the administrator to free space."
 	case "rate_limited":
 		return fmt.Sprintf("The server asks to wait %s before trying again.", e.RetryAfter)
 	}

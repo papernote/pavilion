@@ -139,8 +139,10 @@ describe('saving', () => {
     Object.assign(stored(), { revision, index_envelope })
     await expect(safeSessions.change(id, folder('newer'))).rejects.toThrow(UserError)
     expect(stored().revision).toBe(revision)
-    await reopen()
-    expect(safeSessions.get(id)?.isRolledBack).toBe(true)
+    for (let opened = 0; opened < 2; opened++) {
+      await reopen()
+      expect(safeSessions.get(id)?.isRolledBack).toBe(true)
+    }
   })
 })
 

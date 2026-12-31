@@ -377,8 +377,8 @@ func (s *Service) commit(ctx context.Context, p identity.Principal, id string, c
 		return err
 	})
 	if err != nil {
-		// Only a refusal is certain to be rolled back, and only a fresh object is certain to be ours.
-		if fresh && !accepted {
+		// Only a refusal or a full disk is certain to be rolled back, and only a fresh object is certain to be ours.
+		if fresh && (!accepted || database.IsFull(err)) {
 			if err := s.store.Reopen(id); err != nil {
 				s.log.Warn("refused content stays unreferenced", "content_id", id, "error", err)
 			}

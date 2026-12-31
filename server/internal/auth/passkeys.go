@@ -21,6 +21,7 @@ import (
 const (
 	challengeLifetime = 5 * time.Minute
 	maxChallenges     = 10000
+	maxPasskeys       = 20
 )
 
 func newWebAuthn(origin *url.URL) (*webauthn.WebAuthn, error) {
@@ -243,6 +244,10 @@ func (s *Service) BeginPasskeyRegistration(ctx context.Context, p identity.Princ
 	if err != nil {
 		return "", nil, err
 	}
+	// Refused before the browser creates a passkey that could not be stored.
+	if len(user.credentials) >= maxPasskeys {
+		return "", nil, ErrTooManyPasskeys
+	}
 	var exclude []protocol.CredentialDescriptor
 	for _, c := range user.credentials {
 		exclude = append(exclude, c.Descriptor())
@@ -293,6 +298,9 @@ func (s *Service) FinishPasskeyRegistration(ctx context.Context, p identity.Prin
 		}
 		if _, _, exists := user.row(created.ID); exists {
 			return ErrPasskeyExists
+		}
+		if len(user.credentials) >= maxPasskeys {
+			return ErrTooManyPasskeys
 		}
 		if _, err := tx.ExecContext(ctx, `INSERT INTO passkeys (id, user_id, name, credential, created_at) VALUES (?, ?, ?, ?, ?)`,
 			out.ID, p.UserID, name, string(raw), out.CreatedAt); err != nil {

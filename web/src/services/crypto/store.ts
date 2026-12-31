@@ -1,7 +1,8 @@
-import { equalBytes, type Bytes } from './bytes'
+import { equalBytes, sha256, type Bytes } from './bytes'
 import { assertId } from './contexts'
 import { AccountNameMismatchError, CryptoError, FormatError, PinnedKeyMismatchError, VaultRollbackError } from './errors'
 import type { DeviceKeyPair } from './keyPairs'
+import type { VaultKey } from './keys'
 import type { UploadState } from './upload'
 
 const DATABASE = 'pavilion-keys'
@@ -26,6 +27,8 @@ interface PinRecord {
   username?: string
   /** The newest vault version that was opened here. */
   vaultVersion?: number
+  /** SHA-256 of the vault key of that version. */
+  vaultKeyHash?: Bytes
   /** The newest index revision by safe ID, which shows when the server returns an old one. */
   safeRevisions?: Record<string, number>
 }
@@ -202,14 +205,22 @@ export class KeyStore {
     if (version < (pin?.vaultVersion ?? 0)) throw new VaultRollbackError()
   }
 
-  /** Call only after opening the vault, because until then the server could have made up the version. */
-  async advanceVaultVersion(userId: string, version: number): Promise<void> {
+  /** A device envelope proves nothing after a rotation, because the account key that sealed it never changes. */
+  async isPinnedVault(userId: string, version: number, vaultKey: VaultKey): Promise<boolean> {
+    const hash = await sha256(vaultKey)
+    const pin = (await this.readPins()).find((known) => known.userId === userId)
+    return pin?.vaultVersion === version && pin.vaultKeyHash !== undefined && equalBytes(pin.vaultKeyHash, hash)
+  }
+
+  /** Call only with a vault key from the password, the recovery key or this browser itself. */
+  async pinVault(userId: string, version: number, vaultKey: VaultKey): Promise<void> {
+    const vaultKeyHash = await sha256(vaultKey)
     await this.run(['accountPins'], 'readwrite', async (store) => {
       const pins = store('accountPins')
       const pin = await request(pins.get(userId) as IDBRequest<PinRecord | undefined>)
       if (!pin) throw new CryptoError('Unknown account')
       if (version < (pin.vaultVersion ?? 0)) throw new VaultRollbackError()
-      await request(pins.put({ ...pin, vaultVersion: version } satisfies PinRecord))
+      await request(pins.put({ ...pin, vaultVersion: version, vaultKeyHash } satisfies PinRecord))
     })
   }
 
@@ -219,6 +230,7 @@ export class KeyStore {
     return pin?.safeRevisions?.[safeId] ?? 0
   }
 
+  /** Never goes back, so that the warning about an old index stays; null forgets the safe. */
   async setSafeRevision(userId: string, safeId: string, revision: number | null): Promise<void> {
     assertId(safeId)
     await this.run(['accountPins'], 'readwrite', async (store) => {
@@ -226,7 +238,8 @@ export class KeyStore {
       const pin = await request(pins.get(userId) as IDBRequest<PinRecord | undefined>)
       if (!pin) return
       const others = Object.entries(pin.safeRevisions ?? {}).filter(([id]) => id !== safeId)
-      const safeRevisions = Object.fromEntries(revision === null ? others : [...others, [safeId, revision]])
+      const newest = revision === null ? null : Math.max(revision, pin.safeRevisions?.[safeId] ?? 0)
+      const safeRevisions = Object.fromEntries(newest === null ? others : [...others, [safeId, newest]])
       await request(pins.put({ ...pin, safeRevisions } satisfies PinRecord))
     })
   }

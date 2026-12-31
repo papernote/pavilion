@@ -20,6 +20,8 @@ export const errors = {
   tooLarge: 'This is larger than the server allows.',
   invalidResponse: 'Unexpected answer from the server. Try again later.',
   internal: 'The server had a problem. Try again later.',
+  serverFull:
+    'The disk of the server is full. Discard unfinished uploads, empty the trash or ask the administrator to free space.',
   tooManyAttempts: 'Too many attempts. Wait a little and try again.',
   tooManyAttemptsFor: 'Too many attempts. Try again in {time}.',
 

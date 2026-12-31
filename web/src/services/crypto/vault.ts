@@ -1,6 +1,6 @@
 import { equalBytes, fromBase64Url, toBase64Url, utf8, type Bytes } from './bytes'
 import { assertId, contexts, type Context } from './contexts'
-import { openEnvelope, sealEnvelope } from './envelope'
+import { matchesEnvelope, openEnvelope, sealEnvelope } from './envelope'
 import { PinnedKeyMismatchError } from './errors'
 import { openHpke, sealHpke } from './hpke'
 import {
@@ -54,6 +54,10 @@ export const openVaultKeyWithPassword = (
   scope: VaultScope,
 ): Promise<VaultKey> =>
   openKey(wrapKey, contexts.vaultKeyPassword(scope.userId, scope.vaultVersion), envelope)
+
+/** Tests a password without its envelope, which only someone who holds the vault key can do. */
+export const isVaultPassword = (wrapKey: CryptoKey, vault: VaultKey, check: Bytes, scope: VaultScope): Promise<boolean> =>
+  matchesEnvelope(wrapKey, utf8(contexts.vaultKeyPassword(scope.userId, scope.vaultVersion)), vault, check)
 
 export const sealVaultKeyWithRecovery = (wrapKey: CryptoKey, vault: VaultKey, scope: VaultScope) =>
   seal(wrapKey, contexts.vaultKeyRecovery(scope.userId, scope.vaultVersion), vault)

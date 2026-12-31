@@ -23,6 +23,7 @@ type Config struct {
 	TLSKey             string `json:"tls_key"`
 	InsecureHTTP       bool   `json:"insecure_http"`
 	HTTPRedirectListen string `json:"http_redirect_listen"`
+	TrustedProxy       string `json:"trusted_proxy"`
 	DatabasePath       string `json:"database_path"`
 	StoragePath        string `json:"storage_path"`
 	UploadsPath        string `json:"uploads_path"`
@@ -32,7 +33,8 @@ type Config struct {
 	// Harmless oddities, logged once logging is up.
 	Warnings []string `json:"-"`
 
-	origin *url.URL
+	origin  *url.URL
+	proxies netip.Prefix
 }
 
 func Default() Config {
@@ -75,6 +77,7 @@ func (c *Config) applyEnv(environ []string) error {
 		"TLS_CERT":             &c.TLSCert,
 		"TLS_KEY":              &c.TLSKey,
 		"HTTP_REDIRECT_LISTEN": &c.HTTPRedirectListen,
+		"TRUSTED_PROXY":        &c.TrustedProxy,
 		"DATABASE_PATH":        &c.DatabasePath,
 		"STORAGE_PATH":         &c.StoragePath,
 		"UPLOADS_PATH":         &c.UploadsPath,
@@ -132,6 +135,11 @@ func (c *Config) validate() error {
 		fail("public_url: %w", err)
 	}
 	c.origin = origin
+	if c.TrustedProxy != "" {
+		if c.proxies, err = parseNetwork(c.TrustedProxy); err != nil {
+			fail("trusted_proxy: %w", err)
+		}
+	}
 
 	for _, p := range []struct{ key, value string }{
 		{"database_path", c.DatabasePath},
@@ -161,6 +169,21 @@ func (c *Config) RequireTLS() error {
 func (c *Config) Origin() *url.URL {
 	u := *c.origin
 	return &u
+}
+
+// Proxies returns the parsed trusted_proxy, which contains no address when it is unset.
+func (c *Config) Proxies() netip.Prefix { return c.proxies }
+
+func parseNetwork(raw string) (netip.Prefix, error) {
+	if addr, err := netip.ParseAddr(raw); err == nil {
+		addr = addr.Unmap()
+		return netip.PrefixFrom(addr, addr.BitLen()), nil
+	}
+	prefix, err := netip.ParsePrefix(raw)
+	if err != nil {
+		return prefix, errors.New("must be an IP address or a network such as 172.30.0.0/24")
+	}
+	return prefix, nil
 }
 
 func parseOrigin(raw string, allowHTTP bool) (*url.URL, error) {

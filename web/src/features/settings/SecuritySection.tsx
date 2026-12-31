@@ -113,6 +113,7 @@ function RotationDialog({ onClose }: DialogProps) {
               <li>{t('settings.replaceVaultKeyEffectRecoveryKey')}</li>
               <li>{t('settings.replaceVaultKeyEffectPassword')}</li>
               <li>{t('settings.replaceVaultKeyLimits')}</li>
+              <li>{t('settings.replaceVaultKeyShares')}</li>
             </ul>
           </Typography>
           <CurrentPassword value={password} onChange={setPassword} disabled={change.busy} />

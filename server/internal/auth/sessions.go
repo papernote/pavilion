@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 
@@ -232,9 +233,17 @@ func (s *Service) Logout(ctx context.Context, p identity.Principal, ip string) e
 type Vault struct {
 	Version          int64
 	KDF              users.KDF
-	PasswordEnvelope []byte
+	PasswordEnvelope []byte // nil unless the password was just proven
+	PasswordCheck    []byte
 	DeviceEnvelope   []byte // nil without a device
 	AccountPrivate   []byte
+}
+
+const envelopePrefix = 2 + 12 // version, algorithm and nonce
+
+// passwordCheck lets only someone who holds the vault key, and so can rebuild the envelope, test a password.
+func passwordCheck(envelope []byte) []byte {
+	return slices.Concat(envelope[:envelopePrefix], digest(envelope))
 }
 
 type State struct {
@@ -277,7 +286,13 @@ func (s *Service) State(ctx context.Context, userID, sessionID, deviceID string,
 	case !passwordProven:
 		return st, nil
 	}
-	st.Vault = &Vault{account.VaultVersion, account.Password.KDF, account.Password.Envelope, d.Envelope, account.AccountPrivate}
+	st.Vault = &Vault{
+		Version: account.VaultVersion, KDF: account.Password.KDF, PasswordCheck: passwordCheck(account.Password.Envelope),
+		DeviceEnvelope: d.Envelope, AccountPrivate: account.AccountPrivate,
+	}
+	if passwordProven {
+		st.Vault.PasswordEnvelope = account.Password.Envelope
+	}
 	return st, nil
 }
 

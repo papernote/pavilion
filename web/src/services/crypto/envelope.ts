@@ -1,4 +1,4 @@
-import { concat, randomBytes, type Bytes } from './bytes'
+import { concat, equalBytes, randomBytes, sha256, type Bytes } from './bytes'
 import {
   DecryptionError,
   FormatError,
@@ -20,8 +20,7 @@ export function checkEnvelopeHeader(envelope: Bytes, algorithm: number): void {
   if (alg !== algorithm) throw new UnsupportedAlgorithmError(`Unsupported envelope algorithm ${alg}`)
 }
 
-export async function sealRecord(key: CryptoKey, aad: Bytes, plaintext: Bytes): Promise<Bytes> {
-  const nonce = randomBytes(NONCE_LENGTH)
+export async function sealRecord(key: CryptoKey, aad: Bytes, plaintext: Bytes, nonce = randomBytes(NONCE_LENGTH)): Promise<Bytes> {
   const sealed = await crypto.subtle.encrypt(
     { name: 'AES-GCM', iv: nonce, additionalData: aad, tagLength: 128 },
     key,
@@ -55,6 +54,16 @@ export async function sealEnvelope(key: CryptoKey, aad: Bytes, plaintext: Bytes)
     Uint8Array.of(VERSION, ALG_AES_256_GCM),
     await sealRecord(key, aad, plaintext),
   )
+}
+
+/** Whether sealing this plaintext again gives the envelope of which only the prefix and the SHA-256 are known. */
+export async function matchesEnvelope(key: CryptoKey, aad: Bytes, plaintext: Bytes, check: Bytes): Promise<boolean> {
+  checkEnvelopeHeader(check, ALG_AES_256_GCM)
+  const prefix = check.subarray(0, 2 + NONCE_LENGTH)
+  const hash = check.subarray(prefix.length)
+  if (hash.length !== 32) throw new FormatError('Invalid envelope hash')
+  const envelope = concat(prefix.subarray(0, 2), await sealRecord(key, aad, plaintext, prefix.subarray(2)))
+  return equalBytes(await sha256(envelope), hash)
 }
 
 export function openEnvelope(key: CryptoKey, aad: Bytes, envelope: Bytes): Promise<Bytes> {

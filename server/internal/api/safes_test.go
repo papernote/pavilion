@@ -18,6 +18,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"pavilion/server/internal/admin"
 	"pavilion/server/internal/database"
@@ -291,6 +292,29 @@ func TestSafeMemoryIsBounded(t *testing.T) {
 	}
 	if _, err := hold(hexID(99), safeBodyLimit); err != nil {
 		t.Error("memory was not released")
+	}
+}
+
+func TestStalledSafeIndexIsCutOff(t *testing.T) {
+	s := newSite(t)
+	p := s.admin()
+	body := indexBody(1, nil, nil)
+	body["index_envelope"] = symmetric(2 << 20)
+	r := p.request("PUT", "/safes/"+p.safe()+"/index", body)
+	w, sent, start := &deadlineRecorder{ResponseWriter: httptest.NewRecorder()}, r.Body, time.Now()
+	var first time.Duration
+	r.Body = io.NopCloser(readerFunc(func(b []byte) (int, error) {
+		if first == 0 {
+			first = w.read.Sub(start)
+		}
+		return sent.Read(b)
+	}))
+	s.handler.ServeHTTP(w, r)
+	if first < rotationGrace || first > rotationGrace+5*time.Second {
+		t.Errorf("a sender may stall for %s", first)
+	}
+	if n := s.number(`SELECT revision FROM safes`); n != 2 {
+		t.Errorf("the index was not saved, revision %d", n)
 	}
 }
 

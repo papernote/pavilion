@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { NodeKeyEnvelope, RotateVaultRequest } from '@/services/api/types'
+import type { NodeKeyEnvelope, RotateVaultRequest, Session } from '@/services/api/types'
 import { api, setCsrfToken } from '@/services/api/client'
 import {
+  confirmPassword,
   prepareRecoveryKey,
   prepareRotation,
   preparePasswordChange,
@@ -279,6 +280,21 @@ describe('account recovery', () => {
 })
 
 describe('password and recovery key', () => {
+  it('checks a password without the envelope and without sending anything', async () => {
+    await signUp()
+    const { vault } = await api.get<Session>('/session')
+    expect(vault).toMatchObject({ password_envelope: '', password_check: expect.stringMatching(/^.{62}$/) as string })
+    const before = server.requests.length
+    await confirmPassword(PASSWORD)
+    await expect(confirmPassword('password of a vault')).rejects.toThrow(WrongPasswordError)
+    expect(server.requests.slice(before).map(({ method, path }) => `${method} ${path}`)).toEqual(['GET /session', 'GET /session'])
+
+    await sendPasswordChange(await preparePasswordChange(PASSWORD, 'another long password'))
+    await expect(confirmPassword(PASSWORD)).rejects.toThrow(WrongPasswordError)
+    await sendRotation(await prepareRotation('another long password'))
+    await confirmPassword('another long password')
+  })
+
   it('changes the password without touching the vault key', async () => {
     const { controller } = await signUp()
     const { vaultKey } = getVault()
@@ -405,6 +421,17 @@ describe('vault rotation', () => {
     expect(getVault().vaultVersion).toBe(2)
     await openAll([node], Array.from(server.nodes.values()))
     expect(server.requests.filter(({ path }) => path === '/vault/rotate')).toHaveLength(1)
+  })
+
+  it('asks for the password when this browser never learned that its rotation was applied', async () => {
+    await signUp()
+    server.loseAnswerTo = '/vault/rotate'
+    await expect(sendRotation(await prepareRotation(PASSWORD))).rejects.toMatchObject({ code: 'network' })
+    const reloaded = await server.open()
+    expect(reloaded.getState()).toMatchObject({ status: 'locked', reason: 'password' })
+    await reloaded.unlockWithPassword(PASSWORD)
+    expect(getVault().vaultVersion).toBe(2)
+    expect(status(await server.open())).toBe('authenticated')
   })
 
   it('stops when another device rotated first', async () => {

@@ -12,10 +12,10 @@ import (
 )
 
 const (
-	externalIPRate     = 100
-	externalIPBurst    = 1000
-	externalTokenRate  = 50
-	externalTokenBurst = 500
+	externalIPRate     = 400
+	externalIPBurst    = 4000
+	externalTokenRate  = 200
+	externalTokenBurst = 2000
 
 	routeUnmatched = "unmatched"
 )

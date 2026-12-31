@@ -39,7 +39,10 @@ export interface NewDevice {
 export interface SessionVault {
   version: number
   kdf: Kdf
+  /** Empty unless this answer follows a proof of the password. */
   password_envelope: EncodedBytes
+  /** The first 14 bytes and the SHA-256 of the password envelope. */
+  password_check: EncodedBytes
   /** Empty while the session has no device. */
   device_envelope: EncodedBytes
   account_private_envelope: EncodedBytes

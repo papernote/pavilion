@@ -228,7 +228,7 @@ func retryDelay(err error, attempt int) (time.Duration, bool) {
 		if e.Status == http.StatusTooManyRequests {
 			return max(e.RetryAfter, backoff), e.RetryAfter <= maxRetryAfter
 		}
-		return backoff, e.Status >= 500 && e.Status != http.StatusNotImplemented
+		return backoff, e.Status >= 500 && e.Status != http.StatusNotImplemented && e.Code != "server_full"
 	}
 	if _, ok := errors.AsType[*tls.CertificateVerificationError](err); ok {
 		return 0, false

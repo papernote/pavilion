@@ -9,13 +9,18 @@ import (
 	"pavilion/server/internal/encryption"
 )
 
-const accountEvents = 200
+const (
+	accountEvents = 200
+
+	// publicBodyLimit bounds what a request without a session can make the server hold.
+	publicBodyLimit = 16 << 10
+)
 
 func (a *authHandlers) prelogin(w http.ResponseWriter, r *http.Request) error {
 	var in struct {
 		Username string `json:"username"`
 	}
-	if err := DecodeJSON(w, r, &in, DefaultBodyLimit); err != nil {
+	if err := DecodeJSON(w, r, &in, publicBodyLimit); err != nil {
 		return err
 	}
 	kdf, err := a.auth.Prelogin(r.Context(), in.Username, a.client(r))
@@ -42,7 +47,7 @@ func (a *authHandlers) register(w http.ResponseWriter, r *http.Request) error {
 		AccountPrivateEnvelope Bytes          `json:"account_private_envelope"`
 		Device                 newDeviceInput `json:"device"`
 	}
-	if err := DecodeJSON(w, r, &in, DefaultBodyLimit); err != nil {
+	if err := DecodeJSON(w, r, &in, publicBodyLimit); err != nil {
 		return err
 	}
 	if err := firstError(
@@ -75,7 +80,7 @@ func (a *authHandlers) login(w http.ResponseWriter, r *http.Request) error {
 		AuthKey  Bytes  `json:"auth_key"`
 		TOTPCode string `json:"totp_code"`
 	}
-	if err := DecodeJSON(w, r, &in, DefaultBodyLimit); err != nil {
+	if err := DecodeJSON(w, r, &in, publicBodyLimit); err != nil {
 		return err
 	}
 	if err := checkKey("auth_key", in.AuthKey); err != nil {
@@ -114,7 +119,7 @@ func (a *authHandlers) passkeyLoginFinish(w http.ResponseWriter, r *http.Request
 		ChallengeID string         `json:"challenge_id"`
 		Credential  jsontext.Value `json:"credential"`
 	}
-	if err := DecodeJSON(w, r, &in, DefaultBodyLimit); err != nil {
+	if err := DecodeJSON(w, r, &in, publicBodyLimit); err != nil {
 		return err
 	}
 	g, err := a.auth.FinishPasskeyLogin(r.Context(), in.ChallengeID, in.Credential, a.client(r))
@@ -129,7 +134,7 @@ func (a *authHandlers) recoveryStart(w http.ResponseWriter, r *http.Request) err
 		Username     string `json:"username"`
 		RecoveryAuth Bytes  `json:"recovery_auth"`
 	}
-	if err := DecodeJSON(w, r, &in, DefaultBodyLimit); err != nil {
+	if err := DecodeJSON(w, r, &in, publicBodyLimit); err != nil {
 		return err
 	}
 	if err := checkKey("recovery_auth", in.RecoveryAuth); err != nil {
@@ -160,7 +165,7 @@ func (a *authHandlers) recoveryFinish(w http.ResponseWriter, r *http.Request) er
 		RecoveryAuth          Bytes          `json:"recovery_auth"`
 		Device                newDeviceInput `json:"device"`
 	}
-	if err := DecodeJSON(w, r, &in, DefaultBodyLimit); err != nil {
+	if err := DecodeJSON(w, r, &in, publicBodyLimit); err != nil {
 		return err
 	}
 	if err := firstError(
@@ -295,7 +300,8 @@ func (a *authHandlers) passkeyFinish(w http.ResponseWriter, r *http.Request) err
 		Name        string         `json:"name"`
 		Credential  jsontext.Value `json:"credential"`
 	}
-	if err := DecodeJSON(w, r, &in, DefaultBodyLimit); err != nil {
+	// Passkeys do not count against the quota, so their size is bounded here.
+	if err := DecodeJSON(w, r, &in, publicBodyLimit); err != nil {
 		return err
 	}
 	if err := checkName("name", in.Name); err != nil {

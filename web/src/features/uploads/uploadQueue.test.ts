@@ -163,6 +163,23 @@ describe('retries', () => {
     expect(localStorage).toHaveLength(0)
   })
 
+  it.each([
+    ['POST', /^\/uploads$/],
+    ['PUT', /chunks\/0$/],
+    ['POST', /commit$/],
+  ] as const)('explains a full server without retrying and frees the space on request (%s %s)', async (method, path) => {
+    server.fail(method, path, { status: 507, code: 'server_full' }, 2)
+    await add([makeFile('a.bin', pattern(10))])
+    await settled('failed')
+    expect(server.count(method, path)).toBe(1)
+    expect(queue.getSnapshot()[0]?.error).toContain('disk of the server is full')
+    queue.retry(firstId())
+    await expect.poll(() => server.count(method, path)).toBe(2)
+    await settled('failed')
+    await queue.cancel(firstId())
+    expect(server.uploads.size).toBe(0)
+  })
+
   it('waits for the connection', async () => {
     const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
     server.fail('PUT', /chunks\/0$/, 'network')
