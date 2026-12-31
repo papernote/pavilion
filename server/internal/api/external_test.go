@@ -469,12 +469,12 @@ func TestAdministration(t *testing.T) {
 	}
 
 	for _, body := range []string{`{"backup_keep":-1}`, `{"backup_keep":1001}`, `{"backup_interval_hours":8761}`, `{"max_link_ttl_days":3651}`,
-		`{"max_file_bytes":-1}`, `{"default_quota_bytes":9007199254740992}`, `{"unknown":1}`, `{"registration_open":1}`,
+		`{"max_file_bytes":-1}`, `{"trash_quota_percent":101}`, `{"default_quota_bytes":9007199254740992}`, `{"unknown":1}`, `{"registration_open":1}`,
 		`{"registration_open":true,"backup_keep":-1}`} {
 		e.expect(e.do("PATCH", "/api/v1/admin/settings", body, ""), 400, "bad_request")
 	}
 	if w := e.do("PATCH", "/api/v1/admin/settings", `{"max_link_ttl_days":9}`, ""); w.Body.String() !=
-		`{"external_api_enabled":false,"registration_open":false,"public_links_enabled":true,"max_link_ttl_days":9,"default_quota_bytes":0,"max_file_bytes":0,"backup_interval_hours":24,"backup_keep":7}` {
+		`{"external_api_enabled":false,"registration_open":false,"public_links_enabled":true,"max_link_ttl_days":9,"default_quota_bytes":0,"max_file_bytes":0,"backup_interval_hours":24,"backup_keep":7,"trash_never_allowed":true,"trash_quota_percent":100}` {
 		t.Errorf("settings: %s", w.Body)
 	}
 

@@ -33,7 +33,7 @@ The file `config/config.json` is already set up for Docker. Each value can also 
 | `storage_path` | Stored files |
 | `uploads_path` | Unfinished uploads |
 | `backup_path` | Database backups |
-| `log_path` | Log file |
+| `log_path` | Log file. At 10 MB it is renamed, and the last 5 are kept. If renaming fails, it stops growing at 20 MB. `docker compose logs` keeps about the last 30 MB. |
 
 ## Server commands
 

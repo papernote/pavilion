@@ -10,6 +10,7 @@ import (
 
 	"pavilion/server/internal/admin"
 	"pavilion/server/internal/files"
+	"pavilion/server/internal/identity"
 )
 
 // Bounds one transaction so large deletions neither block others nor fill temp space.
@@ -23,7 +24,12 @@ type target struct {
 }
 
 func (s *Service) Delete(ctx context.Context, actor files.Actor, id string) error {
+	// A closed browser must not leave half of the work.
+	ctx = context.WithoutCancel(ctx)
 	return s.purge(ctx, actor, "node_deleted", "node "+id, target{actor.UserID, `id = ?2`, id}, func(tx *sql.Tx) error {
+		if err := identity.Recheck(ctx, tx, actor.Principal); err != nil {
+			return err
+		}
 		n, err := files.Load(ctx, tx, actor.UserID, id)
 		if err == nil && n.TrashedAt == nil {
 			return files.Errorf(files.Conflict, "only trashed files and folders can be deleted")
@@ -34,31 +40,43 @@ func (s *Service) Delete(ctx context.Context, actor files.Actor, id string) erro
 
 // Removes what was trashed at or before the given time.
 func (s *Service) EmptyTrash(ctx context.Context, actor files.Actor, before int64) error {
-	return s.purge(ctx, actor, "trash_emptied", "trash", target{actor.UserID, `trashed_at <= ?2`, before}, func(*sql.Tx) error { return nil })
+	ctx = context.WithoutCancel(ctx)
+	return s.purge(ctx, actor, "trash_emptied", "trash", target{actor.UserID, `trashed_at <= ?2`, before}, func(tx *sql.Tx) error {
+		return identity.Recheck(ctx, tx, actor.Principal)
+	})
 }
 
-// Deletes deepest folders first, so repeating it finishes an interrupted deletion.
+// Deletes deepest folders first, so repeating it finishes an interrupted deletion; check runs in every transaction.
 func (s *Service) purge(ctx context.Context, actor files.Actor, event, what string, t target, check func(*sql.Tx) error) error {
-	// A closed browser must not leave half of the work.
-	ctx = context.WithoutCancel(ctx)
-	p, err := s.plan(ctx, t)
-	if err != nil {
-		return err
-	}
-	var total int64
-	for first := true; first || !p.done(); first = false {
-		var n int64
-		if n, err = s.purgeNext(ctx, actor, p, check); err != nil {
-			break
-		}
-		total += n
-	}
+	total, err := s.purgeAll(ctx, t, check)
 	if total == 0 {
 		return err
 	}
+	ctx = context.WithoutCancel(ctx)
 	return errors.Join(err, s.db.Write(ctx, func(tx *sql.Tx) error {
 		return admin.RecordTx(ctx, tx, admin.Event{UserID: actor.UserID, Type: event, IP: actor.IP, Detail: fmt.Sprintf("%s, %d items", what, total)})
 	}))
+}
+
+func (s *Service) purgeAll(ctx context.Context, t target, check func(*sql.Tx) error) (total int64, err error) {
+	p, err := s.plan(ctx, t)
+	if err != nil {
+		return 0, err
+	}
+	for first := true; first || !p.done(); first = false {
+		n, err := s.purgeNext(ctx, p, check)
+		if err != nil {
+			return total, err
+		}
+		total += n
+	}
+	return total, nil
+}
+
+// DeleteAll removes the whole tree of a user who can no longer change it.
+func (s *Service) DeleteAll(ctx context.Context, userID string) error {
+	_, err := s.purgeAll(ctx, target{userID, `parent_id IS ?2`, nil}, func(*sql.Tx) error { return nil })
+	return err
 }
 
 type file struct{ id, content string }
@@ -167,7 +185,7 @@ func (p *plan) next(ctx context.Context, q files.Querier) ([]group, error) {
 	return out, nil
 }
 
-func (s *Service) purgeNext(ctx context.Context, actor files.Actor, p *plan, check func(*sql.Tx) error) (count int64, err error) {
+func (s *Service) purgeNext(ctx context.Context, p *plan, check func(*sql.Tx) error) (count int64, err error) {
 	groups, err := p.next(ctx, s.db.Read())
 	if err != nil {
 		return 0, err
@@ -183,7 +201,7 @@ func (s *Service) purgeNext(ctx context.Context, actor files.Actor, p *plan, che
 		return 0, err
 	}
 	var released []string
-	err = files.Write(ctx, s.db, actor.Principal, func(tx *sql.Tx) error {
+	err = s.db.Write(ctx, func(tx *sql.Tx) error {
 		if err := check(tx); err != nil {
 			return err
 		}

@@ -1,7 +1,9 @@
 package crypto
 
 import (
+	"bytes"
 	"crypto/ecdh"
+	"crypto/mlkem"
 	"crypto/rand"
 	"crypto/x509"
 	"crypto/x509/pkix"
@@ -12,58 +14,72 @@ import (
 )
 
 const (
-	PublicKeySize    = 65
-	hpkeEnvelopeSize = 2 + PublicKeySize + KeySize + 16
+	pointSize        = 65
+	PublicKeySize    = pointSize + mlkem.EncapsulationKeySize1024
+	hpkeEnvelopeSize = 2 + mlkem.CiphertextSize1024 + pointSize + KeySize + 16
+	pskID            = "pavilion/v1/ml-kem-1024"
 )
 
 var hpkeSuite = hpke.NewSuite(hpke.KEM_P256_HKDF_SHA256, hpke.KDF_HKDF_SHA256, hpke.AEAD_AES256GCM)
 
-// PublicKey is a validated P-256 public key; the zero value is not usable.
-type PublicKey struct{ key *ecdh.PublicKey }
+// PublicKey is a validated pair of P-256 and ML-KEM-1024 public keys; the zero value is not usable.
+type PublicKey struct {
+	key *ecdh.PublicKey
+	kem *mlkem.EncapsulationKey1024
+}
 
 func ParsePublicKey(b []byte) (PublicKey, error) {
 	if len(b) != PublicKeySize {
 		return PublicKey{}, fmt.Errorf("%w: public key must be %d bytes", ErrMalformed, PublicKeySize)
 	}
-	k, err := ecdh.P256().NewPublicKey(b)
+	key, err := ecdh.P256().NewPublicKey(b[:pointSize])
 	if err != nil {
-		return PublicKey{}, fmt.Errorf("%w: public key", ErrMalformed)
+		return PublicKey{}, fmt.Errorf("%w: P-256 public key", ErrMalformed)
 	}
-	return PublicKey{k}, nil
+	kem, err := mlkem.NewEncapsulationKey1024(b[pointSize:])
+	if err != nil {
+		return PublicKey{}, fmt.Errorf("%w: ML-KEM public key", ErrMalformed)
+	}
+	return PublicKey{key, kem}, nil
 }
 
-func (p PublicKey) Bytes() []byte { return p.key.Bytes() }
+func (p PublicKey) Bytes() []byte { return append(p.key.Bytes(), p.kem.Bytes()...) }
 
 func (p PublicKey) Equal(other PublicKey) bool {
-	return p.key != nil && other.key != nil && p.key.Equal(other.key)
+	return p.key != nil && other.key != nil && bytes.Equal(p.Bytes(), other.Bytes())
 }
 
-// PrivateKey is a P-256 private key; it formats as a redacted string.
-type PrivateKey struct{ key *ecdh.PrivateKey }
+// PrivateKey is a pair of P-256 and ML-KEM-1024 private keys; it formats as a redacted string.
+type PrivateKey struct {
+	key *ecdh.PrivateKey
+	kem *mlkem.DecapsulationKey1024
+}
 
 func (PrivateKey) String() string   { return "[redacted]" }
 func (PrivateKey) GoString() string { return "[redacted]" }
 
 func NewPrivateKey() (PrivateKey, error) {
-	k, err := ecdh.P256().GenerateKey(rand.Reader)
+	key, err := ecdh.P256().GenerateKey(rand.Reader)
 	if err != nil {
 		return PrivateKey{}, err
 	}
-	return PrivateKey{k}, nil
-}
-
-func PrivateKeyFromScalar(b []byte) (PrivateKey, error) {
-	k, err := ecdh.P256().NewPrivateKey(b)
+	kem, err := mlkem.GenerateKey1024()
 	if err != nil {
-		return PrivateKey{}, fmt.Errorf("%w: private key", ErrMalformed)
+		return PrivateKey{}, err
 	}
-	return PrivateKey{k}, nil
+	return PrivateKey{key, kem}, nil
 }
 
-func (k PrivateKey) Scalar() []byte    { return k.key.Bytes() }
-func (k PrivateKey) Public() PublicKey { return PublicKey{k.key.PublicKey()} }
+func (k PrivateKey) Public() PublicKey { return PublicKey{k.key.PublicKey(), k.kem.EncapsulationKey()} }
 
-func (k PrivateKey) PKCS8() ([]byte, error) { return x509.MarshalPKCS8PrivateKey(k.key) }
+// Marshal returns the ML-KEM seed followed by the P-256 key as PKCS#8.
+func (k PrivateKey) Marshal() ([]byte, error) {
+	der, err := x509.MarshalPKCS8PrivateKey(k.key)
+	if err != nil {
+		return nil, err
+	}
+	return append(k.kem.Bytes(), der...), nil
+}
 
 type pkcs8Info struct {
 	Version    int
@@ -78,8 +94,16 @@ type sec1PrivateKey struct {
 	PublicKey  asn1.BitString        `asn1:"optional,explicit,tag:1"`
 }
 
-// ParsePKCS8 rejects keys whose embedded public key is missing or does not match.
-func ParsePKCS8(der []byte) (PrivateKey, error) {
+// ParsePrivateKey rejects keys whose embedded P-256 public key is missing or does not match.
+func ParsePrivateKey(b []byte) (PrivateKey, error) {
+	if len(b) < mlkem.SeedSize {
+		return PrivateKey{}, fmt.Errorf("%w: private key too short", ErrMalformed)
+	}
+	kem, err := mlkem.NewDecapsulationKey1024(b[:mlkem.SeedSize])
+	if err != nil {
+		return PrivateKey{}, fmt.Errorf("%w: ML-KEM private key", ErrMalformed)
+	}
+	der := b[mlkem.SeedSize:]
 	parsed, err := x509.ParsePKCS8PrivateKey(der)
 	if err != nil {
 		return PrivateKey{}, fmt.Errorf("%w: PKCS#8 private key", ErrMalformed)
@@ -107,11 +131,10 @@ func ParsePKCS8(der []byte) (PrivateKey, error) {
 	if inner.PublicKey.BitLength == 0 {
 		return PrivateKey{}, fmt.Errorf("%w: private key has no embedded public key", ErrMalformed)
 	}
-	embedded, err := ParsePublicKey(inner.PublicKey.RightAlign())
-	if err != nil || !embedded.key.Equal(key.PublicKey()) {
+	if !bytes.Equal(inner.PublicKey.RightAlign(), key.PublicKey().Bytes()) {
 		return PrivateKey{}, fmt.Errorf("%w: embedded public key does not match", ErrMalformed)
 	}
-	return PrivateKey{key}, nil
+	return PrivateKey{key, kem}, nil
 }
 
 // HPKEContext binds an HPKE envelope to its purpose; the zero value is rejected.
@@ -136,11 +159,11 @@ func SealKeyTo(recipient PublicKey, sender PrivateKey, ctx HPKEContext, secret K
 		return nil, fmt.Errorf("%w: missing context or key", ErrInvalidArgument)
 	}
 	scheme := hpke.KEM_P256_HKDF_SHA256.Scheme()
-	pkR, err := scheme.UnmarshalBinaryPublicKey(recipient.Bytes())
+	pkR, err := scheme.UnmarshalBinaryPublicKey(recipient.key.Bytes())
 	if err != nil {
 		return nil, err
 	}
-	skS, err := scheme.UnmarshalBinaryPrivateKey(sender.Scalar())
+	skS, err := scheme.UnmarshalBinaryPrivateKey(sender.key.Bytes())
 	if err != nil {
 		return nil, err
 	}
@@ -148,7 +171,9 @@ func SealKeyTo(recipient PublicKey, sender PrivateKey, ctx HPKEContext, secret K
 	if err != nil {
 		return nil, err
 	}
-	enc, sealer, err := s.SetupAuth(rand.Reader, skS)
+	// The ML-KEM secret is the HPKE pre-shared key, so opening requires breaking both P-256 and ML-KEM.
+	psk, kemCiphertext := recipient.kem.Encapsulate()
+	enc, sealer, err := s.SetupAuthPSK(rand.Reader, skS, psk, []byte(pskID))
 	if err != nil {
 		return nil, err
 	}
@@ -158,6 +183,7 @@ func SealKeyTo(recipient PublicKey, sender PrivateKey, ctx HPKEContext, secret K
 	}
 	out := make([]byte, 0, hpkeEnvelopeSize)
 	out = append(out, envelopeVersion, algorithmHPKE)
+	out = append(out, kemCiphertext...)
 	out = append(out, enc...)
 	return append(out, ciphertext...), nil
 }
@@ -173,11 +199,11 @@ func OpenKeyFrom(recipient PrivateKey, sender PublicKey, ctx HPKEContext, envelo
 		return Key{}, fmt.Errorf("%w: HPKE envelope length", ErrMalformed)
 	}
 	scheme := hpke.KEM_P256_HKDF_SHA256.Scheme()
-	skR, err := scheme.UnmarshalBinaryPrivateKey(recipient.Scalar())
+	skR, err := scheme.UnmarshalBinaryPrivateKey(recipient.key.Bytes())
 	if err != nil {
 		return Key{}, err
 	}
-	pkS, err := scheme.UnmarshalBinaryPublicKey(sender.Bytes())
+	pkS, err := scheme.UnmarshalBinaryPublicKey(sender.key.Bytes())
 	if err != nil {
 		return Key{}, err
 	}
@@ -185,8 +211,13 @@ func OpenKeyFrom(recipient PrivateKey, sender PublicKey, ctx HPKEContext, envelo
 	if err != nil {
 		return Key{}, err
 	}
-	enc, ciphertext := envelope[2:2+PublicKeySize], envelope[2+PublicKeySize:]
-	opener, err := r.SetupAuth(enc, pkS)
+	kemCiphertext, rest := envelope[2:2+mlkem.CiphertextSize1024], envelope[2+mlkem.CiphertextSize1024:]
+	psk, err := recipient.kem.Decapsulate(kemCiphertext)
+	if err != nil {
+		return Key{}, ErrDecrypt
+	}
+	enc, ciphertext := rest[:pointSize], rest[pointSize:]
+	opener, err := r.SetupAuthPSK(enc, psk, []byte(pskID), pkS)
 	if err != nil {
 		return Key{}, ErrDecrypt
 	}

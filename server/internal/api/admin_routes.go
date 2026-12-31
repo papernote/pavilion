@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"pavilion/server/internal/admin"
+	"pavilion/server/internal/auth"
 )
 
 const (
@@ -14,9 +15,10 @@ const (
 	backupTimeout   = 30 * time.Minute
 )
 
-func registerAdministration(g *Group, d *Deps, tokens *admin.Tokens) {
+func registerAdministration(g *Group, d *Deps, tokens *admin.Tokens, service *auth.Service) {
 	registerAdminStatus(g, d)
 	registerAdminUsers(g, d)
+	registerAccountDeletion(g, d, service)
 	registerAdminInvites(g, d)
 	registerAdminBackups(g, d)
 
@@ -98,11 +100,12 @@ func registerAdminStatus(g *Group, d *Deps) {
 			Users       int64  `json:"users"`
 			Nodes       int64  `json:"nodes"`
 			StoredBytes int64  `json:"stored_bytes"`
+			Deletions   int64  `json:"scheduled_deletions"`
 			DiskFree    int64  `json:"disk_free_bytes"`
 			DiskTotal   int64  `json:"disk_total_bytes"`
 			TLSNotAfter *int64 `json:"tls_not_after"`
 		}{d.Version, runtime.Version(), int64(time.Since(d.Started).Seconds()), d.DB.SchemaVersion(),
-			counts.Users, counts.Nodes, counts.StoredBytes, free, total, notAfter})
+			counts.Users, counts.Nodes, counts.StoredBytes, counts.Deletions, free, total, notAfter})
 	})
 }
 

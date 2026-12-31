@@ -47,7 +47,7 @@ func CheckIdentity(c *store.Credentials, me *api.Me) error {
 	if me.Device == nil {
 		return nil
 	}
-	key, err := crypto.ParsePKCS8(c.DevicePrivateKey)
+	key, err := crypto.ParsePrivateKey(c.DevicePrivateKey)
 	if err != nil {
 		return errors.New("the stored device key is damaged; run pavilion logout and log in again")
 	}
@@ -59,11 +59,11 @@ func CheckIdentity(c *store.Credentials, me *api.Me) error {
 
 // openAccount proves the stored account key, which only the holder of the vault key can seal.
 func openAccount(c *store.Credentials, vault crypto.Key, envelope []byte) (crypto.PrivateKey, error) {
-	der, err := crypto.Open(crypto.AccountWrapKey(vault), crypto.AccountKeyContext(c.UserID), envelope)
+	raw, err := crypto.Open(crypto.AccountWrapKey(vault), crypto.AccountKeyContext(c.UserID), envelope)
 	if err != nil {
 		return crypto.PrivateKey{}, fmt.Errorf("opening the account key: %w", err)
 	}
-	private, err := crypto.ParsePKCS8(der)
+	private, err := crypto.ParsePrivateKey(raw)
 	if err != nil {
 		return crypto.PrivateKey{}, fmt.Errorf("opening the account key: %w", err)
 	}
@@ -103,7 +103,7 @@ func Enrol(ctx context.Context, client *api.Client, dir *store.Dir, c *store.Cre
 	if err != nil {
 		return err
 	}
-	deviceKey, err := crypto.ParsePKCS8(c.DevicePrivateKey)
+	deviceKey, err := crypto.ParsePrivateKey(c.DevicePrivateKey)
 	if err != nil {
 		return err
 	}
@@ -135,7 +135,7 @@ func Unlock(client *api.Client, dir *store.Dir, c *store.Credentials, me *api.Me
 	if me.Vault.Version != c.VaultVersion {
 		return nil, ErrVaultChanged
 	}
-	deviceKey, err := crypto.ParsePKCS8(c.DevicePrivateKey)
+	deviceKey, err := crypto.ParsePrivateKey(c.DevicePrivateKey)
 	if err != nil {
 		return nil, err
 	}

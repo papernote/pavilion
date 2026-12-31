@@ -18,7 +18,7 @@ func registerAdmin(rt *Router, d *Deps, service *auth.Service) {
 	}
 	tokens := admin.NewTokens(d.DB)
 	registerTokens(rt.Internal.With(RequireDevice), d, tokens)
-	registerAdministration(rt.Internal.With(RequireAdmin), d, tokens)
+	registerAdministration(rt.Internal.With(RequireAdmin), d, tokens, service)
 	rt.External.Use(newExternalGate(rt, d, tokens).middleware)
 	registerExternal(rt.External, d, tokens, service)
 }
@@ -30,7 +30,7 @@ func adminError(err error) error {
 	switch {
 	case errors.Is(err, admin.ErrNotFound):
 		return NotFound("not found")
-	case errors.Is(err, admin.ErrLastAdmin):
+	case errors.Is(err, admin.ErrLastAdmin), errors.Is(err, admin.ErrDeletionScheduled):
 		return Conflict(err.Error())
 	}
 	return err

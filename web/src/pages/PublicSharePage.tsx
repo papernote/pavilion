@@ -1,19 +1,20 @@
 import LinkOffIcon from '@mui/icons-material/LinkOffOutlined'
-import { useCallback, useEffect } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useParams } from 'react-router'
 import { PageHeader } from '@/components/common/PageHeader'
 import { ListSkeleton } from '@/components/common/Skeletons'
 import { EmptyState, ErrorState } from '@/components/common/StateMessage'
 import { PublicLayout } from '@/components/layout/PublicLayout'
+import { LinkPasswordForm } from '@/components/sharing/LinkPasswordForm'
 import { PublicBundle } from '@/components/sharing/PublicBundle'
 import { PublicFile } from '@/components/sharing/PublicFile'
 import { removeTemporaryDownloads } from '@/features/downloads/targets'
 import { useLinkFragment } from '@/features/sharing/linkFragment'
-import { openPublicShare, type PublicShareResult } from '@/features/sharing/publicShare'
+import { openPublicShare, type PublicShareResult, unlockPublicShare } from '@/features/sharing/publicShare'
 import { useResource } from '@/hooks/useResource'
 import { type PlainMessageKey, useT } from '@/i18n'
 
-const MESSAGES: Record<Exclude<PublicShareResult['status'], 'ready'>, { title: PlainMessageKey; description: PlainMessageKey }> = {
+const MESSAGES: Record<Exclude<PublicShareResult['status'], 'ready' | 'locked'>, { title: PlainMessageKey; description: PlainMessageKey }> = {
   incomplete: { title: 'sharing.linkIncomplete', description: 'sharing.linkIncompleteHint' },
   'wrong-secret': { title: 'sharing.linkWrongSecret', description: 'sharing.linkWrongSecretHint' },
   gone: { title: 'sharing.linkGone', description: 'sharing.linkGoneHint' },
@@ -24,8 +25,18 @@ const MESSAGES: Record<Exclude<PublicShareResult['status'], 'ready'>, { title: P
 function PublicShare({ id, fragment }: { id: string; fragment: string | null }) {
   const t = useT()
   const load = useCallback((signal: AbortSignal) => openPublicShare(id, fragment, signal), [id, fragment])
-  const { data, error, reload } = useResource(load)
+  const { data: opened, error, reload } = useResource(load)
+  const [unlocked, setUnlocked] = useState<PublicShareResult | null>(null)
+  const data = unlocked ?? opened
 
+  if (data?.status === 'locked') {
+    return (
+      <>
+        <PageHeader title={t('sharing.sharedWithYou')} />
+        <LinkPasswordForm onUnlock={async (password) => setUnlocked(await unlockPublicShare(id, fragment, data.kdf, password))} />
+      </>
+    )
+  }
   if (data?.status === 'ready') {
     const [first] = data.entries
     if (data.entries.length === 1 && first?.item.readable && first.file) {

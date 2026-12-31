@@ -19,7 +19,8 @@ export type ContextArgs =
   | { kind: 'node-key'; user_id: string; node_id: string }
   | { kind: 'node-meta'; node_id: string }
   | { kind: 'content-key'; node_id: string; content_id: string }
-  | { kind: 'link'; share_id: string }
+  | { kind: 'link' | 'link-password'; share_id: string }
+  | { kind: 'share-owner'; user_id: string; share_id: string }
   | { kind: 'share-item'; share_id: string; node_id: string }
   | { kind: 'device'; user_id: string; device_id: string; vault_version: number }
   | { kind: 'share'; share_id: string; owner_id: string; recipient_id: string }
@@ -37,9 +38,9 @@ interface EnvelopeVector {
 
 interface HpkeVector {
   name: string
-  recipient_private_pkcs8: string
+  recipient_private: string
   recipient_public: string
-  sender_private_pkcs8?: string
+  sender_private?: string
   sender_public: string
   context_args: ContextArgs
   context: string
@@ -97,7 +98,7 @@ export interface Vectors {
   recovery_keys: { name: string; input: string; key: string; display: string }[]
   recovery_keys_invalid: { name: string; input: string }[]
   derived_keys: { name: string; input: string; info: string; output: string }[]
-  private_keys: { name: string; pkcs8: string; valid: boolean; public_key?: string }[]
+  private_keys: { name: string; private_key: string; valid: boolean; public_key?: string }[]
   envelopes: EnvelopeVector[]
   hpke: HpkeVector[]
   metadata: {
@@ -163,6 +164,10 @@ export function buildContext(args: ContextArgs): Context {
       return contexts.contentKey(args.node_id, args.content_id)
     case 'link':
       return contexts.link(args.share_id)
+    case 'link-password':
+      return contexts.linkPassword(args.share_id)
+    case 'share-owner':
+      return contexts.shareOwner(args.user_id, args.share_id)
     case 'share-item':
       return contexts.shareItem(args.share_id, args.node_id)
     case 'device':
@@ -176,8 +181,8 @@ export function patternBytes(size: number): Bytes {
   return new Uint8Array(size).map((_, i) => (i * 31 + Math.floor(i / 256) * 17 + 7) % 256)
 }
 
-export async function deviceFromPkcs8(pkcs8: string): Promise<DeviceKeyPair> {
-  return { ...(await importAccountKeyPair(fromBase64Url(pkcs8))), role: 'device' }
+export async function deviceFromPrivateKey(privateKey: string): Promise<DeviceKeyPair> {
+  return { ...(await importAccountKeyPair(fromBase64Url(privateKey))), role: 'device' }
 }
 
 export class MemorySink implements ContentSink {

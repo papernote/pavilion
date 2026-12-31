@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 	"testing"
 	"testing/iotest"
@@ -81,7 +82,7 @@ func TestZeroContextsAreRejected(t *testing.T) {
 	ctx := DeviceContext(NewID(), NewID(), 0)
 	_, err := SealKeyTo(account.Public(), account, ctx, key)
 	wantError(t, err, ErrInvalidArgument)
-	_, err = OpenKeyFrom(account, account.Public(), ctx, make([]byte, 115))
+	_, err = OpenKeyFrom(account, account.Public(), ctx, make([]byte, hpkeEnvelopeSize))
 	wantError(t, err, ErrInvalidArgument)
 	_, err = SealKeyTo(PublicKey{}, account, DeviceContext(NewID(), NewID(), 1), key)
 	wantError(t, err, ErrInvalidArgument)
@@ -132,23 +133,29 @@ func TestEveryEnvelopeBitIsAuthenticated(t *testing.T) {
 func TestKeyParsing(t *testing.T) {
 	account := fakeKeyPair("account")
 	public := account.Public().Bytes()
-	compressed := append([]byte{2 + public[64]&1}, public[1:33]...)
-	for _, b := range [][]byte{nil, compressed, make([]byte, 65), withByte(public, 64, public[64]^1), {0}} {
+	point, kem := public[:pointSize], public[pointSize:]
+	compressed := append([]byte{2 + point[64]&1}, point[1:33]...)
+	offCurve := withByte(public, 64, public[64]^1)
+	// Both bytes together make the first coefficient larger than the modulus.
+	unreduced := withByte(withByte(public, pointSize, 0xff), pointSize+1, 0xff)
+	for _, b := range [][]byte{nil, point, append(slices.Clone(compressed), kem...), make([]byte, PublicKeySize), offCurve, unreduced, {0}} {
 		_, err := ParsePublicKey(b)
 		wantError(t, err, ErrMalformed)
 	}
-	for _, b := range [][]byte{nil, make([]byte, 32), bytes.Repeat([]byte{0xff}, 32), make([]byte, 31)} {
-		_, err := PrivateKeyFromScalar(b)
+	for _, public := range [][]byte{compressed, {}, make([]byte, pointSize)} {
+		_, err := ParsePrivateKey(privateKeyWith(account, public))
 		wantError(t, err, ErrMalformed)
 	}
-	for _, public := range [][]byte{compressed, {}, make([]byte, 65)} {
-		_, err := ParsePKCS8(pkcs8With(account, public))
+	private := must(account.Marshal())
+	for _, b := range [][]byte{nil, private[:63], private[:64], private[64:], append(slices.Clone(private), 0)} {
+		_, err := ParsePrivateKey(b)
 		wantError(t, err, ErrMalformed)
 	}
-	_, err := ParsePKCS8(append(must(account.PKCS8()), 0))
-	wantError(t, err, ErrMalformed)
-	if !must(PrivateKeyFromScalar(account.Scalar())).Public().Equal(account.Public()) {
-		t.Fatal("scalar does not round-trip")
+	if !must(ParsePrivateKey(private)).Public().Equal(account.Public()) {
+		t.Fatal("private key does not round-trip")
+	}
+	if account.Public().Equal(PublicKey{account.Public().key, fakeKeyPair("device").Public().kem}) {
+		t.Fatal("keys with different ML-KEM halves compare equal")
 	}
 	if (PublicKey{}).Equal(PublicKey{}) {
 		t.Fatal("zero public keys compare equal")

@@ -181,8 +181,8 @@ func (s *Service) repeatRegistration(ctx context.Context, r Registration, c Clie
 // change is applied in the transaction that has checked the caller again.
 type change func(tx *sql.Tx) error
 
-// proven runs a change that needs the current password and unchanged rights of the caller.
-func (s *Service) proven(ctx context.Context, p identity.Principal, proof Proof, apply change) error {
+// Proven runs a change that needs the current password and unchanged rights of the caller.
+func (s *Service) Proven(ctx context.Context, p identity.Principal, proof Proof, apply func(tx *sql.Tx) error) error {
 	return s.db.Write(ctx, func(tx *sql.Tx) error {
 		if err := identity.Recheck(ctx, tx, p); err != nil {
 			return err
@@ -194,13 +194,13 @@ func (s *Service) proven(ctx context.Context, p identity.Principal, proof Proof,
 	})
 }
 
-// guarded is proven for changes that also need an unchanged vault version.
+// guarded is Proven for changes that also need an unchanged vault version.
 func (s *Service) guarded(ctx context.Context, p identity.Principal, proof Proof, version int64, prepare func() (change, error)) error {
 	apply, err := prepare()
 	if err != nil {
 		return err
 	}
-	return s.proven(ctx, p, proof, func(tx *sql.Tx) error {
+	return s.Proven(ctx, p, proof, func(tx *sql.Tx) error {
 		if err := users.CheckVersion(ctx, tx, p.UserID, version); err != nil {
 			return err
 		}
@@ -262,6 +262,7 @@ type VaultRotation struct {
 	Proof            Proof
 	FromVersion      int64
 	Nodes            *devices.NodeKeys
+	Shares           *devices.NodeKeys
 	Safes            []devices.SafeReplacement
 	DeviceEnvelope   []byte
 	KDF              users.KDF
@@ -277,7 +278,7 @@ func (s *Service) RotateVault(ctx context.Context, p identity.Principal, r Vault
 		hash, err := s.hasher.hash(ctx, r.AuthKey)
 		return func(tx *sql.Tx) error {
 			return devices.Rotate(ctx, tx, devices.Rotation{
-				UserID: p.UserID, DeviceID: p.DeviceID, SessionID: p.SessionID, FromVersion: r.FromVersion, Nodes: r.Nodes, Safes: r.Safes, DeviceEnvelope: r.DeviceEnvelope,
+				UserID: p.UserID, DeviceID: p.DeviceID, SessionID: p.SessionID, FromVersion: r.FromVersion, Nodes: r.Nodes, Shares: r.Shares, Safes: r.Safes, DeviceEnvelope: r.DeviceEnvelope,
 				Password:       users.Password{KDF: r.KDF, AuthHash: hash, Envelope: r.PasswordEnvelope},
 				Recovery:       users.Recovery{Hash: digest(r.RecoveryAuth), Envelope: r.RecoveryEnvelope},
 				AccountPrivate: r.AccountPrivate, IP: ip,

@@ -54,18 +54,23 @@ func (a *authHandlers) rotateVault(w http.ResponseWriter, r *http.Request) error
 		return BadRequest("Content-Type must be application/json")
 	}
 	p := caller(r)
-	count, err := devices.CountNodes(r.Context(), a.db.Read(), p.UserID)
+	nodeCount, err := devices.CountNodes(r.Context(), a.db.Read(), p.UserID)
 	if err != nil {
 		return err
 	}
-	limit := rotationLimit(count)
+	shareCount, err := devices.CountShareKeys(r.Context(), a.db.Read(), p.UserID)
+	if err != nil {
+		return err
+	}
+	limit := rotationLimit(nodeCount + shareCount)
 	if r.ContentLength > limit {
 		return TooLarge(fmt.Sprintf("request body exceeds %d bytes", limit))
 	}
 	setDeadlines(w, rotationGrace, 2*rotationTimeout)
 	in := newRotationReader(w, http.MaxBytesReader(w, r.Body, limit))
 	var body rotationBody
-	if err := in.fields(&body); err != nil {
+	list, err := in.fields(&body)
+	if err != nil {
 		return err
 	}
 	if err := body.check(); err != nil {
@@ -81,7 +86,7 @@ func (a *authHandlers) rotateVault(w http.ResponseWriter, r *http.Request) error
 		return RateLimited(5 * time.Second)
 	}
 	defer release()
-	size := devices.NodeKeysSize(count)
+	size := devices.NodeKeysSize(nodeCount + shareCount)
 	if size <= rotationSmallList {
 		size = 0
 	}
@@ -92,15 +97,26 @@ func (a *authHandlers) rotateVault(w http.ResponseWriter, r *http.Request) error
 	if err := a.rotationRate.Allow(p.UserID, auth.RotationRule); err != nil {
 		return err
 	}
-	nodes := devices.NewNodeKeys(count)
-	if err := in.nodes(nodes); err != nil {
+	nodes, shares := devices.NewNodeKeys(nodeCount), devices.NewNodeKeys(shareCount)
+	if list == "shares" {
+		if err := in.list(list, shares); err != nil {
+			return err
+		}
+		if token, err := in.json.ReadToken(); err != nil || token.Kind() != '"' || token.String() != "nodes" {
+			return errRotationOrder
+		}
+	}
+	if err := in.list("nodes", nodes); err != nil {
 		return err
 	}
-	if nodes.Repeated() {
-		return BadRequest("nodes contains an ID twice")
+	if err := in.end(); err != nil {
+		return err
+	}
+	if nodes.Repeated() || shares.Repeated() {
+		return BadRequest("nodes or shares contains an ID twice")
 	}
 	if err := a.auth.RotateVault(r.Context(), p, auth.VaultRotation{
-		Proof: proof, FromVersion: body.fromVersion, Nodes: nodes, Safes: body.safeHeaders(), DeviceEnvelope: body.deviceEnvelope,
+		Proof: proof, FromVersion: body.fromVersion, Nodes: nodes, Shares: shares, Safes: body.safeHeaders(), DeviceEnvelope: body.deviceEnvelope,
 		KDF: body.kdf.kdf(), AuthKey: body.authKey, PasswordEnvelope: body.passwordEnvelope, RecoveryEnvelope: body.recoveryEnvelope,
 		RecoveryAuth: body.recoveryAuth, AccountPrivate: body.accountPrivate,
 	}, ClientIP(r)); err != nil {
@@ -203,7 +219,8 @@ func (r *rotationReader) expect(kind jsontext.Kind) error {
 	return nil
 }
 
-func (r *rotationReader) fields(b *rotationBody) error {
+// fields stops at the first of the long lists and returns its name.
+func (r *rotationReader) fields(b *rotationBody) (list string, err error) {
 	fields := map[string]any{
 		"current_auth_key": &b.currentAuthKey, "from_version": &b.fromVersion, "device_envelope": &b.deviceEnvelope, "kdf": &b.kdf,
 		"auth_key": &b.authKey, "vault_password_envelope": &b.passwordEnvelope, "vault_recovery_envelope": &b.recoveryEnvelope,
@@ -211,31 +228,31 @@ func (r *rotationReader) fields(b *rotationBody) error {
 		"safes": &b.safes,
 	}
 	if err := r.expect('{'); err != nil {
-		return err
+		return "", err
 	}
 	for {
 		token, err := r.json.ReadToken()
 		if err != nil {
-			return streamError(err)
+			return "", streamError(err)
 		}
 		if token.Kind() == '}' {
-			return errRotationOrder
+			return "", errRotationOrder
 		}
 		name := token.String()
-		if name == "nodes" {
-			return nil
+		if name == "nodes" || name == "shares" {
+			return name, nil
 		}
 		field, known := fields[name]
 		if !known {
-			return BadRequest("invalid JSON")
+			return "", BadRequest("invalid JSON")
 		}
 		if err := r.decode(field); err != nil {
-			return err
+			return "", err
 		}
 	}
 }
 
-func (r *rotationReader) nodes(into *devices.NodeKeys) error {
+func (r *rotationReader) list(name string, into *devices.NodeKeys) error {
 	if err := r.expect('['); err != nil {
 		return err
 	}
@@ -245,15 +262,16 @@ func (r *rotationReader) nodes(into *devices.NodeKeys) error {
 			return err
 		}
 		if err := encryption.ValidSymmetric(n.KeyEnvelope, encryption.KeyLen); err != nil {
-			return checkEnvelope(fmt.Sprintf("nodes/%d/key_envelope", into.Len()), err)
+			return checkEnvelope(fmt.Sprintf("%s/%d/key_envelope", name, into.Len()), err)
 		}
 		if err := into.Add(n.ID, n.KeyEnvelope); err != nil {
 			return err
 		}
 	}
-	if err := r.expect(']'); err != nil {
-		return err
-	}
+	return r.expect(']')
+}
+
+func (r *rotationReader) end() error {
 	if r.json.PeekKind() == '"' {
 		return errRotationOrder
 	}

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"pavilion/server/internal/database"
 	"pavilion/server/internal/identity"
@@ -22,10 +23,13 @@ type Settings struct {
 	MaxFileBytes        int64 `json:"max_file_bytes"`
 	BackupIntervalHours int64 `json:"backup_interval_hours"`
 	BackupKeep          int64 `json:"backup_keep"`
+	TrashNeverAllowed   bool  `json:"trash_never_allowed"`
+	// TrashQuotaPercent is the share of trashed bytes that counts towards the quota.
+	TrashQuotaPercent int64 `json:"trash_quota_percent"`
 }
 
 func defaultSettings() Settings {
-	return Settings{PublicLinksEnabled: true, BackupIntervalHours: 24, BackupKeep: 7}
+	return Settings{PublicLinksEnabled: true, BackupIntervalHours: 24, BackupKeep: 7, TrashNeverAllowed: true, TrashQuotaPercent: 100}
 }
 
 const settingsKey = "settings"
@@ -104,6 +108,8 @@ type SettingsPatch struct {
 	MaxFileBytes        *int64 `json:"max_file_bytes"`
 	BackupIntervalHours *int64 `json:"backup_interval_hours"`
 	BackupKeep          *int64 `json:"backup_keep"`
+	TrashNeverAllowed   *bool  `json:"trash_never_allowed"`
+	TrashQuotaPercent   *int64 `json:"trash_quota_percent"`
 }
 
 func (s *SettingsStore) Patch(ctx context.Context, p SettingsPatch, actor identity.Principal, ip string) (Settings, error) {
@@ -118,12 +124,25 @@ func (s *SettingsStore) Patch(ctx context.Context, p SettingsPatch, actor identi
 			changed, err = p.apply(cur)
 			return err
 		})
+		if err == nil && !out.TrashNeverAllowed {
+			err = endKeptTrash(ctx, tx)
+		}
 		if err != nil || len(changed) == 0 {
 			return err
 		}
 		return RecordTx(ctx, tx, Event{UserID: actor.UserID, Type: "settings_changed", IP: ip, Detail: strings.Join(changed, " ")})
 	})
 	return out, err
+}
+
+// Users who kept their trash forever get the longest period, which starts now so nothing is lost at once.
+func endKeptTrash(ctx context.Context, tx *sql.Tx) error {
+	if _, err := tx.ExecContext(ctx, `UPDATE nodes SET trashed_at = ? WHERE trashed_at IS NOT NULL
+		AND user_id IN (SELECT id FROM users WHERE trash_days = 0)`, time.Now().UnixMilli()); err != nil {
+		return err
+	}
+	_, err := tx.ExecContext(ctx, `UPDATE users SET trash_days = 90 WHERE trash_days = 0`)
+	return err
 }
 
 func (p SettingsPatch) apply(s *Settings) ([]string, error) {
@@ -136,6 +155,7 @@ func (p SettingsPatch) apply(s *Settings) ([]string, error) {
 		{"external_api_enabled", p.ExternalAPIEnabled, &s.ExternalAPIEnabled},
 		{"registration_open", p.RegistrationOpen, &s.RegistrationOpen},
 		{"public_links_enabled", p.PublicLinksEnabled, &s.PublicLinksEnabled},
+		{"trash_never_allowed", p.TrashNeverAllowed, &s.TrashNeverAllowed},
 	} {
 		if f.from != nil && *f.from != *f.to {
 			*f.to = *f.from
@@ -153,6 +173,7 @@ func (p SettingsPatch) apply(s *Settings) ([]string, error) {
 		{"max_file_bytes", p.MaxFileBytes, &s.MaxFileBytes, maxSafeInteger},
 		{"backup_interval_hours", p.BackupIntervalHours, &s.BackupIntervalHours, 8760},
 		{"backup_keep", p.BackupKeep, &s.BackupKeep, 1000},
+		{"trash_quota_percent", p.TrashQuotaPercent, &s.TrashQuotaPercent, 100},
 	} {
 		if f.from == nil {
 			continue

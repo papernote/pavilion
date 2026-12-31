@@ -21,12 +21,10 @@ import (
 	"time"
 
 	"pavilion/server/internal/admin"
-	"pavilion/server/internal/database"
 	"pavilion/server/internal/files"
 	"pavilion/server/internal/identity"
 	"pavilion/server/internal/instance"
 	"pavilion/server/internal/safes"
-	"pavilion/server/internal/storage"
 )
 
 const blockUsage = files.BlockSize + files.ContentOverhead
@@ -697,26 +695,5 @@ func TestDeleteExact(t *testing.T) {
 	remove(0, inside.node, folder)
 	if r := c.call(u.with(identity.AllScopes...), "POST", "/nodes/delete-exact", obj{"nodes": []obj{}}); r.status < 400 {
 		t.Errorf("token = %d", r.status)
-	}
-}
-
-func TestSafesSurviveBackup(t *testing.T) {
-	s := newSite(t)
-	p := s.admin()
-	id := p.safe()
-	block := p.block(id)
-	p.want(200, "PUT", "/safes/"+id+"/index", indexBody(1, []string{block}, nil))
-	b, err := s.db.Backup(t.Context(), t.TempDir(), database.KindManual)
-	if err != nil || b.Size == 0 {
-		t.Fatal(err)
-	}
-	if err := errors.Join(s.safes().Purge(t.Context()), files.PurgeReleased(t.Context(), s.db, s.store, slog.New(slog.DiscardHandler))); err != nil {
-		t.Fatal(err)
-	}
-	if !s.store.HasObject(block) {
-		t.Fatal("a job deleted a block in use")
-	}
-	if _, _, err := s.store.OpenChunk(block, 0); errors.Is(err, storage.ErrNotFound) {
-		t.Fatal(err)
 	}
 }

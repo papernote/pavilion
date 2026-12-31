@@ -3,20 +3,22 @@ package encryption
 
 import (
 	"crypto/ecdh"
+	"crypto/mlkem"
 	"errors"
 	"fmt"
 )
 
 const (
 	KeyLen       = 32
-	PublicKeyLen = 65
+	pointLen     = 65
+	PublicKeyLen = pointLen + mlkem.EncapsulationKeySize1024
 
 	version      = 0x01
 	algSymmetric = 0x01
-	algHPKE      = 0x02
+	algHPKE      = 0x03
 
 	symmetricOverhead = 2 + 12 + 16
-	hpkeLen           = 2 + PublicKeyLen + KeyLen + 16
+	hpkeLen           = 2 + mlkem.CiphertextSize1024 + pointLen + KeyLen + 16
 	maxMetadata       = 64 << 10
 	maxPrivateKey     = 512
 	safeHeaderLen     = 2048
@@ -66,7 +68,7 @@ func ValidSafeHeader(b []byte) error { return ValidSymmetric(b, safeHeaderLen) }
 
 func ValidSafeIndex(b []byte) error { return bounded(b, symmetricOverhead+maxSafeIndex) }
 
-// PKCS#8 DER length varies, hence the bound.
+// The length of the PKCS#8 DER part varies, hence the bound.
 func ValidPrivateKey(b []byte) error { return bounded(b, symmetricOverhead+maxPrivateKey) }
 
 func ValidHPKE(b []byte) error {
@@ -76,15 +78,22 @@ func ValidHPKE(b []byte) error {
 	if len(b) != hpkeLen {
 		return fmt.Errorf("envelope must be %d bytes", hpkeLen)
 	}
-	return ValidPublicKey(b[2 : 2+PublicKeyLen])
+	return validPoint(b[2+mlkem.CiphertextSize1024:][:pointLen])
+}
+
+func validPoint(b []byte) error {
+	if _, err := ecdh.P256().NewPublicKey(b); err != nil {
+		return errors.New("public key is not a valid P-256 point")
+	}
+	return nil
 }
 
 func ValidPublicKey(b []byte) error {
 	if len(b) != PublicKeyLen {
 		return fmt.Errorf("public key must be %d bytes", PublicKeyLen)
 	}
-	if _, err := ecdh.P256().NewPublicKey(b); err != nil {
-		return errors.New("public key is not a valid P-256 point")
+	if _, err := mlkem.NewEncapsulationKey1024(b[pointLen:]); err != nil {
+		return errors.New("public key is not a valid ML-KEM-1024 key")
 	}
-	return nil
+	return validPoint(b[:pointLen])
 }

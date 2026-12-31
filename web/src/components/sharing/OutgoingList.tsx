@@ -14,8 +14,9 @@ import { CategoryIcon, FileIcon } from '@/components/files/FileIcon'
 import type { FileItem } from '@/features/files/item'
 import { useNodes } from '@/features/files/useNodes'
 import { loadShares } from '@/features/sharing/createShare'
-import { shareTarget } from '@/features/sharing/describeShare'
+import { describeUpdates, shareTarget } from '@/features/sharing/describeShare'
 import { describeNames } from '@/features/sharing/sharedItems'
+import { useShareUpdates } from '@/features/sharing/shareUpdates'
 import { useResource } from '@/hooks/useResource'
 import { useT } from '@/i18n'
 import type { Share } from '@/services/api/types'
@@ -23,6 +24,7 @@ import { iconSize } from '@/theme/tokens'
 import { formatBytes } from '@/utils/formatBytes'
 import { RevokeDialog } from './RevokeDialog'
 import { ShareTable, ShareTableRow } from './ShareTable'
+import { StopUpdatesButton } from './StopUpdatesButton'
 
 function TargetAvatar({ share: { type, recipient } }: { share: Share }) {
   if (type === 'user' && recipient) return <UserAvatar name={recipient.username} size={iconSize.medium} />
@@ -35,6 +37,7 @@ export function OutgoingList() {
   const { data, error, reload } = useResource(loadShares)
   const { state: nodes } = useNodes({ type: 'view', view: 'shared' })
   const [revoking, setRevoking] = useState<Share | null>(null)
+  const updates = useShareUpdates()
   const items = useMemo(() => new Map(nodes?.items.map((item) => [item.id, item])), [nodes])
 
   // Items in the trash are missing from the list of nodes, and the server does not deliver them.
@@ -78,16 +81,20 @@ export function OutgoingList() {
               sharedAt={share.created_at}
               expiresAt={share.expires_at}
               summary="expiry"
+              note={describeUpdates(share, updates)}
               actions={
-                <Tooltip title={t(share.type === 'link' ? 'sharing.revokeLink' : 'sharing.stopSharing')}>
-                  <IconButton
-                    aria-label={t('sharing.revokeItemFor', { name, target })}
-                    onClick={() => setRevoking(share)}
-                    sx={{ '&:hover': { color: 'error.main' } }}
-                  >
-                    {share.type === 'link' ? <RevokeLinkIcon /> : <RevokePersonIcon />}
-                  </IconButton>
-                </Tooltip>
+                <>
+                  <StopUpdatesButton share={share} onStopped={reload} />
+                  <Tooltip title={t(share.type === 'link' ? 'sharing.revokeLink' : 'sharing.stopSharing')}>
+                    <IconButton
+                      aria-label={t('sharing.revokeItemFor', { name, target })}
+                      onClick={() => setRevoking(share)}
+                      sx={{ '&:hover': { color: 'error.main' } }}
+                    >
+                      {share.type === 'link' ? <RevokeLinkIcon /> : <RevokePersonIcon />}
+                    </IconButton>
+                  </Tooltip>
+                </>
               }
             />
           )

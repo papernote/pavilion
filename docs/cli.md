@@ -70,6 +70,8 @@ Paths on the server start with `/`, which means **My Files**.
 
 Add `-h` after any command to see its options.
 
+The command line cannot share files. If you upload or sync into a folder whose share [takes new files](sharing.md#share-new-files-too), they are shared the next time you open Pavilion in a browser.
+
 ## Sync a folder
 
 Sync keeps a folder on your computer and a folder on the server the same. Both folders must exist.
@@ -89,7 +91,7 @@ Skip the first line if the server folder is already there. The `--dry-run` line 
 | One side changed a file and the other deleted it | The changed file is kept |
 | Both sides changed a file | Both versions are kept, one with "conflict" in its name |
 
-Files that sync removes from your computer go to the `.pavilion-trash` folder inside the synced folder. Files removed from the server go to the trash there.
+Files that sync removes from your computer go to the `.pavilion-trash` folder inside the synced folder. Files that sync removes from the server go to the Pavilion trash.
 
 ### Sync stopped to protect your files
 

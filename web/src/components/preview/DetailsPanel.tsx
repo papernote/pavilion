@@ -76,6 +76,7 @@ const problems = { damaged: 'preview.damaged', unsupported: 'preview.unsupported
 interface DetailsPanelProps {
   item: FileItem | null
   location?: string | undefined
+  timeLeft?: string | undefined
   isTrash: boolean
   /** False while the full-screen viewer shows the same file. */
   showPreview: boolean
@@ -85,7 +86,7 @@ interface DetailsPanelProps {
   onDescribe?: Describe
 }
 
-function factsOf(t: Translate, item: FileItem, location: string | undefined): [string, string][] {
+function factsOf(t: Translate, item: FileItem, location: string | undefined, timeLeft: string | undefined): [string, string][] {
   const facts: [string, string][] = [[t('files.columnType'), fileType(item).label]]
   if (item.size !== null) facts.push([t('files.columnSize'), formatBytes(item.size)])
   facts.push(
@@ -93,11 +94,12 @@ function factsOf(t: Translate, item: FileItem, location: string | undefined): [s
     [t('preview.added'), formatDateTime(item.node.created_at)],
   )
   if (item.node.trashed_at !== null) facts.push([t('preview.deleted'), formatDateTime(item.node.trashed_at)])
+  if (timeLeft !== undefined) facts.push([t('files.timeLeft'), timeLeft])
   if (location !== undefined) facts.push([t('preview.location'), location])
   return facts
 }
 
-export function DetailsPanel({ item, location, isTrash, showPreview, onOpen, onClose, onDescribe = setDescription }: DetailsPanelProps) {
+export function DetailsPanel({ item, location, timeLeft, isTrash, showPreview, onOpen, onClose, onDescribe = setDescription }: DetailsPanelProps) {
   const t = useT()
   const file = item?.readable ? remoteFile(item) : null
   return (
@@ -122,7 +124,7 @@ export function DetailsPanel({ item, location, isTrash, showPreview, onOpen, onC
             </Button>
           )}
           <Box component="dl" sx={{ display: 'grid', gridTemplateColumns: 'auto minmax(0, 1fr)', columnGap: 2, rowGap: 0.75, m: 0 }}>
-            {factsOf(t, item, location).map(([label, value]) => (
+            {factsOf(t, item, location, timeLeft).map(([label, value]) => (
               <Box key={label} sx={{ display: 'contents' }}>
                 <Typography component="dt" variant="caption" sx={{ color: 'text.secondary' }}>
                   {label}

@@ -335,6 +335,32 @@ func (d *discardResponse) Header() http.Header         { return d.header }
 func (d *discardResponse) Write(p []byte) (int, error) { d.size += len(p); return len(p), nil }
 func (d *discardResponse) WriteHeader(int)             {}
 
+// peakMemory requests a path and measures how much the heap grows meanwhile.
+func (c *cloud) peakMemory(u testCaller, path string) (*discardResponse, int64) {
+	runtime.GC()
+	var before, now runtime.MemStats
+	runtime.ReadMemStats(&before)
+	stop, peak := make(chan struct{}), make(chan uint64)
+	go func() {
+		var highest uint64
+		for {
+			select {
+			case <-stop:
+				peak <- highest
+				return
+			case <-time.After(2 * time.Millisecond):
+				runtime.ReadMemStats(&now)
+				highest = max(highest, now.HeapInuse)
+			}
+		}
+	}()
+	w := &discardResponse{header: http.Header{}}
+	r := httptest.NewRequest("GET", "https://cloud.example"+InternalPrefix+path, nil)
+	c.handler.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), testCallerKey{}, u)))
+	close(stop)
+	return w, int64(<-peak) - int64(before.HeapInuse)
+}
+
 func TestLargeSharesUseLittleMemory(t *testing.T) {
 	const nodes, meta, shares = 400, 64 << 10, 5
 	c := newCloud(t)
@@ -349,32 +375,56 @@ func TestLargeSharesUseLittleMemory(t *testing.T) {
 		c.want(200, u, "POST", "/shares", obj{"id": testID(), "type": "user", "recipient_id": bob.id, "envelope": hpke(), "items": items})
 	}
 	for path, atLeast := range map[string]int{"/public/shares/" + link: nodes * meta, "/shares/incoming": shares * nodes * meta} {
-		runtime.GC()
-		var before, now runtime.MemStats
-		runtime.ReadMemStats(&before)
-		stop, peak := make(chan struct{}), make(chan uint64)
-		go func() {
-			var highest uint64
-			for {
-				select {
-				case <-stop:
-					peak <- highest
-					return
-				case <-time.After(2 * time.Millisecond):
-					runtime.ReadMemStats(&now)
-					highest = max(highest, now.HeapInuse)
-				}
-			}
-		}()
-		w := &discardResponse{header: http.Header{}}
-		r := httptest.NewRequest("GET", "https://cloud.example"+InternalPrefix+path, nil)
-		c.handler.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), testCallerKey{}, bob)))
-		close(stop)
-		if used := int64(<-peak) - int64(before.HeapInuse); used > 24<<20 {
+		w, used := c.peakMemory(bob, path)
+		if used > 24<<20 {
 			t.Errorf("%s used %d MiB of memory", path, used>>20)
 		}
 		if w.size < atLeast {
 			t.Errorf("%s sent only %d bytes", path, w.size)
 		}
+	}
+}
+
+func TestShareList(t *testing.T) {
+	c := newCloud(t)
+	u, bob := c.user("anna"), c.user("bob")
+	const policy = `,"link_policy":{"enabled":true,"max_ttl_days":0}}`
+	if r := c.raw(u, "GET", "/shares", nil, nil); string(r.body) != `{"shares":[]`+policy {
+		t.Fatalf("no shares = %s", r.body)
+	}
+	folder := c.folder(u, nil)
+	inner, single := c.file(u, folder), c.file(u, nil)
+	link := shareBody(single, "", nil)
+	person := shareBody(single, bob.id, 1<<50)
+	person["items"] = shareItems(folder, inner.node)
+	c.want(200, u, "POST", "/shares", link)
+	c.want(200, u, "POST", "/shares", person)
+	c.exec(`UPDATE shares SET created_at = CASE type WHEN 'user' THEN 7 ELSE 8 END`)
+	want := `{"shares":[{"id":"` + link["id"].(string) + `","node_ids":["` + single.node + `"],"item_count":1,"type":"link","recipient":null,"created_at":8,"expires_at":null},` +
+		`{"id":"` + person["id"].(string) + `","node_ids":["` + folder + `"],"item_count":2,"type":"user","recipient":{"id":"` + bob.id + `","username":"bob"},"created_at":7,"expires_at":1125899906842624}]` + policy
+	if r := c.raw(u, "GET", "/shares", nil, nil); r.status != 200 || string(r.body) != want {
+		t.Fatalf("list = %s\nwant %s", r.body, want)
+	}
+	if r := c.raw(bob, "GET", "/shares", nil, nil); string(r.body) != `{"shares":[]`+policy {
+		t.Fatalf("another user sees %s", r.body)
+	}
+	c.want(401, testCaller{}, "GET", "/shares", nil)
+}
+
+func TestManySharesUseLittleMemory(t *testing.T) {
+	const shares, envelope = 3000, 16 << 10
+	c := newCloud(t)
+	u := c.user("anna")
+	node := c.folder(u, nil)
+	// Envelopes larger than real ones make a list that is kept in memory easy to notice.
+	c.exec(`WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?)
+		INSERT INTO shares (id, owner_id, type, envelope, created_at) SELECT lower(hex(randomblob(16))), ?, 'link', zeroblob(?), i FROM n`, shares, u.id, envelope)
+	c.exec(`INSERT INTO share_items (share_id, node_id, owner_id, key_envelope) SELECT id, ?, owner_id, zeroblob(62) FROM shares`, node)
+	w, used := c.peakMemory(u, "/shares")
+	if used > shares*envelope/3 {
+		t.Errorf("used %d MiB of memory", used>>20)
+	}
+	if w.size < shares*150 {
+		t.Errorf("sent only %d bytes", w.size)
 	}
 }

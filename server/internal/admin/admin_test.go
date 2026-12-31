@@ -90,6 +90,27 @@ func TestLastAdminUnderConcurrency(t *testing.T) {
 	}
 }
 
+func TestEnablingAgainRestartsTheTrash(t *testing.T) {
+	db := openForTest(t)
+	admin := addUser(t, db, "a", "admin")
+	addUser(t, db, "u", "user")
+	exec(t, db, `INSERT INTO nodes (id, user_id, kind, key_envelope, meta_envelope, created_at, updated_at, trashed_at)
+		VALUES ('live', 'u', 'folder', x'', x'', 0, 0, NULL), ('trashed', 'u', 'folder', x'', x'', 0, 0, 5), ('other', 'a', 'folder', x'', x'', 0, 0, 5)`)
+	trashed := func(id string) int64 {
+		return scalar[int64](t, db, `SELECT coalesce(trashed_at, 0) FROM nodes WHERE id = ?`, id)
+	}
+	for _, step := range []struct {
+		disabled, restarts bool
+	}{{false, false}, {true, false}, {false, true}} {
+		if err := UpdateUser(t.Context(), db, "u", UserPatch{Disabled: &step.disabled}, admin, ""); err != nil {
+			t.Fatal(err)
+		}
+		if restarted := trashed("trashed") > 5; restarted != step.restarts || trashed("live") != 0 || trashed("other") != 5 {
+			t.Fatalf("%+v: trashed at %d, %d and %d", step, trashed("trashed"), trashed("live"), trashed("other"))
+		}
+	}
+}
+
 func TestTokenLifecycle(t *testing.T) {
 	db := openForTest(t)
 	owner := addUser(t, db, "u", "admin")
@@ -503,5 +524,24 @@ func TestEventsPaging(t *testing.T) {
 	}
 	if a, b, c := types("", 0, 2), types("", 4, 9), types("u", 0, 9); a != "43" || b != "210" || c != "420" {
 		t.Errorf("%s %s %s", a, b, c)
+	}
+}
+
+func TestRefusingKeptTrashRestartsIt(t *testing.T) {
+	db := openForTest(t)
+	admin := addUser(t, db, "a", "admin")
+	addUser(t, db, "u", "user")
+	exec(t, db, `UPDATE users SET trash_days = 0 WHERE id = 'u'`)
+	exec(t, db, `INSERT INTO nodes (id, user_id, kind, key_envelope, meta_envelope, created_at, updated_at, trashed_at)
+		VALUES ('kept', 'u', 'folder', x'', x'', 0, 0, 5), ('other', 'a', 'folder', x'', x'', 0, 0, 5)`)
+	no := false
+	if _, err := NewSettingsStore(db).Patch(t.Context(), SettingsPatch{TrashNeverAllowed: &no}, admin, ""); err != nil {
+		t.Fatal(err)
+	}
+	if days := scalar[int](t, db, `SELECT trash_days FROM users WHERE id = 'u'`); days != 90 {
+		t.Errorf("trash days = %d", days)
+	}
+	if scalar[int64](t, db, `SELECT trashed_at FROM nodes WHERE id = 'kept'`) <= 5 || scalar[int64](t, db, `SELECT trashed_at FROM nodes WHERE id = 'other'`) != 5 {
+		t.Error("the wrong trash was restarted")
 	}
 }

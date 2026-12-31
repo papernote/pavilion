@@ -233,20 +233,19 @@ func jsonList(ids []string) string {
 
 // Purge removes blocks that no index took in time and the rest of deleted safes; run it periodically.
 func (s *Service) Purge(ctx context.Context) error {
-	rows, err := s.db.Read().QueryContext(ctx, `SELECT id FROM safes WHERE deleted = 1`)
+	if err := s.purgeDeleted(ctx, `SELECT id FROM safes WHERE deleted = 1`); err != nil {
+		return err
+	}
+	return s.purge(ctx, `expires_at <= ?`, time.Now().UnixMilli())
+}
+
+func (s *Service) purgeDeleted(ctx context.Context, query string, args ...any) error {
+	rows, err := s.db.Read().QueryContext(ctx, query, args...)
 	if err != nil {
 		return err
 	}
-	defer rows.Close()
-	var ids []string
-	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
-			return err
-		}
-		ids = append(ids, id)
-	}
-	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+	ids, err := scanIDs(rows)
+	if err != nil {
 		return err
 	}
 	for _, id := range ids {
@@ -254,7 +253,18 @@ func (s *Service) Purge(ctx context.Context) error {
 			return err
 		}
 	}
-	return s.purge(ctx, `expires_at <= ?`, time.Now().UnixMilli())
+	return nil
+}
+
+// DeleteAll removes the safes of a user who can no longer change them.
+func (s *Service) DeleteAll(ctx context.Context, userID string) error {
+	if err := s.db.Write(ctx, func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(ctx, `UPDATE safes SET deleted = 1, header = x'', index_envelope = x'' WHERE user_id = ? AND deleted = 0`, userID)
+		return err
+	}); err != nil {
+		return err
+	}
+	return s.purgeDeleted(ctx, `SELECT id FROM safes WHERE deleted = 1 AND user_id = ?`, userID)
 }
 
 func (s *Service) purgeSafe(ctx context.Context, id string) error {

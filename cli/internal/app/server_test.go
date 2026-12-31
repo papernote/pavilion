@@ -58,16 +58,18 @@ func build(t *testing.T, pkg string) string {
 	return bin
 }
 
-func startRealServer(t *testing.T, bin string) *realServer {
-	dir := t.TempDir()
-	// Ports below the usual dynamic range stay free while the server restarts.
-	address := ""
-	for address == "" {
+// freeAddress picks a port below the usual dynamic range, which stays free while the server restarts.
+func freeAddress() string {
+	for {
 		if l, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", 20000+rand.IntN(10000))); err == nil {
-			address = l.Addr().String()
-			l.Close()
+			defer l.Close()
+			return l.Addr().String()
 		}
 	}
+}
+
+func startRealServer(t *testing.T, bin string) *realServer {
+	dir, address := t.TempDir(), freeAddress()
 	s := &realServer{t: t, url: "https://" + address, ca: filepath.Join(dir, "cert.pem"), owner: newOwner()}
 	env := append(os.Environ(),
 		"PAVILION_LISTEN="+address, "PAVILION_PUBLIC_URL="+s.url,
@@ -103,12 +105,7 @@ func startRealServer(t *testing.T, bin string) *realServer {
 		}
 	}()
 
-	pool := x509.NewCertPool()
-	pool.AppendCertsFromPEM(must(os.ReadFile(s.ca)))
-	s.client = &http.Client{
-		Jar:       must(cookiejar.New(nil)),
-		Transport: &http.Transport{TLSClientConfig: &tls.Config{RootCAs: pool}},
-	}
+	s.client = newBrowser(s.ca)
 	if err := s.start(); err != nil {
 		t.Fatal(err)
 	}
@@ -118,7 +115,7 @@ func startRealServer(t *testing.T, bin string) *realServer {
 	})
 	select {
 	case token := <-setup:
-		s.register(token)
+		s.register("alice", token)
 	case <-time.After(30 * time.Second):
 		t.Fatal("the server printed no setup token")
 	}
@@ -136,6 +133,20 @@ func (s *realServer) start() error {
 		c.Wait()
 		s.client.CloseIdleConnections()
 	}
+	return s.awaitReady()
+}
+
+func newBrowser(ca string) *http.Client {
+	pool := x509.NewCertPool()
+	pool.AppendCertsFromPEM(must(os.ReadFile(ca)))
+	return &http.Client{
+		Jar:       must(cookiejar.New(nil)),
+		Transport: &http.Transport{TLSClientConfig: &tls.Config{RootCAs: pool}},
+	}
+}
+
+func (s *realServer) awaitReady() error {
+	s.client.CloseIdleConnections()
 	for range 600 {
 		if res, err := s.client.Get(s.url + "/healthz"); err == nil {
 			res.Body.Close()
@@ -209,7 +220,7 @@ func (s *realServer) call(method, path string, in, out any) {
 	}
 }
 
-func (s *realServer) register(setupToken string) {
+func (s *realServer) register(name, setupToken string) {
 	browser, deviceID := must(crypto.NewPrivateKey()), crypto.NewID()
 	recovery := crypto.NewRecoveryKey()
 	recoveryAuth := crypto.RecoveryAuth(recovery)
@@ -219,7 +230,7 @@ func (s *realServer) register(setupToken string) {
 		CSRF string `json:"csrf_token"`
 	}
 	s.call("POST", "/auth/register", map[string]any{
-		"user_id": s.userID, "username": "alice", "setup_token": setupToken,
+		"user_id": s.userID, "username": name, "setup_token": setupToken,
 		"kdf":                      testKDF,
 		"auth_key":                 api.Bytes(authKey[:]),
 		"vault_password_envelope":  api.Bytes(s.passwordEnvelope()),

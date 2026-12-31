@@ -48,8 +48,9 @@ type EventEntry struct {
 
 // Newest events below ID before (0 for all), optionally for one user.
 func Events(ctx context.Context, db *database.DB, userID string, before int64, limit int) ([]EventEntry, error) {
-	query := `SELECT e.id, e.at, e.user_id, u.username, e.type, e.ip, e.detail
-		FROM events e LEFT JOIN users u ON u.id = e.user_id WHERE (? = 0 OR e.id < ?)`
+	query := `SELECT e.id, e.at, e.user_id, coalesce(u.username, d.username), e.type, e.ip, e.detail
+		FROM events e LEFT JOIN users u ON u.id = e.user_id
+		LEFT JOIN account_deletions d ON d.user_id = e.user_id AND d.cancelled_at IS NULL WHERE (? = 0 OR e.id < ?)`
 	args := []any{before, before}
 	if userID != "" {
 		query += ` AND e.user_id = ?`

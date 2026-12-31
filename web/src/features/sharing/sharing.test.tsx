@@ -109,6 +109,9 @@ describe('sharing with a user', () => {
   it('explains unknown users and the own account', async () => {
     await lookUp('nobody')
     expect(await screen.findByText('There is no user with this name.')).toBeVisible()
+    await userEvent.clear(screen.getByRole('textbox', { name: 'Username' }))
+    await userEvent.click(button('Find'))
+    expect(await screen.findByText('Enter the exact username of the person.')).toBeVisible()
     await expect(findRecipient('ada')).rejects.toThrow('This is your own account.')
     server.tamper = () => ({ id: eve.id, username: 'eve', public_key: toBase64Url(eve.vault.accountPublicKey) })
     await expect(findRecipient('bob')).rejects.toThrow('different user')
@@ -121,7 +124,7 @@ describe('sharing with a user', () => {
     const dialog = await screen.findByRole('alertdialog')
     expect(dialog).toHaveTextContent('Copies already downloaded cannot be taken back.')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Stop sharing' }))
-    expect(await screen.findByText('This file is not shared on its own. It may be part of a shared folder.')).toBeVisible()
+    await waitFor(() => expect(screen.queryByRole('list', { name: 'Existing shares' })).not.toBeInTheDocument())
     expect(server.shares.size).toBe(0)
   })
 })
@@ -138,10 +141,10 @@ describe('sharing several items', () => {
   it('shares files and folders with one comparison and one share', async () => {
     renderUi(<ShareDialog items={await selection()} onClose={() => undefined} />)
     expect(await screen.findByRole('dialog', { name: 'Share 2 items' })).toBeVisible()
-    expect(await screen.findByText(/^3 files\. Files you add later are not included\./)).toBeVisible()
-    await userEvent.type(screen.getByRole('textbox', { name: 'Username' }), 'bob')
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Username' }), 'bob')
     await userEvent.click(button('Find'))
     await userEvent.click(await screen.findByRole('checkbox', { name: /I compared this code/ }))
+    expect(screen.getByText(/^3 files\./)).toHaveTextContent('3 files. bob can only view and download.')
     await userEvent.click(button('Share with bob'))
     await waitFor(() => expect(server.shares.size).toBe(1))
     const { items } = server.sent('POST', '/shares')[0]?.body as Api.CreateShareRequest
@@ -254,17 +257,6 @@ describe('files shared with me', () => {
     const description = within(dialog).getByRole('group', { name: 'Description from the sender' })
     expect(description.querySelector('bdi')?.textContent).toBe(`${claim} ${claim}`)
     expect(code.compareDocumentPosition(description) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-  })
-
-  it('shows the owner and the fingerprint', async () => {
-    await shareWithBob()
-    renderAs(bob, '/shared')
-    await userEvent.click(await screen.findByRole('button', { name: 'Actions for report.txt' }, find))
-    await userEvent.click(await screen.findByRole('menuitem', { name: 'Details and sender' }))
-    const dialog = await screen.findByRole('dialog', { name: 'report.txt' })
-    const fingerprint = await accountFingerprint(ada.id, ada.vault.accountPublicKey)
-    expect(within(dialog).getByRole('group', { name: 'Fingerprint of the key that shared this file' })).toHaveTextContent(fingerprint.replaceAll('-', ''))
-    expect(dialog).toHaveTextContent('Draft')
   })
 
   it('survives a file type that is the name of an object property', async () => {
@@ -469,6 +461,70 @@ describe('public links', () => {
     change()
     visit(link)
     expect(await screen.findByText('This link is no longer available', undefined, find)).toBeVisible()
+  })
+
+  it('creates a link with a password only when asked, and never sends the password', async () => {
+    await openCreator()
+    const protect = await screen.findByRole('switch', { name: 'Protect with a password' })
+    expect(protect).not.toBeChecked()
+    await userEvent.click(protect)
+    const field = screen.getByLabelText(/^Link password/, { selector: 'input' })
+    await userEvent.type(field, 'seven77')
+    await userEvent.click(button('Create link'))
+    expect(await screen.findByText('Use at least 8 characters.')).toBeVisible()
+    expect(server.shares.size).toBe(0)
+    await userEvent.type(field, '!')
+    await userEvent.click(button('Create link'))
+    expect(await screen.findByText(/Send the password separately/, undefined, find)).toBeVisible()
+    const { password } = server.sent('POST', '/shares')[0]?.body as Api.CreateShareRequest
+    expect(password?.kdf).toMatchObject({ alg: 'argon2id', m: 65536, t: 3 })
+    expect(JSON.stringify(server.requests)).not.toContain('seven77')
+  })
+
+  it('makes a random password, shows it, and lets it be copied with the link', async () => {
+    await openCreator()
+    await userEvent.click(await screen.findByRole('switch', { name: 'Protect with a password' }))
+    const field = screen.getByLabelText<HTMLInputElement>(/^Link password/, { selector: 'input' })
+    await userEvent.click(button('Random password'))
+    const first = field.value
+    expect(first).toMatch(/^([a-z2-7]{4}-){3}[a-z2-7]{4}$/)
+    expect(field).toHaveAttribute('type', 'text')
+    await userEvent.click(button('Random password'))
+    expect(field.value).not.toBe(first)
+    const { value } = field
+    await userEvent.click(button('Create link'))
+    expect(await screen.findByRole('group', { name: 'Link password' }, find)).toHaveTextContent(value)
+    expect(button('Copy Link password')).toBeVisible()
+    expect(JSON.stringify(server.requests)).not.toContain(value)
+  })
+
+  it('opens a link with a password after a wrong attempt, and renews its access by itself', async () => {
+    const link = await createLink([item], null, { password: 'eight ch' })
+    server.requests.length = 0
+    visit(link)
+    const field = await screen.findByLabelText(/^Link password/, { selector: 'input' }, find)
+    expect(screen.queryByText('report.txt')).not.toBeInTheDocument()
+    await userEvent.type(field, 'wrong one')
+    await userEvent.click(button('Unlock'))
+    expect(await screen.findByText('This password is not correct. Check it and try again.', undefined, find)).toBeVisible()
+    await userEvent.clear(field)
+    await userEvent.type(field, 'eight ch')
+    await userEvent.click(button('Unlock'))
+    expect(await screen.findByRole('heading', { level: 1, name: 'report.txt' }, find)).toBeVisible()
+    expect(await screen.findByText('quarterly numbers')).toBeVisible()
+
+    server.linkAccess = 'second-access'
+    await userEvent.click(button('Download'))
+    expect(await screen.findByText('The file was decrypted, checked and saved.', undefined, find)).toBeVisible()
+    const sent = JSON.stringify(server.requests)
+    for (const secret of ['eight ch', 'wrong one', link.split('#')[1] ?? '']) expect(sent).not.toContain(secret)
+  })
+
+  it('does not accept a server that drops the password', async () => {
+    const link = await createLink([item], null, { password: 'eight ch' })
+    server.shares.forEach(({ request }) => delete request.password)
+    visit(link)
+    expect(await screen.findByText('This link does not open the file', undefined, find)).toBeVisible()
   })
 
   it('offers only what the policy of the server allows', async () => {

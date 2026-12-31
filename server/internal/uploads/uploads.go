@@ -489,37 +489,46 @@ func (s *Service) Abort(ctx context.Context, p identity.Principal, id string) er
 }
 
 func (s *Service) Expire(ctx context.Context) error {
-	now := time.Now().UnixMilli()
-	rows, err := s.db.Read().QueryContext(ctx, `SELECT content_id FROM uploads WHERE expires_at <= ?`, now)
+	removed, err := s.discardAll(ctx, `expires_at <= ?`, time.Now().UnixMilli())
+	if removed > 0 {
+		s.log.Info("expired uploads removed", "count", removed)
+	}
+	return err
+}
+
+// DiscardAll removes the uploads of a user who can no longer start new ones.
+func (s *Service) DiscardAll(ctx context.Context, userID string) error {
+	_, err := s.discardAll(ctx, `user_id = ?`, userID)
+	return err
+}
+
+func (s *Service) discardAll(ctx context.Context, condition string, arg any) (removed int, err error) {
+	rows, err := s.db.Read().QueryContext(ctx, `SELECT content_id FROM uploads WHERE `+condition, arg)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	defer rows.Close()
 	var ids []string
 	for rows.Next() {
 		var id string
 		if err := rows.Scan(&id); err != nil {
-			return err
+			return 0, err
 		}
 		ids = append(ids, id)
 	}
 	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
-		return err
+		return 0, err
 	}
-	removed := 0
 	for _, id := range ids {
-		ok, err := s.discard(ctx, func(*sql.Tx) error { return nil }, id, `expires_at <= ?`, now)
+		ok, err := s.discard(ctx, func(*sql.Tx) error { return nil }, id, condition, arg)
 		if err != nil {
-			return err
+			return removed, err
 		}
 		if ok {
 			removed++
 		}
 	}
-	if removed > 0 {
-		s.log.Info("expired uploads removed", "count", removed)
-	}
-	return nil
+	return removed, nil
 }
 
 func (s *Service) discard(ctx context.Context, check func(*sql.Tx) error, id, condition string, arg any) (bool, error) {

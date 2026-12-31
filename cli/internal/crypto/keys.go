@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -108,3 +109,14 @@ func RecoveryWrapKey(k RecoveryKey) Key {
 func NodeWrapKey(vaultKey Key) Key    { return derive(vaultKey[:], "pavilion/v1/node-wrap") }
 func AccountWrapKey(vaultKey Key) Key { return derive(vaultKey[:], "pavilion/v1/account-wrap") }
 func LinkWrapKey(linkSecret Key) Key  { return derive(linkSecret[:], "pavilion/v1/link-wrap") }
+
+func ShareOwnerWrapKey(vaultKey Key) Key { return derive(vaultKey[:], "pavilion/v1/share-owner-wrap") }
+
+// LinkPasswordWrapKey needs both the secret of the link and the master of its password.
+func LinkPasswordWrapKey(linkSecret, master Key) Key {
+	return derive(slices.Concat(linkSecret[:], master[:]), "pavilion/v1/link-password-wrap")
+}
+
+func LinkPasswordProof(linkSecret, master Key) Key {
+	return derive(slices.Concat(linkSecret[:], master[:]), "pavilion/v1/link-password-proof")
+}

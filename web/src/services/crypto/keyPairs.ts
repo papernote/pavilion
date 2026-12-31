@@ -1,20 +1,30 @@
-import { concat, equalBytes, type Bytes } from './bytes'
+import { ml_kem1024, type KEMPrepared } from '@noble/post-quantum/ml-kem.js'
+import { concat, equalBytes, randomBytes, type Bytes } from './bytes'
 import { FormatError } from './errors'
 
 const P256 = { name: 'ECDH', namedCurve: 'P-256' } as const
-const PUBLIC_KEY_LENGTH = 65
+const POINT_LENGTH = 65
+const KEM_SEED_LENGTH = 64
+export const PUBLIC_KEY_LENGTH = POINT_LENGTH + 1568
 
 interface KeyPair<Role extends 'device' | 'account'> {
   role: Role
   keys: CryptoKeyPair
+  /** The ML-KEM-1024 private key as plain bytes, because Web Crypto cannot hold it. */
+  kemSeed: Bytes
   publicKey: Bytes
 }
 
 export type DeviceKeyPair = KeyPair<'device'>
 export type AccountKeyPair = KeyPair<'account'>
 
-export async function importPublicKey(raw: Bytes): Promise<CryptoKey> {
-  if (raw.length !== PUBLIC_KEY_LENGTH || raw[0] !== 0x04) {
+interface PublicKey {
+  point: CryptoKey
+  kem: KEMPrepared
+}
+
+async function importPoint(raw: Bytes): Promise<CryptoKey> {
+  if (raw.length !== POINT_LENGTH || raw[0] !== 0x04) {
     throw new FormatError('Public key must be an uncompressed P-256 point')
   }
   try {
@@ -24,18 +34,35 @@ export async function importPublicKey(raw: Bytes): Promise<CryptoKey> {
   }
 }
 
-async function exportPublicKey(key: CryptoKey): Promise<Bytes> {
+export async function importPublicKey(raw: Bytes): Promise<PublicKey> {
+  if (raw.length !== PUBLIC_KEY_LENGTH) throw new FormatError('Invalid public key length')
+  const point = await importPoint(raw.slice(0, POINT_LENGTH))
+  try {
+    return { point, kem: ml_kem1024.prepare(raw.subarray(POINT_LENGTH)) }
+  } catch {
+    throw new FormatError('Invalid ML-KEM public key')
+  }
+}
+
+const withKemPublicKey = (point: Bytes, kemSeed: Bytes): Bytes => concat(point, ml_kem1024.keygen(kemSeed).publicKey)
+
+async function exportPoint(key: CryptoKey): Promise<Bytes> {
   return new Uint8Array(await crypto.subtle.exportKey('raw', key))
 }
 
 export async function generateDeviceKeyPair(): Promise<DeviceKeyPair> {
   const keys = await crypto.subtle.generateKey(P256, false, ['deriveBits'])
-  return { role: 'device', keys, publicKey: await exportPublicKey(keys.publicKey) }
+  const kemSeed = randomBytes(KEM_SEED_LENGTH)
+  return { role: 'device', keys, kemSeed, publicKey: withKemPublicKey(await exportPoint(keys.publicKey), kemSeed) }
 }
 
-export async function generateAccountPkcs8(): Promise<Bytes> {
+/** The ML-KEM seed followed by the P-256 key as PKCS#8. */
+export async function generateAccountPrivateKey(): Promise<Bytes> {
   const keys = await crypto.subtle.generateKey(P256, true, ['deriveBits'])
-  return new Uint8Array(await crypto.subtle.exportKey('pkcs8', keys.privateKey))
+  const pkcs8 = new Uint8Array(await crypto.subtle.exportKey('pkcs8', keys.privateKey))
+  const raw = concat(randomBytes(KEM_SEED_LENGTH), pkcs8)
+  pkcs8.fill(0)
+  return raw
 }
 
 class DerReader {
@@ -118,9 +145,10 @@ async function belongTogether(privateKey: CryptoKey, publicKey: CryptoKey): Prom
   return equalBytes(new Uint8Array(a), new Uint8Array(b))
 }
 
-export async function importAccountKeyPair(pkcs8: Bytes): Promise<AccountKeyPair> {
-  const raw = publicKeyFromPkcs8(pkcs8)
-  const publicKey = await importPublicKey(raw)
+export async function importAccountKeyPair(raw: Bytes): Promise<AccountKeyPair> {
+  const pkcs8 = raw.subarray(KEM_SEED_LENGTH)
+  const point = publicKeyFromPkcs8(pkcs8)
+  const publicKey = await importPoint(point)
   let privateKey: CryptoKey
   try {
     privateKey = await crypto.subtle.importKey('pkcs8', pkcs8, P256, false, ['deriveBits'])
@@ -131,5 +159,7 @@ export async function importAccountKeyPair(pkcs8: Bytes): Promise<AccountKeyPair
   if (!(await belongTogether(privateKey, publicKey))) {
     throw new FormatError('Private key does not match its public key')
   }
-  return { role: 'account', keys: { privateKey, publicKey }, publicKey: concat(raw) }
+  // A copy, because callers wipe the raw key.
+  const kemSeed = raw.slice(0, KEM_SEED_LENGTH)
+  return { role: 'account', keys: { privateKey, publicKey }, kemSeed, publicKey: withKemPublicKey(point, kemSeed) }
 }

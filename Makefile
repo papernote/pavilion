@@ -3,6 +3,7 @@ COMMIT ?= $(shell git rev-parse --verify -q HEAD 2>/dev/null || echo unknown)
 ARCHES ?= amd64 arm64
 ITEMS ?= pavilion-server:server pavilion:cli
 IMAGE ?= pavilion
+OLD_IMAGE ?= ghcr.io/papernote/pavilion:latest
 
 LDFLAGS = -s -w -X main.version=$(VERSION)
 GO_BUILD = CGO_ENABLED=0 go build -trimpath -ldflags '$(LDFLAGS)'
@@ -11,7 +12,7 @@ GO_PACKAGES = ./server/... ./cli/...
 INTEROP_DIR = $(CURDIR)/bin/interop
 RELEASE_DIR = bin/release
 
-.PHONY: all web server cli build test test-go test-web lint lint-go vectors release docker clean
+.PHONY: all web server cli build test test-go test-web lint lint-go vectors test-release release docker clean
 
 all: web build
 
@@ -51,6 +52,10 @@ vectors: web/node_modules/.installed
 	go test ./cli/internal/crypto -run TestInteropWrite -count=1 -interop-out=$(INTEROP_DIR)/go.json
 	cd web && PAVILION_INTEROP_IN=$(INTEROP_DIR)/go.json PAVILION_INTEROP_OUT=$(INTEROP_DIR)/ts.json bunx --bun vitest run src/services/crypto
 	go test ./cli/internal/crypto -run TestInteropOpen -count=1 -interop-in=$(INTEROP_DIR)/ts.json
+
+# Runs in Compose projects of its own, so it never touches an installation.
+test-release: docker
+	PAVILION_TEST_OLD_IMAGE=$(OLD_IMAGE) PAVILION_TEST_NEW_IMAGE=$(IMAGE):$(VERSION) go test ./cli/internal/app -run 'TestRelease$$' -count=1 -v
 
 # Only the server embeds the web build.
 release: $(if $(filter %:server,$(ITEMS)),web)

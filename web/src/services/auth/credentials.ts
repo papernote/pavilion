@@ -26,6 +26,7 @@ import {
   resealAccountKey,
   resealNodeKey,
   resealSafeHeader,
+  resealShareKeyForOwner,
   sealVaultKeyForDevice,
   sealVaultKeyWithPassword,
   sealVaultKeyWithRecovery,
@@ -184,31 +185,34 @@ export async function prepareRotation(password: string): Promise<PreparedRotatio
 
 const RESEAL_BATCH = 64
 
+type Reseal = typeof resealNodeKey | typeof resealShareKeyForOwner
+
 /** Keeps an envelope that the old key cannot open, because one damaged item must not block the rotation. */
-async function resealOrKeep(from: VaultKey, to: VaultKey, envelope: string, userId: string, id: string): Promise<string> {
+async function resealOrKeep(reseal: Reseal, from: VaultKey, to: VaultKey, envelope: string, userId: string, id: string): Promise<string> {
   try {
-    return toBase64Url(await resealNodeKey(from, to, fromBase64Url(envelope), userId, id))
+    return toBase64Url(await reseal(from, to, fromBase64Url(envelope), userId, id))
   } catch (error) {
     if (error instanceof DecryptionError) return envelope
     throw error
   }
 }
 
-async function resealNodes(
-  nodes: NodeKeyEnvelope[],
+async function resealKeys(
+  reseal: Reseal,
+  keys: NodeKeyEnvelope[],
   from: VaultKey,
   to: VaultKey,
   userId: string,
-  onProgress: Progress,
+  onProgress: Progress = () => undefined,
 ): Promise<NodeKeyEnvelope[]> {
   const resealed: NodeKeyEnvelope[] = []
-  for (let start = 0; start < nodes.length; start += RESEAL_BATCH) {
-    const batch = nodes.slice(start, start + RESEAL_BATCH).map(async ({ id, key_envelope }) => ({
+  for (let start = 0; start < keys.length; start += RESEAL_BATCH) {
+    const batch = keys.slice(start, start + RESEAL_BATCH).map(async ({ id, key_envelope }) => ({
       id,
-      key_envelope: await resealOrKeep(from, to, key_envelope, userId, id),
+      key_envelope: await resealOrKeep(reseal, from, to, key_envelope, userId, id),
     }))
     resealed.push(...(await Promise.all(batch)))
-    onProgress(resealed.length, nodes.length)
+    onProgress(resealed.length, keys.length)
   }
   return resealed
 }
@@ -247,10 +251,12 @@ export async function sendRotation(prepared: PreparedRotation, onProgress: Progr
     const keys = await api.get<VaultKeysResponse>('/vault/keys', { timeout: ROTATION_TIMEOUT })
     if (keys.version !== fromVersion || old.vaultVersion !== fromVersion) throw new VaultChangedError()
     let nodes: NodeKeyEnvelope[]
+    let shares: NodeKeyEnvelope[]
     let safes: SafeReplacement[]
     try {
       safes = await resealSafes(keys.safes, old.vaultKey, vault.vaultKey, vault.userId)
-      nodes = await resealNodes(keys.nodes, old.vaultKey, vault.vaultKey, vault.userId, onProgress)
+      shares = await resealKeys(resealShareKeyForOwner, keys.shares, old.vaultKey, vault.vaultKey, vault.userId)
+      nodes = await resealKeys(resealNodeKey, keys.nodes, old.vaultKey, vault.vaultKey, vault.userId, onProgress)
     } catch (error) {
       if (error instanceof CryptoError) throw new NotSentError(error)
       throw error
@@ -263,12 +269,13 @@ export async function sendRotation(prepared: PreparedRotation, onProgress: Progr
         device_envelope: prepared.deviceEnvelope,
         account_private_envelope: prepared.accountEnvelope,
         safes,
-        // Must stay last: the server checks everything else before it reads the long list.
+        // Must stay last and in this order: the server checks everything else before it reads the long lists.
+        shares,
         nodes,
       } satisfies RotateVaultRequest, { timeout: ROTATION_TIMEOUT })
       break
     } catch (error) {
-      // A file added or deleted or a vault changed meanwhile, so everything is read again.
+      // A file, a share or a vault changed meanwhile, so everything is read again.
       if (!isCode(error, 'conflict') || attempt === ROTATION_ATTEMPTS) throw error
     }
   }

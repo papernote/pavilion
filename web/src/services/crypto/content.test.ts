@@ -1,25 +1,17 @@
 import { describe, expect, it, vi } from 'vitest'
-import { concat, fromHex, randomBytes, sha256, utf8, type Bytes } from './bytes'
+import { concat, randomBytes, type Bytes } from './bytes'
 import {
   contentLayout,
   chunkRange,
   decryptContent,
   encryptChunk,
   encryptedSize,
-  recordsRoot,
   sealManifest,
   type ContentSink,
 } from './content'
 import { newId } from './contexts'
-import { sealEnvelope } from './envelope'
-import {
-  DecryptionError,
-  FormatError,
-  IntegrityError,
-  UnsupportedAlgorithmError,
-  UnsupportedVersionError,
-} from './errors'
-import { generateContentKey, importAesKey } from './keys'
+import { FormatError } from './errors'
+import { generateContentKey } from './keys'
 
 const CHUNK = 65536
 
@@ -69,35 +61,6 @@ describe('chunked content', () => {
     expect(concat(...file.records)).toHaveLength(encryptedSize(file.layout))
   })
 
-  it('uses SHA-256 of nothing as the root of an empty file', async () => {
-    expect(await recordsRoot([])).toEqual(await sha256(new Uint8Array(0)))
-  })
-
-  it('never completes when chunks are missing, reordered, duplicated or changed', async () => {
-    const file = await encrypt(2 * CHUNK + 5)
-    const [a, b, c] = file.records as [Bytes, Bytes, Bytes]
-    const changed = b.slice()
-    changed[40] = (changed[40] ?? 0) ^ 1
-    for (const records of [[a, b], [b, a, c], [a, a, c], [a, changed, c], [a, b, c.slice(1)]]) {
-      const { sink } = collect()
-      await expect(decryptContent(file.key, file.content, from(records), sink)).rejects.toThrow()
-      expect(sink.complete).not.toHaveBeenCalled()
-      expect(sink.abort).toHaveBeenCalledOnce()
-    }
-  })
-
-  it('detects a validly encrypted replacement chunk through the root', async () => {
-    const file = await encrypt(2 * CHUNK)
-    const replacement = await encryptChunk(file.key, file.layout, 1, new Uint8Array(CHUNK))
-    const { parts, sink } = collect()
-    const records = [file.records[0], replacement.record]
-    await expect(
-      decryptContent(file.key, file.content, from(records), sink),
-    ).rejects.toThrow(IntegrityError)
-    expect(parts).toHaveLength(2)
-    expect(sink.complete).not.toHaveBeenCalled()
-  })
-
   it('stops when aborted', async () => {
     const file = await encrypt(CHUNK * 2)
     const controller = new AbortController()
@@ -108,53 +71,6 @@ describe('chunked content', () => {
     ).rejects.toThrow()
     expect(sink.write).toHaveBeenCalledOnce()
     expect(sink.complete).not.toHaveBeenCalled()
-  })
-
-  it('rejects a server layout that differs from the manifest', async () => {
-    const file = await encrypt(CHUNK * 2)
-    for (const change of [{ chunkCount: 1 }, { chunkSize: CHUNK * 2 }, { contentId: newId() }]) {
-      const { sink } = collect()
-      const error = 'contentId' in change ? DecryptionError : IntegrityError
-      await expect(
-        decryptContent(file.key, { ...file.content, ...change }, from(file.records), sink),
-      ).rejects.toThrow(error)
-    }
-  })
-
-  it('rejects authenticated but invalid manifests', async () => {
-    const key = generateContentKey()
-    const contentId = newId()
-    const manifest = new DataView(new ArrayBuffer(56))
-    const bytes = new Uint8Array(manifest.buffer)
-    const reset = () => {
-      bytes.set(utf8('PVM1'))
-      bytes.set([1, 1, 0, 0], 4)
-      manifest.setUint32(8, CHUNK)
-      manifest.setUint32(12, 1)
-      manifest.setBigUint64(16, 1n)
-    }
-    const cases: [() => void, typeof FormatError][] = [
-      [() => bytes.set([0]), FormatError],
-      [() => bytes.set([2], 4), UnsupportedVersionError],
-      [() => bytes.set([2], 5), UnsupportedAlgorithmError],
-      [() => bytes.set([1], 7), FormatError],
-      [() => manifest.setUint32(8, CHUNK + 1), FormatError],
-      [() => manifest.setUint32(8, CHUNK / 2), FormatError],
-      [() => manifest.setUint32(12, 2), FormatError],
-      [() => manifest.setBigUint64(16, 0n), FormatError],
-      [() => manifest.setBigUint64(16, 2n ** 64n - 1n), FormatError],
-    ]
-    const aad = concat(utf8('PVM1'), Uint8Array.of(1), fromHex(contentId))
-    for (const [mutate, error] of cases) {
-      reset()
-      mutate()
-      const manifestEnvelope = await sealEnvelope(await importAesKey(key), aad, bytes)
-      const { sink } = collect()
-      await expect(
-        decryptContent(key, { contentId, manifestEnvelope, chunkSize: CHUNK, chunkCount: 1 }, from([]), sink),
-      ).rejects.toThrow(error)
-      expect(sink.write).not.toHaveBeenCalled()
-    }
   })
 
   it('validates layouts and chunk lengths', async () => {

@@ -76,6 +76,8 @@ volumes:
 
 If your network already uses `172.30.0.0/24`, choose another range here and in `.env`.
 
+If you set `PAVILION_CERTS`, use that folder instead of `certs` in the Caddy volumes.
+
 ## 3. Start
 
 ```bash
@@ -85,7 +87,7 @@ docker compose up -d
 
 Open `https://files.example.com`. There should be no warning.
 
-The connection between Caddy and Pavilion uses the certificate from step 1, which lasts one year. Make a new one before it ends, with the commands from step 1. The **Status** tab in **Administration** shows the date.
+The connection between Caddy and Pavilion uses the certificate from step 1, which lasts one year. Make a new one before it ends, with the commands from step 1, then run `docker compose up -d`. The **Status** tab in **Administration** shows the date.
 
 ## Other proxies
 

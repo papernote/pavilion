@@ -1,5 +1,6 @@
 import Fade from '@mui/material/Fade'
 import { createTheme, type PaletteOptions } from '@mui/material/styles'
+import type { SyntheticEvent } from 'react'
 import { motion, noMotion } from './motion'
 import { type ColorTokens, darkColors, fonts, layout, lightColors, radius, safeArea } from './tokens'
 
@@ -29,6 +30,15 @@ function palette(colors: ColorTokens): PaletteOptions {
       disabledBackground: colors.selected,
     },
   }
+}
+
+/** A closing menu focuses its field again, which only keyboard users need; their events have no click count. */
+function dropFocusAfterPointer({ nativeEvent }: SyntheticEvent) {
+  if (!(nativeEvent instanceof MouseEvent) || nativeEvent.detail === 0) return
+  setTimeout(() => {
+    const field = document.activeElement
+    if (field instanceof HTMLElement && field.getAttribute('role') === 'combobox') field.blur()
+  })
 }
 
 const floatingShadow = '0 4px 16px rgba(0, 0, 0, 0.12)'
@@ -100,7 +110,15 @@ export const theme = createTheme({
       variants: [
         {
           props: { variant: 'outlined', color: 'inherit' },
-          style: ({ theme }) => ({ borderColor: theme.vars.palette.action.selected }),
+          // Matches the frame of an input, because both often stand side by side.
+          style: ({ theme }) => ({
+            paddingBlock: 3,
+            '&, &:hover, &.Mui-disabled': { borderWidth: 2 },
+            '&:not(:hover, .Mui-disabled)': {
+              borderColor: lightColors.controlBorder,
+              ...theme.applyStyles('dark', { borderColor: darkColors.controlBorder }),
+            },
+          }),
         },
       ],
     },
@@ -153,8 +171,11 @@ export const theme = createTheme({
             ...theme.applyStyles('dark', { borderColor: darkColors.controlBorder }),
           },
           // Rounded corners of a thinner line look jagged on screens with a low resolution.
-          '& .MuiOutlinedInput-notchedOutline': { borderWidth: 2 },
-          '&.Mui-focused .MuiOutlinedInput-notchedOutline': { borderWidth: 3 },
+          // The offset is half of what the 11px high legend is taller than the line, which keeps the frame inside the field.
+          '& .MuiOutlinedInput-notchedOutline': { borderWidth: 2, top: -4.5 },
+          '&.Mui-focused .MuiOutlinedInput-notchedOutline': { borderWidth: 3, top: -4 },
+          // As high as a button.
+          '&.MuiInputBase-sizeSmall': { height: 36, fontSize: theme.typography.body2.fontSize },
           [theme.breakpoints.down('md')]: { fontSize: '1rem', minHeight: layout.touchTarget },
         }),
       },
@@ -171,6 +192,7 @@ export const theme = createTheme({
       defaultProps: { elevation: 0 },
       styleOverrides: { root: { backgroundImage: 'none' } },
     },
+    MuiSelect: { defaultProps: { onClose: dropFocusAfterPointer } },
     // The default transition scales menus, and some browsers then measure and place them wrongly.
     MuiPopover: { defaultProps: { slots: { transition: Fade } } },
     MuiMenu: {

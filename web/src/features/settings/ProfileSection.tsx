@@ -14,6 +14,7 @@ import { hasLocaleChoice, useT } from '@/i18n'
 import { accountFingerprint } from '@/services/crypto'
 import { useVault } from '@/services/vault/session'
 import { formatBytes } from '@/utils/formatBytes'
+import { TrashCard } from './TrashCard'
 
 const Value = ({ children }: { children: string }) => <Typography variant="body2">{children}</Typography>
 
@@ -59,6 +60,7 @@ export function ProfileSection() {
           <SettingRow label={t('common.language')} control={<LanguageSelect />} />
         )}
       </SectionCard>
+      <TrashCard />
       <AppCard />
       <SectionCard title={t('settings.fingerprint')} description={t('settings.fingerprintHelp')}>
         {fingerprint ? <CodeGroups label={t('settings.fingerprint')} code={fingerprint} /> : <ListSkeleton rows={1} />}

@@ -123,9 +123,16 @@ func (b *webClient) clone() *webClient {
 func nodesLast(body obj) []byte {
 	fields := maps.Clone(body)
 	delete(fields, "nodes")
+	delete(fields, "shares")
 	head, _ := json.Marshal(fields)
-	nodes, _ := json.Marshal(body["nodes"])
-	return slices.Concat(head[:len(head)-1], []byte(`,"nodes":`), nodes, []byte("}"))
+	out := head[:len(head)-1]
+	for _, name := range []string{"shares", "nodes"} {
+		if body[name] != nil {
+			list, _ := json.Marshal(body[name])
+			out = slices.Concat(out, []byte(`,"`+name+`":`), list)
+		}
+	}
+	return append(out, '}')
 }
 
 func (b *webClient) request(method, path string, body any) *http.Request {
@@ -341,7 +348,7 @@ func TestRegistration(t *testing.T) {
 	s.openRegistration()
 	for field, value := range map[string]any{
 		"user_id": "x", "auth_key": "AA", "recovery_auth": "AA", "vault_password_envelope": symmetric(31), "vault_recovery_envelope": hpke(),
-		"account_public_key": b64(make([]byte, 65)), "account_private_envelope": symmetric(0), "extra": 1,
+		"account_public_key": b64(testPoint()), "account_private_envelope": symmetric(0), "extra": 1,
 		"kdf":    obj{"alg": "argon2id", "m": 1024, "t": 3, "p": 1, "salt": testKDF()["salt"]},
 		"device": obj{"id": testID(), "name": "", "public_key": b64(testPublicKey()), "envelope": hpke()},
 	} {

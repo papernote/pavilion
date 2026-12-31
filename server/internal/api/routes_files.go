@@ -3,6 +3,7 @@ package api
 import (
 	"time"
 
+	"pavilion/server/internal/auth"
 	"pavilion/server/internal/files"
 	"pavilion/server/internal/folders"
 	"pavilion/server/internal/identity"
@@ -19,7 +20,7 @@ const (
 func registerFiles(rt *Router, d *Deps) {
 	nodes := nodeHandlers{files.NewService(d.DB, d.Store, d.Log), folders.NewService(d.DB, d.Store, d.Log), d}
 	up := uploadHandlers{uploads.NewService(d.DB, d.Store, d.Settings, d.Log)}
-	shares := shareHandlers{sharing.NewService(d.DB, d.Store, d.Settings, d.Log), d.Settings, d}
+	shares := shareHandlers{sharing.NewService(d.DB, d.Store, d.Settings, d.Log), d.Settings, d, auth.NewLimiter()}
 	slow, diskWork := AllowSlowTransfer(chunkTransferLimit), AllowSlowTransfer(diskWorkLimit)
 	lookups, sharing, changes := LimitLookups(), LimitSharing(), limitNodeChanges()
 
@@ -61,8 +62,15 @@ func registerFiles(rt *Router, d *Deps) {
 	}
 
 	rt.Internal.With(RequireDevice, diskWork).Handle("POST", "/trash/empty", domain(nodes.emptyTrash))
+	rt.Internal.With(RequireDevice).Handle("GET", "/trash/cleanup", domain(nodes.countExpired))
+	rt.Internal.With(RequireDevice, changes).Handle("POST", "/trash/cleanup", domain(nodes.setTrashDays))
 	rt.Internal.With(RequireDevice, changes, diskWork).Handle("POST", "/nodes/delete-exact", domain(nodes.removeExact))
+	updating := rt.Internal.With(RequireDevice)
+	updating.Handle("GET", "/shares/incomplete", domain(shares.incomplete))
+	updating.With(changes).Handle("POST", "/shares/{id}/items", domain(shares.addItems))
+	updating.With(changes).Handle("DELETE", "/shares/{id}/updates", domain(shares.stopUpdates))
 	public := rt.Internal.With(limitPublic())
 	public.Handle("GET", "/public/shares/{id}", domain(shares.public))
+	public.Handle("POST", "/public/shares/{id}/unlock", domain(shares.unlock))
 	public.With(slow).Handle("GET", "/public/shares/{id}/nodes/{nodeId}/chunks/{index}", domain(shares.publicChunk))
 }

@@ -80,7 +80,7 @@ type nodeKeyView struct {
 func (a *authHandlers) vaultKeys(w http.ResponseWriter, r *http.Request) error {
 	return a.sendSpooled(w, r, func(ctx context.Context, out io.Writer) error {
 		buf := bufio.NewWriter(out)
-		separator := ""
+		var separator, end string // end closes the list before
 		if err := devices.VaultKeys(ctx, a.db, caller(r).UserID, func(version int64, safes []devices.SafeHeader) error {
 			headers := make([]safeHeaderView, len(safes))
 			for i, s := range safes {
@@ -90,7 +90,11 @@ func (a *authHandlers) vaultKeys(w http.ResponseWriter, r *http.Request) error {
 			if err != nil {
 				return err
 			}
-			_, err = fmt.Fprintf(buf, `{"version":%d,"safes":%s,"nodes":[`, version, list)
+			_, err = fmt.Fprintf(buf, `{"version":%d,"safes":%s`, version, list)
+			return err
+		}, func(name string) error {
+			_, err := fmt.Fprintf(buf, `%s,%q:[`, end, name)
+			end, separator = "]", ""
 			return err
 		}, func(id string, envelope []byte) error {
 			buf.WriteString(separator)

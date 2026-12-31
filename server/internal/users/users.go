@@ -35,12 +35,44 @@ type User struct {
 	Role       string `json:"role"`
 	QuotaBytes int64  `json:"quota_bytes"`
 	UsedBytes  int64  `json:"used_bytes"`
+	TrashDays  int64  `json:"trash_days"`
+	// TrashNeverAllowed tells whether TrashDays may be 0.
+	TrashNeverAllowed bool `json:"trash_never_allowed"`
+	// Deletion is set while the account waits for its deletion.
+	Deletion *Deletion `json:"deletion"`
+}
+
+type Deletion struct {
+	ScheduledBy string `json:"scheduled_by"`
+	ScheduledAt int64  `json:"scheduled_at"`
+	DueAt       int64  `json:"due_at"`
+}
+
+func FindDeletion(ctx context.Context, q Querier, userID string) (*Deletion, error) {
+	var d Deletion
+	err := q.QueryRowContext(ctx, `SELECT scheduled_by_name, scheduled_at, due_at FROM account_deletions
+		WHERE user_id = ? AND cancelled_at IS NULL AND finished_at IS NULL`, userID).Scan(&d.ScheduledBy, &d.ScheduledAt, &d.DueAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	return &d, err
 }
 
 func Get(ctx context.Context, q Querier, id string) (User, error) {
 	u := User{ID: id}
-	err := q.QueryRowContext(ctx, `SELECT username, role, quota_bytes, used_bytes FROM users WHERE id = ?`, id).Scan(&u.Username, &u.Role, &u.QuotaBytes, &u.UsedBytes)
-	return u, notFound(err)
+	err := q.QueryRowContext(ctx, `SELECT username, role, quota_bytes, used_bytes, trash_days,
+		coalesce((SELECT json_extract(value, '$.trash_never_allowed') FROM settings WHERE key = 'settings'), 1)
+		FROM users WHERE id = ?`, id).Scan(&u.Username, &u.Role, &u.QuotaBytes, &u.UsedBytes, &u.TrashDays, &u.TrashNeverAllowed)
+	if err != nil {
+		return u, notFound(err)
+	}
+	discount, err := TrashDiscount(ctx, q, id)
+	if err != nil {
+		return u, err
+	}
+	u.UsedBytes -= discount
+	u.Deletion, err = FindDeletion(ctx, q, id)
+	return u, err
 }
 
 func notFound(err error) error {
@@ -159,11 +191,15 @@ func Any(ctx context.Context, q Querier) (bool, error) {
 
 func Create(ctx context.Context, tx *sql.Tx, a Account) error {
 	for _, c := range []struct {
-		column, value string
+		source, value string
 		taken         error
-	}{{"username", a.Username, ErrUsernameTaken}, {"id", a.ID, ErrIDTaken}} {
+	}{
+		{`users WHERE username`, a.Username, ErrUsernameTaken}, {`users WHERE id`, a.ID, ErrIDTaken},
+		// The events of a deleted user must not appear in another account.
+		{`account_deletions WHERE user_id`, a.ID, ErrIDTaken},
+	} {
 		var exists bool
-		if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM users WHERE `+c.column+` = ?)`, c.value).Scan(&exists); err != nil {
+		if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM `+c.source+` = ?)`, c.value).Scan(&exists); err != nil {
 			return err
 		}
 		if exists {

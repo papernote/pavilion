@@ -6,9 +6,11 @@ import { remoteFile, type RemoteFile } from '@/features/files/remoteFile'
 import { damageByte, FakeFileServer } from '@/features/files/testing/fakeFileServer'
 import type { Node } from '@/services/api/types'
 import { type Bytes, contentLayout, encryptChunk, toHex } from '@/services/crypto'
+import { setVault } from '@/services/vault/session'
 import { openTestVault } from '@/test/utils'
 import { retryDefaults } from '@/utils/retry'
 import { DownloadQueue } from './downloadQueue'
+import { ReadAhead } from './readAhead'
 import { DIRECT_LIMIT } from './targets'
 import { OFFER_LIFETIME, withTemporaryFile } from './temporaryFiles'
 
@@ -237,6 +239,138 @@ describe('downloads', () => {
     vi.stubGlobal('showSaveFilePicker', () => Promise.reject(new DOMException('Closed', 'AbortError')))
     await queue.startFile({ ...file, size: DIRECT_LIMIT + 1 })
     expect(queue.getSnapshot()).toEqual([])
+  })
+})
+
+describe('reading ahead for a ZIP file', () => {
+  const COUNT = 30
+  let folder: Node
+  let nodes: Node[]
+  /** Chunk requests in the order they arrived; each waits until it is let through. */
+  let held: { path: string; pass: () => void }[]
+  let most: number
+
+  beforeEach(async () => {
+    folder = await server.addFolder('Folder')
+    nodes = []
+    for (let index = 0; index < COUNT; index++) nodes.push(await server.addFile(`f${index}.txt`, `text ${index}`, folder.id))
+    held = []
+    most = 0
+  })
+
+  const hold = () => {
+    let running = 0
+    server.before = ({ path }) => {
+      if (!path.includes('/chunks/')) return
+      most = Math.max(most, ++running)
+      return new Promise((resolve) => {
+        held.push({ path, pass: () => { running--; resolve() } })
+      })
+    }
+  }
+
+  const start = async () => queue.startZip(await nodeStore.decrypt([folder]))
+  const requests = () => server.count('GET', /chunks/)
+
+  it('asks for at most 6 records at once and keeps the order whatever arrives first', async () => {
+    hold()
+    await start()
+    await expect.poll(() => held.length).toBe(6)
+    while (queue.getSnapshot()[0]?.status !== 'done') {
+      held.pop()?.pass()
+      await new Promise((resolve) => setTimeout(resolve))
+    }
+    expect(most).toBe(6)
+    expect(requests()).toBe(COUNT)
+    const content = await readZip(new Uint8Array(await (saved[0]?.blob as Blob).arrayBuffer()))
+    expect(Object.keys(content)).toEqual(['Folder/', ...nodes.map((_, index) => `Folder/f${index}.txt`)])
+    expect(Object.values(content).slice(1)).toEqual(nodes.map((_, index) => toHex(new TextEncoder().encode(`text ${index}`))))
+  })
+
+  it('stops all requests when it is canceled or the files are locked', async () => {
+    for (const end of [() => queue.cancel(queue.getSnapshot()[0]?.id ?? ''), () => setVault(null)]) {
+      openTestVault()
+      hold()
+      const before = requests()
+      await start()
+      await expect.poll(requests).toBe(before + 6)
+      end()
+      held.splice(0).forEach(({ pass }) => pass())
+      await expect.poll(() => queue.getSnapshot()).toEqual([])
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      expect(requests()).toBe(before + 6)
+    }
+    expect(saved).toEqual([])
+  })
+
+  it('names the damaged file, not the one that is written meanwhile, and stops', async () => {
+    damageByte(records(nodes[3] as Node).get(0), 20)
+    hold()
+    await start()
+    await expect.poll(() => held.length).toBe(6)
+    for (const { path, pass } of held.slice(0, 4)) {
+      expect(nodes.slice(0, 4).some(({ id }) => path.includes(id))).toBe(true)
+      pass()
+    }
+    await settled('failed')
+    expect(queue.getSnapshot()[0]?.error).toMatch(/f3\.txt.*security check/)
+    held.forEach(({ pass }) => pass())
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(requests()).toBeLessThanOrEqual(10)
+    expect(saved).toEqual([])
+  })
+
+  it('asks again for records that failed while they were fetched ahead', async () => {
+    server.fail('GET', new RegExp(`${nodes[4]?.id}.*chunks`), 'network', 2)
+    server.fail('GET', new RegExp(`${nodes[9]?.id}.*chunks`), { status: 429, code: 'rate_limited' }, 8)
+    await start()
+    await settled('done')
+    expect(requests()).toBe(COUNT + 10)
+  })
+
+  it('fetches every record of large and small files once', async () => {
+    const chunks: Bytes = Uint8Array.from({ length: CHUNK * 7 + 5 }, (_, index) => index % 253)
+    const big = await server.addFile('big.bin', chunks, folder.id)
+    await start()
+    await settled('done')
+    expect(requests()).toBe(COUNT + 8)
+    expect(server.count('GET', new RegExp(`${big.id}.*chunks`))).toBe(8)
+    const content = await readZip(new Uint8Array(await (saved[0]?.blob as Blob).arrayBuffer()))
+    expect(content['Folder/big.bin']).toBe(toHex(chunks))
+  })
+
+  it('holds at most 16 MiB of records, also for several archives', async () => {
+    const MIB = 1024 * 1024
+    const asked: string[] = []
+    const large = (name: string, index: number): RemoteFile => ({
+      name: `${name}${index}`,
+      mime: undefined,
+      size: 4 * MIB,
+      content: { contentId: 'c'.repeat(32), manifestEnvelope: new Uint8Array(0), chunkSize: 4 * MIB, chunkCount: 1 },
+      openKey: () => Promise.reject(new Error('Not used')),
+      fetchChunk: () => {
+        asked.push(`${name}${index}`)
+        return Promise.resolve(new Uint8Array(1))
+      },
+    })
+    const files = (name: string) => Array.from({ length: 10 }, (_, index) => large(name, index))
+    const stop = new AbortController()
+    const [first, second] = [new ReadAhead(files('a'), stop.signal), new ReadAhead(files('b'), stop.signal)]
+    const opened = first.open(0)
+    second.open(0)
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    // The overhead of the records leaves room for three of them.
+    expect(asked).toEqual(['a0', 'a1', 'a2'])
+    await opened.fetchChunk(0, stop.signal)
+    await expect.poll(() => asked.slice(3)).toEqual(['a3'])
+    await first.open(1).fetchChunk(0, stop.signal)
+    await expect.poll(() => asked.slice(4)).toEqual(['a4'])
+    stop.abort()
+    first.close()
+    const next = new AbortController()
+    new ReadAhead(files('c'), next.signal).open(0)
+    await expect.poll(() => asked.slice(5)).toEqual(['c0', 'c1', 'c2'])
+    next.abort()
   })
 })
 
