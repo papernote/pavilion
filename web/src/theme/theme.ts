@@ -73,6 +73,9 @@ export const theme = createTheme({
         ':root[data-no-animations]': { '&, & *, & *::before, & *::after': noMotion },
       },
     },
+    MuiAlert: {
+      styleOverrides: { action: { paddingTop: 0, alignItems: 'center' } },
+    },
     MuiButtonBase: {
       defaultProps: { disableRipple: true },
       styleOverrides: {

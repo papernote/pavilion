@@ -204,8 +204,9 @@ export async function decryptContent(
       if (record.length !== recordLength(manifest, index)) {
         throw new IntegrityError('Wrong record length')
       }
-      hashes.set(await sha256(record), index * HASH_LENGTH)
-      await sink.write(await decryptChunk(key, manifest, index, record), index)
+      const [hash, plaintext] = await Promise.all([sha256(record), decryptChunk(key, manifest, index, record)])
+      hashes.set(hash, index * HASH_LENGTH)
+      await sink.write(plaintext, index)
     }
     if (!equalBytes(await sha256(hashes), manifest.root)) {
       throw new IntegrityError('Content does not match its manifest')

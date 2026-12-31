@@ -46,7 +46,6 @@ function NotificationItem({ notification: { message, severity = 'success', actio
           color: 'text.primary',
           borderColor: 'divider',
           boxShadow: '0 4px 16px rgba(0, 0, 0, 0.12)',
-          '& .MuiAlert-action': { pt: 0, alignItems: 'center' },
         }}
         action={
           <>

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"pavilion/server/internal/admin"
+	"pavilion/server/internal/files"
 	"pavilion/server/internal/identity"
 )
 
@@ -28,6 +29,7 @@ type externalGate struct {
 	mux      *http.ServeMux
 	byIP     *externalLimiter
 	byToken  *externalLimiter
+	bodies   *files.Slots
 }
 
 func newExternalGate(rt *Router, d *Deps, tokens *admin.Tokens) *externalGate {
@@ -39,6 +41,7 @@ func newExternalGate(rt *Router, d *Deps, tokens *admin.Tokens) *externalGate {
 		mux:      rt.External.mux,
 		byIP:     newExternalLimiter(externalIPRate, externalIPBurst),
 		byToken:  newExternalLimiter(externalTokenRate, externalTokenBurst),
+		bodies:   files.NewSlots(userBodies),
 	}
 }
 
@@ -61,7 +64,9 @@ func (g *externalGate) middleware(next http.Handler) http.Handler {
 			})
 		}()
 		var err error
-		if p, err = g.admit(r); err != nil {
+		release := func() {}
+		defer func() { release() }()
+		if p, release, err = g.admit(r); err != nil {
 			WriteError(sw, r, g.log, err)
 		} else {
 			next.ServeHTTP(sw, r.WithContext(identity.With(r.Context(), p)))
@@ -71,27 +76,29 @@ func (g *externalGate) middleware(next http.Handler) http.Handler {
 }
 
 // admit must check the switch before anything that depends on the credentials.
-func (g *externalGate) admit(r *http.Request) (identity.Principal, error) {
+func (g *externalGate) admit(r *http.Request) (p identity.Principal, release func(), err error) {
+	release = func() {}
 	if err := g.checkEnabled(r); err != nil {
-		return identity.Principal{}, err
+		return p, release, err
 	}
 	if wait, ok := g.byIP.allow(externalIPKey(ClientIP(r))); !ok {
-		return identity.Principal{}, RateLimited(wait)
+		return p, release, RateLimited(wait)
 	}
-	p, err := g.authenticate(r)
-	if err != nil {
-		return identity.Principal{}, err
+	if p, err = g.authenticate(r); err != nil {
+		return identity.Principal{}, release, err
 	}
 	if wait, ok := g.byToken.allow(p.TokenID); !ok {
-		return p, RateLimited(wait)
+		return p, release, RateLimited(wait)
 	}
-	if held, err := holdBody(r); err != nil || !held {
-		return p, err
+	release, held, err := holdBody(r, g.bodies, p.UserID)
+	if err != nil || !held {
+		return p, release, err
 	}
 	if err := g.checkEnabled(r); err != nil {
-		return p, err
+		return p, release, err
 	}
-	return g.authenticate(r)
+	p, err = g.authenticate(r)
+	return p, release, err
 }
 
 func (g *externalGate) checkEnabled(r *http.Request) error {

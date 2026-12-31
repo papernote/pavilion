@@ -56,7 +56,7 @@ func (rt *Router) Handler() http.Handler {
 	}))
 	mux.Handle("GET "+healthPath, rt.handle(rt.health))
 	mux.Handle("/", rt.opts.Web)
-	return chain(mux, trustProxies(rt.opts.Proxies), observe(rt.opts.Log), web.SecurityHeaders, checkHost(rt.opts.PublicURL, rt.opts.Log))
+	return chain(mux, trustProxies(rt.opts.Proxies), observe(rt.opts.Log), limitRequests(maxRequests, maxClientRequests), discardUnread, web.SecurityHeaders, checkHost(rt.opts.PublicURL, rt.opts.Log))
 }
 
 func (rt *Router) handle(fn HandlerFunc) http.Handler {

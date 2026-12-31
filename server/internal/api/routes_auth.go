@@ -21,6 +21,7 @@ type authHandlers struct {
 
 	sendSpooled func(http.ResponseWriter, *http.Request, func(context.Context, io.Writer) error) error
 
+	bodies         *files.Slots
 	rotations      *files.Slots
 	rotationRate   *auth.Limiter
 	rotationMemory memoryBudget
@@ -29,7 +30,7 @@ type authHandlers struct {
 func registerAuth(rt *Router, d *Deps, service *auth.Service) {
 	a := &authHandlers{
 		auth: service, db: d.DB, log: d.Log, origin: d.Config.Origin(), version: d.Version, sendSpooled: d.sendSpooled,
-		rotations: files.NewSlots(1), rotationRate: auth.NewLimiter(),
+		bodies: files.NewSlots(userBodies), rotations: files.NewSlots(1), rotationRate: auth.NewLimiter(),
 	}
 	rt.Internal.Use(a.authenticate)
 	public, session, device := rt.Internal, rt.Internal.With(RequireSession), rt.Internal.With(RequireDevice)

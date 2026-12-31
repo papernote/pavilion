@@ -27,6 +27,10 @@ const (
 	shutdownTimeout = 30 * time.Second
 	// Chunk routes extend this with api.AllowSlowTransfer.
 	transferTimeout = 2 * time.Minute
+	// Go's default of 1 MiB per connection slows parallel chunk uploads on distant connections.
+	streamWindow     = 4 << 20
+	connectionWindow = 8 << 20
+	maxStreams       = 100
 )
 
 type app struct {
@@ -122,7 +126,7 @@ func runServer(ctx context.Context, cfg *config.Config, log *slog.Logger, stderr
 		if err != nil {
 			return err
 		}
-		listeners = append(listeners, listener{newHTTPServer(h, log), ln})
+		listeners = append(listeners, listener{newHTTPServer(h, log), limitConns(ln, maxConns, maxClientConns)})
 		return nil
 	}
 	if err := listen(cfg.Listen, handler); err != nil {
@@ -220,6 +224,7 @@ func newHTTPServer(h http.Handler, log *slog.Logger) *http.Server {
 		WriteTimeout:      transferTimeout,
 		IdleTimeout:       2 * time.Minute,
 		MaxHeaderBytes:    64 << 10,
+		HTTP2:             &http.HTTP2Config{MaxConcurrentStreams: maxStreams, MaxReceiveBufferPerStream: streamWindow, MaxReceiveBufferPerConnection: connectionWindow},
 		ErrorLog:          slog.NewLogLogger(log.Handler(), slog.LevelWarn),
 	}
 }
