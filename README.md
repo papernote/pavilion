@@ -112,6 +112,8 @@ make test   # Go and web tests
 make lint
 ```
 
+See the [development guide](docs/development.md) and [how to contribute](CONTRIBUTING.md).
+
 ## Common issues
 
 <details>

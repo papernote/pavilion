@@ -1,0 +1,43 @@
+name: Wiki
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - docs/**
+      - .github/scripts/wiki.sh
+      - .github/workflows/wiki.yml
+
+permissions:
+  contents: write
+
+concurrency:
+  group: wiki
+
+jobs:
+  sync:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Replace the wiki with docs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          wiki=$RUNNER_TEMP/wiki
+          git clone --depth 1 "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.wiki.git" "$wiki"
+          bash .github/scripts/wiki.sh "$wiki"
+          cd "$wiki"
+          git add -A
+          git diff --cached --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Sync with docs from ${GITHUB_SHA::7}"
+          git push
