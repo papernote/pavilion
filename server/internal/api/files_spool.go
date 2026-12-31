@@ -16,6 +16,8 @@ import (
 
 const (
 	spoolMemory = 1 << 20
+	// maxListMemory bounds the lists that wait in memory for slow clients; more of them go to files.
+	maxListMemory = 64 << 20
 	// The files of all lists together may use this much, and at most a tenth of the free space.
 	maxSpoolBytes = 2 << 30
 	// Public lists get their own budget so that visitors cannot starve users.
@@ -51,6 +53,7 @@ type spooler struct {
 	// Direct lists hold a database connection each, so they are limited per user and in total.
 	directUser *files.Slots
 	direct     chan struct{}
+	memory     memoryBudget
 
 	mu    sync.Mutex
 	used  int64
@@ -128,6 +131,11 @@ func (s *spooler) send(w http.ResponseWriter, r *http.Request, userID string, pr
 	if l.sending {
 		return nil
 	}
+	release, err := l.keep()
+	if err != nil {
+		return err
+	}
+	defer release()
 	l.start(min(minSendLimit+time.Duration(l.size()/minSendRate)*time.Second, chunkTransferLimit))
 	w.Header().Set("Content-Length", strconv.FormatInt(l.size(), 10))
 	if err := l.sendStored(); err != nil {
@@ -216,6 +224,24 @@ func (l *spooledList) store() error {
 	l.stored += n
 	l.memory = l.memory[:0]
 	return nil
+}
+
+// keep reserves the memory of a complete list, or moves it to the file.
+func (l *spooledList) keep() (release func(), err error) {
+	n := int64(cap(l.memory))
+	if n <= smallMemory {
+		return func() {}, nil
+	}
+	if l.spooler.memory.reserve(n, maxListMemory) {
+		return func() { l.spooler.memory.give(n) }, nil
+	}
+	if err := l.store(); errors.Is(err, errNoSpace) {
+		return nil, errListBusy
+	} else if err != nil {
+		return nil, err
+	}
+	l.memory = nil
+	return func() {}, nil
 }
 
 // sendDirectly lets users on a full disk still list files, at the cost of a briefly held snapshot.

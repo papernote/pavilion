@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"io"
@@ -22,9 +23,11 @@ const (
 	// safeMemory bounds what all large indexes take while they are read or sent.
 	safeMemory = 256 << 20
 	// safeCopies is how often the size of an index is in memory while a request handles it.
-	safeCopies    = 3
-	safeIndexTime = 30 * time.Second
-	safeMinSpeed  = 64 << 10 // bytes per second
+	safeCopies = 3
+	// userSmallIndexes applies to indexes that need no reservation.
+	userSmallIndexes = 4
+	safeIndexTime    = 30 * time.Second
+	safeMinSpeed     = 64 << 10 // bytes per second
 )
 
 type safeHeaderView struct {
@@ -44,12 +47,13 @@ type safeHandlers struct {
 	auth     *auth.Service
 	settings *admin.SettingsStore
 	slots    *files.Slots
+	small    *files.Slots
 	memory   *memoryBudget
 }
 
 // registerSafes has no external routes, so API tokens and the CLI never reach a safe.
 func registerSafes(rt *Router, d *Deps, service *auth.Service) {
-	h := safeHandlers{safes.NewService(d.DB, d.Store, d.Log), service, d.Settings, files.NewSlots(1), &memoryBudget{}}
+	h := safeHandlers{safes.NewService(d.DB, d.Store, d.Log), service, d.Settings, files.NewSlots(1), files.NewSlots(userSmallIndexes), &memoryBudget{}}
 	device, slow, changes := rt.Internal.With(RequireDevice), AllowSlowTransfer(chunkTransferLimit), limitNodeChanges()
 	device.Handle("GET", safesPath, domain(h.list))
 	device.Handle("GET", safesPath+"/{id}", domain(h.get))
@@ -68,9 +72,12 @@ func newSafeView(f safes.Safe, index []byte) safeView {
 }
 
 // hold reserves memory for an index of n bytes and allows as much time as a slow connection needs for it.
-func (h safeHandlers) hold(w http.ResponseWriter, userID string, n int64) (release func(), err error) {
-	if n <= DefaultBodyLimit {
+func (h safeHandlers) hold(ctx context.Context, w http.ResponseWriter, userID string, n int64) (release func(), err error) {
+	if n <= smallMemory {
 		return func() {}, nil
+	}
+	if n <= DefaultBodyLimit {
+		return h.small.Wait(ctx, userID)
 	}
 	leave, ok := h.slots.Try(userID)
 	if !ok {
@@ -111,7 +118,7 @@ func (h safeHandlers) get(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	release, err := h.hold(w, userID, size)
+	release, err := h.hold(r.Context(), w, userID, size)
 	if err != nil {
 		return err
 	}
@@ -177,7 +184,7 @@ func (h safeHandlers) saveIndex(w http.ResponseWriter, r *http.Request) error {
 	} else if r.ContentLength > limit {
 		return TooLarge("the index is too large")
 	}
-	release, err := h.hold(w, caller(r).UserID, r.ContentLength)
+	release, err := h.hold(r.Context(), w, caller(r).UserID, r.ContentLength)
 	if err != nil {
 		return err
 	}
