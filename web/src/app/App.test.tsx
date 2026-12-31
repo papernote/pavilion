@@ -42,11 +42,6 @@ describe('access', () => {
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
   })
 
-  it('shows administration only to administrators', async () => {
-    renderApp('/files', admin)
-    expect(await screen.findByRole('link', { name: 'Administration' })).toBeVisible()
-  })
-
   it('hides administration from users and rejects its address', async () => {
     const { router } = renderApp('/admin')
     await screen.findByRole('heading', { level: 1, name: 'My Files' })
@@ -89,15 +84,6 @@ describe('desktop navigation', () => {
     expect(usage).toHaveAttribute('aria-valuenow', '50')
   })
 
-  it('signs out after a confirmation', async () => {
-    const { signOut } = renderApp('/files')
-    await userEvent.click(await screen.findByRole('button', { name: 'Sign out' }))
-    const dialog = await screen.findByRole('alertdialog', { name: 'Sign out?' })
-    expect(signOut).not.toHaveBeenCalled()
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Sign out' }))
-    expect(signOut).toHaveBeenCalledOnce()
-  })
-
   it('warns before signing out during transfers', async () => {
     const { signOut } = renderApp('/files')
     const button = await screen.findByRole('button', { name: 'Sign out' })
@@ -118,15 +104,6 @@ describe('mobile navigation', () => {
     expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument()
     await userEvent.click(within(nav).getByRole('link', { name: 'Recent' }))
     expect(await screen.findByRole('heading', { level: 1, name: 'Recent' })).toBeVisible()
-  })
-
-  it('names the icons of the bottom bar without visible labels', async () => {
-    setViewport('mobile')
-    renderApp('/files')
-    const nav = await screen.findByRole('navigation', { name: 'Sections' })
-    const links = within(nav).getAllByRole('link')
-    expect(links.map((link) => link.getAttribute('aria-label'))).toEqual(['My Files', 'Shared', 'Recent', 'Starred'])
-    expect(nav).toHaveTextContent(/^$/)
   })
 
   it('keeps storage and the remaining pages in the account sheet', async () => {

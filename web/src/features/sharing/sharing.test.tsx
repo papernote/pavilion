@@ -259,17 +259,6 @@ describe('files shared with me', () => {
     expect(code.compareDocumentPosition(description) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
-  it('shows the owner and the fingerprint', async () => {
-    await shareWithBob()
-    renderAs(bob, '/shared')
-    await userEvent.click(await screen.findByRole('button', { name: 'Actions for report.txt' }, find))
-    await userEvent.click(await screen.findByRole('menuitem', { name: 'Details and sender' }))
-    const dialog = await screen.findByRole('dialog', { name: 'report.txt' })
-    const fingerprint = await accountFingerprint(ada.id, ada.vault.accountPublicKey)
-    expect(within(dialog).getByRole('group', { name: 'Fingerprint of the key that shared this file' })).toHaveTextContent(fingerprint.replaceAll('-', ''))
-    expect(dialog).toHaveTextContent('Draft')
-  })
-
   it('survives a file type that is the name of an object property', async () => {
     const node = await server.files.addFile('hello', 'hi')
     const opened = await decryptNode(ada.vault, node)

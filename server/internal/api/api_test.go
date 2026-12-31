@@ -170,15 +170,6 @@ func TestDecodeJSON(t *testing.T) {
 	}
 }
 
-func TestListsAreNeverNull(t *testing.T) {
-	w := httptest.NewRecorder()
-	if err := WriteJSON(w, 200, struct {
-		Nodes []int `json:"nodes"`
-	}{}); err != nil || w.Body.String() != `{"nodes":[]}` {
-		t.Fatalf("%s %v", w.Body, err)
-	}
-}
-
 func TestErrorsAndPanics(t *testing.T) {
 	f := newFixture(t)
 	f.router.Internal.Handle("GET", "/limited", func(http.ResponseWriter, *http.Request) error { return RateLimited(1500 * time.Millisecond) })

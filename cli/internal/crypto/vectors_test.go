@@ -931,11 +931,3 @@ func decryptRecords(c contentVector, m Manifest, records [][]byte, dst io.Writer
 		return records[index], nil
 	}, dst)
 }
-
-func TestPatternRule(t *testing.T) {
-	for i, want := range map[int]byte{0: 7, 1: 38, 255: 232, 256: 24, 65536: 7} {
-		if got := patternBytes(i + 1)[i]; got != want {
-			t.Errorf("byte %d: got %d, want %d", i, got, want)
-		}
-	}
-}

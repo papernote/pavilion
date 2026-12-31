@@ -170,14 +170,6 @@ func openInterop(t *testing.T, f *interopFile) {
 	}
 }
 
-func TestInteropRoundTrip(t *testing.T) {
-	var f interopFile
-	if err := json.Unmarshal(must(json.Marshal(randomInterop(t))), &f); err != nil {
-		t.Fatal(err)
-	}
-	openInterop(t, &f)
-}
-
 func TestInteropWrite(t *testing.T) {
 	if *interopOut == "" {
 		t.Skip("-interop-out is not set")

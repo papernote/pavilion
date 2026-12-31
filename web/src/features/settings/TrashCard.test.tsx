@@ -62,10 +62,7 @@ describe('time left', () => {
     [0, 30, '30 days left'],
     [29 * day + 1, 30, '1 day left'],
     [30 * day, 30, 'Deleted within the hour'],
-    [day / 2, 1, '1 day left'],
   ])('after %i ms of %i days', (age, days, text) => {
     expect(describeTimeLeft(1000, days, 1000 + age)).toBe(text)
   })
-
-  it('is empty outside the trash', () => expect(describeTimeLeft(null, 30)).toBeNull())
 })

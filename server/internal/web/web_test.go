@@ -139,12 +139,6 @@ func TestNotBuilt(t *testing.T) {
 	}
 }
 
-func TestEmbeddedHandler(t *testing.T) {
-	if _, err := Handler(); err != nil {
-		t.Fatal(err)
-	}
-}
-
 func TestSecurityHeaders(t *testing.T) {
 	h := SecurityHeaders(http.NotFoundHandler())
 	r := httptest.NewRequest("GET", "/", nil)

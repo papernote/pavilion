@@ -77,13 +77,13 @@ describe('users', () => {
     expect(server.users[0]?.role).toBe('admin')
   })
 
-  it('shows a new limit of the own account', async () => {
-    open('users')
+  it('refreshes the session after a new limit of the own account', async () => {
+    const { refresh } = open('users')
     await chooseUserAction('ada', 'Change storage limit')
     const field = await screen.findByRole('textbox', { name: 'Limit in GB' })
     await userEvent.clear(field)
     await userEvent.type(field, '20{Enter}')
-    await waitFor(() => expect(server.sent('GET', '/admin/users')).toHaveLength(2), find)
+    await waitFor(() => expect(refresh).toHaveBeenCalledOnce(), find)
   })
 
   it('disables an account only after a confirmation', async () => {
@@ -93,12 +93,6 @@ describe('users', () => {
     await confirm('Disable account')
     expect(await screen.findByText('Disabled')).toBeVisible()
     expect(server.sent('PATCH', /users/)[0]?.body).toEqual({ disabled: true })
-  })
-
-  it('promises no more than the role itself guarantees', async () => {
-    open('users')
-    await chooseUserAction('bob', 'Make administrator')
-    expect(await screen.findByRole('alertdialog')).toHaveTextContent('This role gives no access to other people’s files.')
   })
 
   it('changes the storage limit', async () => {

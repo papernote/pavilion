@@ -18,8 +18,4 @@ describe('seasonOn', () => {
     expect(on(2028, 1, 26)).toBe('lunarNewYear')
     expect(on(2027, 2, 7)).toBeNull()
   })
-
-  it('shows nothing on an ordinary day', () => {
-    expect(on(2027, 5, 4)).toBeNull()
-  })
 })

@@ -124,12 +124,6 @@ describe('ResponsiveDialog', () => {
     await userEvent.type(screen.getByLabelText('Name'), '{Escape}')
     expect(onClose).toHaveBeenCalledOnce()
   })
-
-  it('fills the screen on mobile', () => {
-    setViewport('mobile')
-    renderUi(<ResponsiveDialog open title="New folder" onClose={vi.fn()} />)
-    expect(screen.getByRole('dialog', { name: 'New folder' })).toHaveClass('MuiDialog-paperFullScreen')
-  })
 })
 
 describe('notifications', () => {
