@@ -44,6 +44,8 @@ async function produce(): Promise<Interop> {
     { kind: 'node-meta', node_id: newId() },
     { kind: 'content-key', node_id: newId(), content_id: newId() },
     { kind: 'link', share_id: newId() },
+    { kind: 'link-password', share_id: newId() },
+    { kind: 'share-owner', user_id: newId(), share_id: newId() },
     { kind: 'share-item', share_id: newId(), node_id: newId() },
   ]
   const envelopes = await Promise.all(

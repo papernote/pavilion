@@ -23,7 +23,7 @@ func New(path string, stderr io.Writer) (*slog.Logger, io.Closer, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return nil, nil, err
 	}
-	f, err := openRotating(path, maxLogSize, keptLogs)
+	f, err := openRotating(path, maxLogSize, keptLogs, stderr)
 	if err != nil {
 		return nil, nil, err
 	}

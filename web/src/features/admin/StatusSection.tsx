@@ -3,6 +3,8 @@ import Button from '@mui/material/Button'
 import Stack from '@mui/material/Stack'
 import Typography from '@mui/material/Typography'
 import type { ReactNode } from 'react'
+import { Link } from 'react-router'
+import { paths } from '@/app/paths'
 import { SectionCard, SettingRow } from '@/components/common/SectionCard'
 import { ListSkeleton } from '@/components/common/Skeletons'
 import { ErrorState } from '@/components/common/StateMessage'
@@ -55,6 +57,19 @@ export function StatusSection() {
       {tls !== null && tls < now + 14 * DAY && (
         <Alert severity="error" variant="outlined">
           {tls <= now ? t('admin.tlsExpired') : t('admin.tlsExpires', { time: formatDateTime(tls) })}
+        </Alert>
+      )}
+      {status.scheduled_deletions > 0 && (
+        <Alert
+          severity="error"
+          variant="outlined"
+          action={
+            <Button color="inherit" size="small" component={Link} to={`${paths.admin}/users`}>
+              {t('admin.showUsers')}
+            </Button>
+          }
+        >
+          {t('admin.deletionsWaiting', { count: status.scheduled_deletions })}
         </Alert>
       )}
       {isAlmostFull && (

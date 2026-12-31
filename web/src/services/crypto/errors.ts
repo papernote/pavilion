@@ -53,9 +53,11 @@ type PasswordProblem = 'too-short' | 'invalid-unicode'
 export class PasswordError extends CryptoError {
   override name = 'PasswordError'
   readonly problem: PasswordProblem
+  readonly minLength: number
 
-  constructor(problem: PasswordProblem) {
+  constructor(problem: PasswordProblem, minLength = 0) {
     super(`Password rejected: ${problem}`)
     this.problem = problem
+    this.minLength = minLength
   }
 }

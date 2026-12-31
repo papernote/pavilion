@@ -1,5 +1,6 @@
 import Icon from '@mui/icons-material/DeleteOutlined'
 import Button from '@mui/material/Button'
+import { useCurrentUser } from '@/app/session'
 import { PageHeader } from '@/components/common/PageHeader'
 import { EmptyState } from '@/components/common/StateMessage'
 import { FileBrowser } from '@/components/files/FileBrowser'
@@ -12,6 +13,7 @@ const query: NodeQuery = { type: 'view', view: 'trash' }
 export function Component() {
   const t = useT()
   const { state } = useNodes(query)
+  const { trash_days: count } = useCurrentUser()
   return (
     <FileBrowser
       label={t('common.trash')}
@@ -22,7 +24,7 @@ export function Component() {
       header={({ startEmptyTrash }) => (
         <PageHeader
           title={t('common.trash')}
-          description={t('files.trashHint')}
+          description={t('files.trashHint', { count })}
           actions={
             state && state.items.length > 0 ? (
               <Button variant="outlined" color="error" onClick={startEmptyTrash}>

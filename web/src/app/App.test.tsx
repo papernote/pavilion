@@ -25,6 +25,17 @@ describe('access', () => {
     expect(document.title).toBe('My Files - Pavilion')
   })
 
+  it('tells a user on every page that the account will be deleted', async () => {
+    const deletion = { scheduled_by: 'root', scheduled_at: 0, due_at: Date.UTC(2030, 0, 15, 12) }
+    renderApp('/files', { status: 'authenticated', user: testUser({ deletion }) })
+    const notice = await screen.findByText(/This account and all its files will be deleted on/)
+    expect(notice).toHaveTextContent(/Jan 15, 2030/)
+    expect(notice).toHaveTextContent('The administrator root scheduled this.')
+    await userEvent.click(screen.getByRole('link', { name: 'Starred' }))
+    await screen.findByRole('heading', { level: 1, name: 'Starred' })
+    expect(screen.getByText(/This account and all its files will be deleted on/)).toBeVisible()
+  })
+
   it('serves public shares without a session', async () => {
     renderApp('/s/abc', { status: 'unauthenticated' })
     expect(await screen.findByRole('heading', { level: 1, name: 'Shared with you' })).toBeVisible()

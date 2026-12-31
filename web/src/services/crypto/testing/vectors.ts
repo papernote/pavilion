@@ -19,7 +19,8 @@ export type ContextArgs =
   | { kind: 'node-key'; user_id: string; node_id: string }
   | { kind: 'node-meta'; node_id: string }
   | { kind: 'content-key'; node_id: string; content_id: string }
-  | { kind: 'link'; share_id: string }
+  | { kind: 'link' | 'link-password'; share_id: string }
+  | { kind: 'share-owner'; user_id: string; share_id: string }
   | { kind: 'share-item'; share_id: string; node_id: string }
   | { kind: 'device'; user_id: string; device_id: string; vault_version: number }
   | { kind: 'share'; share_id: string; owner_id: string; recipient_id: string }
@@ -163,6 +164,10 @@ export function buildContext(args: ContextArgs): Context {
       return contexts.contentKey(args.node_id, args.content_id)
     case 'link':
       return contexts.link(args.share_id)
+    case 'link-password':
+      return contexts.linkPassword(args.share_id)
+    case 'share-owner':
+      return contexts.shareOwner(args.user_id, args.share_id)
     case 'share-item':
       return contexts.shareItem(args.share_id, args.node_id)
     case 'device':

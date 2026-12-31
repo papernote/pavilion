@@ -70,10 +70,11 @@ interface ShareTableRowProps {
   /** The one fact next to the person in a narrow table; an expiry that is near always wins. */
   summary: 'amount' | 'expiry'
   problem?: string | undefined
+  note?: string | undefined
   actions: ReactNode
 }
 
-export function ShareTableRow({ icon, name, onOpen, person, amount, sharedAt, expiresAt, summary, problem, actions }: ShareTableRowProps) {
+export function ShareTableRow({ icon, name, onOpen, person, amount, sharedAt, expiresAt, summary, problem, note, actions }: ShareTableRowProps) {
   const t = useT()
   const isExpired = hasExpired(expiresAt)
   const isSoon = expiresSoon(expiresAt)
@@ -122,9 +123,9 @@ export function ShareTableRow({ icon, name, onOpen, person, amount, sharedAt, ex
               <ForeignText maxLength={255}>{name}</ForeignText>
             )}
           </Typography>
-          {problem && (
+          {(problem ?? note) && (
             <Typography variant="caption" component="div" sx={{ color: 'text.secondary' }}>
-              {problem}
+              {problem ?? note}
             </Typography>
           )}
           <Typography

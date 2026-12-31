@@ -23,8 +23,8 @@ type SafeReplacement struct {
 	Header       []byte
 }
 
-// VaultKeys reads safe headers and node keys in one snapshot; envelopes are valid only during the call.
-func VaultKeys(ctx context.Context, db *database.DB, userID string, begin func(version int64, safes []SafeHeader) error, each func(id string, envelope []byte) error) error {
+// VaultKeys reads safe headers and the lists of share and node keys in one snapshot; envelopes are valid only during the call.
+func VaultKeys(ctx context.Context, db *database.DB, userID string, begin func(version int64, safes []SafeHeader) error, list func(name string) error, each func(id string, envelope []byte) error) error {
 	tx, err := db.Bulk().BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
 		return err
@@ -41,7 +41,20 @@ func VaultKeys(ctx context.Context, db *database.DB, userID string, begin func(v
 	if err := begin(version, safes); err != nil {
 		return err
 	}
-	rows, err := tx.QueryContext(ctx, `SELECT id, key_envelope FROM nodes WHERE user_id = ?`, userID)
+	if err := list("shares"); err != nil {
+		return err
+	}
+	if err := eachKey(ctx, tx, `SELECT id, owner_envelope FROM shares WHERE owner_id = ? AND owner_envelope IS NOT NULL`, userID, each); err != nil {
+		return err
+	}
+	if err := list("nodes"); err != nil {
+		return err
+	}
+	return eachKey(ctx, tx, `SELECT id, key_envelope FROM nodes WHERE user_id = ?`, userID, each)
+}
+
+func eachKey(ctx context.Context, tx *sql.Tx, query, userID string, each func(id string, envelope []byte) error) error {
+	rows, err := tx.QueryContext(ctx, query, userID)
 	if err != nil {
 		return err
 	}
@@ -107,12 +120,19 @@ func CountNodes(ctx context.Context, q users.Querier, userID string) (n int, err
 	return n, err
 }
 
+// CountShareKeys counts the shares whose key the owner keeps, because they take new items.
+func CountShareKeys(ctx context.Context, q users.Querier, userID string) (n int, err error) {
+	err = q.QueryRowContext(ctx, `SELECT count(*) FROM shares WHERE owner_id = ? AND owner_envelope IS NOT NULL`, userID).Scan(&n)
+	return n, err
+}
+
 type Rotation struct {
 	UserID         string
 	DeviceID       string
 	SessionID      string
 	FromVersion    int64
-	Nodes          *NodeKeys // without repeated IDs
+	Nodes          *NodeKeys // without repeated IDs, like Shares
+	Shares         *NodeKeys
 	Safes          []SafeReplacement
 	DeviceEnvelope []byte
 	Password       users.Password
@@ -121,25 +141,14 @@ type Rotation struct {
 	IP             string
 }
 
-// Rotate re-seals all vault-keyed data and ends other devices, sessions and API tokens.
-func Rotate(ctx context.Context, tx *sql.Tx, r Rotation) error {
-	if err := users.CheckVersion(ctx, tx, r.UserID, r.FromVersion); err != nil {
-		return err
-	}
-	count, err := CountNodes(ctx, tx, r.UserID)
-	if err != nil {
-		return err
-	}
-	if count != r.Nodes.Len() {
-		return ErrNodesChanged
-	}
-	update, err := tx.PrepareContext(ctx, `UPDATE nodes SET key_envelope = ? WHERE id = ? AND user_id = ?`)
+func replaceKeys(ctx context.Context, tx *sql.Tx, query, userID string, keys *NodeKeys) error {
+	update, err := tx.PrepareContext(ctx, query)
 	if err != nil {
 		return err
 	}
 	defer update.Close()
-	if err := r.Nodes.each(func(id string, envelope []byte) error {
-		res, err := update.ExecContext(ctx, envelope, id, r.UserID)
+	return keys.each(func(id string, envelope []byte) error {
+		res, err := update.ExecContext(ctx, envelope, id, userID)
 		if err != nil {
 			return err
 		}
@@ -147,7 +156,29 @@ func Rotate(ctx context.Context, tx *sql.Tx, r Rotation) error {
 			return err
 		}
 		return ErrNodesChanged
-	}); err != nil {
+	})
+}
+
+// Rotate re-seals all vault-keyed data and ends other devices, sessions and API tokens.
+func Rotate(ctx context.Context, tx *sql.Tx, r Rotation) error {
+	if err := users.CheckVersion(ctx, tx, r.UserID, r.FromVersion); err != nil {
+		return err
+	}
+	nodes, err := CountNodes(ctx, tx, r.UserID)
+	if err != nil {
+		return err
+	}
+	shares, err := CountShareKeys(ctx, tx, r.UserID)
+	if err != nil {
+		return err
+	}
+	if nodes != r.Nodes.Len() || shares != r.Shares.Len() {
+		return ErrNodesChanged
+	}
+	if err := replaceKeys(ctx, tx, `UPDATE nodes SET key_envelope = ? WHERE id = ? AND user_id = ?`, r.UserID, r.Nodes); err != nil {
+		return err
+	}
+	if err := replaceKeys(ctx, tx, `UPDATE shares SET owner_envelope = ? WHERE id = ? AND owner_id = ? AND owner_envelope IS NOT NULL`, r.UserID, r.Shares); err != nil {
 		return err
 	}
 	if err := replaceSafeHeaders(ctx, tx, r.UserID, r.Safes); err != nil {

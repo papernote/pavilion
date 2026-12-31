@@ -56,6 +56,8 @@ docker run --rm \
 docker compose up -d
 ```
 
+If the new machine has another address, [change the address](install.md#change-the-address-later) afterwards.
+
 ## Database backups
 
 Choose **Back up now** on the **Backups** tab, or wait for the next scheduled one. To copy them off the server, run this.
@@ -76,6 +78,13 @@ docker compose up -d
 
 The previous database is kept next to the new one.
 
+| Files that you | After the restore |
+| --- | --- |
+| Added after the backup | Are missing from the app. Their data stays on the disk, but only a newer database can show it. |
+| Deleted for good after the backup | Appear again, but cannot be opened. Delete them once more. |
+
+Items that were in the trash when the backup was made may be [deleted automatically](files.md#delete) soon after the restore, because their time has passed.
+
 ## Check your data
 
 This compares the database with the stored files and reports problems. It changes nothing.
@@ -83,5 +92,7 @@ This compares the database with the stored files and reports problems. It change
 ```bash
 docker compose run --rm pavilion check --config /config/config.json
 ```
+
+After a full restore, it should report nothing missing, damaged or unreferenced. After restoring only the database, files deleted since the backup are reported as missing until you delete them again.
 
 > **Warning:** After restoring an older database, newer files are reported as unreferenced. Do not use `-delete-unreferenced` then, or those files are destroyed for good.

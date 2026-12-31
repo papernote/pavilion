@@ -34,16 +34,43 @@ The menu next to each user lets you do these tasks.
 | --- | --- |
 | **Change storage limit** | A lower limit deletes nothing |
 | **Make administrator** | Gives the same rights as you |
-| **Disable account** | Signs the user out and pauses their shares. Files are kept. |
+| **Disable account** | Signs the user out and pauses their shares. Files are kept, also those in the trash. |
 | **Show API usage** | Shows their command line activity |
+| **Delete account** | [Deletes the account](#delete-an-account) after 14 days |
 
-Accounts cannot be deleted, only disabled. You cannot reset a password. Users recover their account with their [recovery key](account.md).
+You cannot reset a password. Users recover their account with their [recovery key](account.md).
+
+## Delete an account
+
+> **Warning:** A deleted account cannot be restored, not even with its recovery key. Only a [full backup](backup.md) brings it back, together with the rest of the server.
+
+1. On the **Users** tab, open the menu next to the user and choose **Delete account**. Pavilion shows how many files and how much storage will be lost.
+2. Type the username and your own password.
+3. Choose **Schedule deletion**.
+
+The account is deleted 14 days later, with all files, vaults, shares, devices and API tokens. Files that others shared with the user stay with their owners.
+
+| Until then | What happens |
+| --- | --- |
+| The user | Can sign in and download files, unless the account is disabled. A notice shows the date and who scheduled it. |
+| Administrators | See it on the **Status** and **Users** tabs. Any of them can choose **Cancel deletion**. |
+
+These rules protect against mistakes and against a single stolen administrator account:
+
+* Administrators cannot be deleted, including you. Remove their administrator rights first. The last administrator always stays.
+* An administrator can schedule 5 deletions in 24 hours, and all administrators together 10. Cancelled ones count too.
+* Scheduling, cancelling and deleting appear under **Security events**, also after the account is gone.
+* If the server was off when a deletion was due, or you restored a backup, it waits another 3 days so that you can cancel it.
+
+This cannot stop someone with direct access to the server's disk. They can delete or change everything at once, so limit who can sign in to the machine and keep [backups](backup.md) somewhere else.
+
+Older database backups still contain the deleted account until they are removed. After the deletion, someone else can register the same username.
 
 ## Other tabs
 
 | Tab | What you find there |
 | --- | --- |
-| **Status** | Version, certificate date, number of users and free disk space |
+| **Status** | Version, certificate date, number of users, free disk space and scheduled deletions |
 | **External API** | Switch for the [command line](cli.md), all tokens and recent requests |
 | **Security events** | Sign ins and security changes of all users |
 | **Backups** | Database backups and a **Back up now** button |

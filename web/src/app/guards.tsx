@@ -2,6 +2,7 @@ import { Navigate, Outlet, useLocation } from 'react-router'
 import { PageSkeleton } from '@/components/common/Skeletons'
 import { ErrorState } from '@/components/common/StateMessage'
 import { AppShell } from '@/components/layout/AppShell'
+import { DeletionNotice } from '@/components/layout/DeletionNotice'
 import { LockedPage } from '@/features/auth/LockedPage'
 import { useT } from '@/i18n'
 import { useUpdateState } from '@/services/pwa/updates'
@@ -53,6 +54,7 @@ export function RequireSession() {
       return (
         // No dialog or typed password may survive a change of the account.
         <AppShell key={state.user.id}>
+          <DeletionNotice />
           <Outlet />
         </AppShell>
       )

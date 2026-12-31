@@ -4,6 +4,7 @@ package sharing
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"database/sql"
 	"errors"
 	"fmt"
@@ -39,10 +40,14 @@ type Service struct {
 	store    *storage.Store
 	settings *admin.SettingsStore
 	log      *slog.Logger
+	// accessKey is new after every start, which only makes visitors prove their password again.
+	accessKey []byte
 }
 
 func NewService(db *database.DB, store *storage.Store, settings *admin.SettingsStore, log *slog.Logger) *Service {
-	return &Service{db: db, store: store, settings: settings, log: log}
+	key := make([]byte, 32)
+	rand.Read(key)
+	return &Service{db: db, store: store, settings: settings, log: log, accessKey: key}
 }
 
 type User struct {
@@ -63,6 +68,11 @@ type New struct {
 	Envelope    []byte
 	ExpiresAt   *int64
 	Items       []Item
+	// Password is only for links and may be nil.
+	Password *Password
+	// OwnerEnvelope makes a share of folders take new items; VaultVersion says which vault key sealed it.
+	OwnerEnvelope []byte
+	VaultVersion  int64
 }
 
 type Share struct {
@@ -76,7 +86,11 @@ type Share struct {
 	// Items whose parent folder is outside the share.
 	Roots     []string
 	ItemCount int64
+	Updates   bool
+	password  *storedPassword
 }
+
+func (s Share) HasPassword() bool { return s.password != nil }
 
 // ReceivedItem is a file or folder as a recipient sees it; ParentID is set only within the share.
 type ReceivedItem struct {
@@ -94,6 +108,7 @@ type Received struct {
 	Envelope  []byte
 	CreatedAt int64
 	ExpiresAt *int64
+	password  *storedPassword
 }
 
 // Receiver takes shares one item at a time, so that memory does not depend on their size.
@@ -113,59 +128,68 @@ func (s *Service) Lookup(ctx context.Context, username string) (User, error) {
 	return u, err
 }
 
-const selectShare = `SELECT s.id, s.type, s.recipient_id, s.envelope, s.expires_at, u.username, s.created_at
-	FROM shares s LEFT JOIN users u ON u.id = s.recipient_id `
+const selectShare = `SELECT s.id, s.type, s.recipient_id, s.envelope, s.expires_at, u.username, s.created_at,
+	s.owner_envelope IS NOT NULL, s.password_kdf, s.password_hash FROM shares s LEFT JOIN users u ON u.id = s.recipient_id `
 
 func scanShare(row interface{ Scan(...any) error }) (Share, error) {
-	var s Share
-	err := row.Scan(&s.ID, &s.Type, &s.RecipientID, &s.Envelope, &s.ExpiresAt, &s.RecipientName, &s.CreatedAt)
+	var (
+		s    Share
+		kdf  *string
+		hash []byte
+	)
+	err := row.Scan(&s.ID, &s.Type, &s.RecipientID, &s.Envelope, &s.ExpiresAt, &s.RecipientName, &s.CreatedAt, &s.Updates, &kdf, &hash)
+	if err == nil {
+		s.password, err = parsePassword(kdf, hash)
+	}
 	return s, err
 }
 
-func (s *Service) List(ctx context.Context, userID string) ([]Share, error) {
-	return s.list(ctx, s.db.Read(), `s.owner_id = ?`, userID)
-}
-
-func (s *Service) list(ctx context.Context, q files.Querier, condition string, args ...any) ([]Share, error) {
-	rows, err := q.QueryContext(ctx, selectShare+`WHERE `+condition+` ORDER BY s.created_at DESC, s.id`, args...)
+// List passes on the user's shares one at a time, newest first.
+func (s *Service) List(ctx context.Context, userID string, fn func(Share) error) error {
+	tx, err := s.db.Bulk().BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
-		return nil, err
+		return err
+	}
+	defer tx.Rollback()
+	rows, err := tx.QueryContext(ctx, selectShare+`WHERE s.owner_id = ? ORDER BY s.created_at DESC, s.id`, userID)
+	if err != nil {
+		return err
 	}
 	defer rows.Close()
-	var out []Share
-	byID := map[string]int{}
 	for rows.Next() {
 		share, err := scanShare(rows)
 		if err != nil {
-			return nil, err
+			return err
 		}
-		byID[share.ID] = len(out)
-		out = append(out, share)
+		if err := loadItems(ctx, tx, &share); err != nil {
+			return err
+		}
+		if err := fn(share); err != nil {
+			return err
+		}
 	}
-	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
-		return nil, err
-	}
-	items, err := q.QueryContext(ctx, `SELECT s.id, i.node_id, `+parentInShare+` IS NULL
-		FROM shares s CROSS JOIN share_items i ON i.share_id = s.id CROSS JOIN nodes n ON n.id = i.node_id
-		WHERE `+condition+` ORDER BY s.id, i.node_id`, args...)
+	return rows.Err()
+}
+
+func loadItems(ctx context.Context, tx *sql.Tx, share *Share) error {
+	rows, err := tx.QueryContext(ctx, `SELECT i.node_id, `+parentInShare+` IS NULL
+		FROM share_items i CROSS JOIN nodes n ON n.id = i.node_id WHERE i.share_id = ? ORDER BY i.node_id`, share.ID)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	defer items.Close()
-	for items.Next() {
-		var id, node string
+	defer rows.Close()
+	for rows.Next() {
+		var node string
 		var root bool
-		if err := items.Scan(&id, &node, &root); err != nil {
-			return nil, err
+		if err := rows.Scan(&node, &root); err != nil {
+			return err
 		}
-		if index, ok := byID[id]; ok {
-			out[index].ItemCount++
-			if root {
-				out[index].Roots = append(out[index].Roots, node)
-			}
+		share.ItemCount++
+		if root {
+			share.Roots = append(share.Roots, node)
 		}
 	}
-	return out, items.Err()
+	return rows.Err()
 }
 
 func (s *Service) Create(ctx context.Context, actor files.Actor, n New) (Share, error) {
@@ -212,16 +236,30 @@ func (s *Service) Create(ctx context.Context, actor files.Actor, n New) (Share, 
 		if err != nil {
 			return err
 		}
+		if n.OwnerEnvelope != nil {
+			if err := files.CheckVaultVersion(ctx, tx, actor.UserID, n.VaultVersion); err != nil {
+				return err
+			}
+		}
 		if err := files.CheckQuota(ctx, tx, actor.UserID, size, 0); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO shares (id, owner_id, type, recipient_id, envelope, created_at, expires_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?)`, n.ID, actor.UserID, n.Type, n.RecipientID, n.Envelope, now, n.ExpiresAt); err != nil {
+		kdf, hash, err := n.Password.columns()
+		if err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `INSERT INTO shares (id, owner_id, type, recipient_id, envelope, created_at, expires_at, password_kdf, password_hash, owner_envelope)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, n.ID, actor.UserID, n.Type, n.RecipientID, n.Envelope, now, n.ExpiresAt, kdf, hash, n.OwnerEnvelope); err != nil {
 			return err
 		}
 		for _, item := range n.Items {
 			if _, err := tx.ExecContext(ctx, `INSERT INTO share_items (share_id, node_id, owner_id, key_envelope) VALUES (?, ?, ?, ?)`,
 				n.ID, item.NodeID, actor.UserID, item.KeyEnvelope); err != nil {
+				return err
+			}
+		}
+		if n.OwnerEnvelope != nil {
+			if err := markPicked(ctx, tx, n.ID); err != nil {
 				return err
 			}
 		}
@@ -235,19 +273,19 @@ func (s *Service) Create(ctx context.Context, actor files.Actor, n New) (Share, 
 }
 
 func (s *Service) load(ctx context.Context, tx *sql.Tx, id string) (Share, error) {
-	list, err := s.list(ctx, tx, `s.id = ?`, id)
+	share, err := scanShare(tx.QueryRowContext(ctx, selectShare+`WHERE s.id = ?`, id))
+	if errors.Is(err, sql.ErrNoRows) {
+		return Share{}, errNotFound
+	}
 	if err != nil {
 		return Share{}, err
 	}
-	if len(list) == 0 {
-		return Share{}, errNotFound
-	}
-	return list[0], nil
+	return share, loadItems(ctx, tx, &share)
 }
 
 func sameShare(ctx context.Context, tx *sql.Tx, existing Share, n New) (bool, error) {
 	if existing.Type != n.Type || !files.SameParent(existing.RecipientID, n.RecipientID) ||
-		!bytes.Equal(existing.Envelope, n.Envelope) || !sameTime(existing.ExpiresAt, n.ExpiresAt) {
+		!bytes.Equal(existing.Envelope, n.Envelope) || !sameTime(existing.ExpiresAt, n.ExpiresAt) || !n.Password.same(existing.password) || existing.Updates != (n.OwnerEnvelope != nil) {
 		return false, nil
 	}
 	rows, err := tx.QueryContext(ctx, `SELECT node_id, key_envelope FROM share_items WHERE share_id = ?`, n.ID)
@@ -338,8 +376,8 @@ func (s *Service) Delete(ctx context.Context, actor files.Actor, id string) erro
 const parentInShare = `(SELECT p.node_id FROM share_items p WHERE p.share_id = i.share_id AND p.node_id = n.parent_id)`
 
 // selectReceived finds unexpired shares of enabled owners; ?1 is the current time.
-const selectReceived = `SELECT s.id, o.id, o.username, o.account_public_key, s.envelope, s.created_at, s.expires_at
-	FROM shares s CROSS JOIN users o ON o.id = s.owner_id AND o.disabled = 0
+const selectReceived = `SELECT s.id, o.id, o.username, o.account_public_key, s.envelope, s.created_at, s.expires_at,
+	s.password_kdf, s.password_hash FROM shares s CROSS JOIN users o ON o.id = s.owner_id AND o.disabled = 0
 	WHERE (s.expires_at IS NULL OR s.expires_at > ?1) `
 
 // Primary-key order avoids sorting envelopes; ?3 selects one node if set.
@@ -348,14 +386,16 @@ const selectItems = `SELECT n.id, ` + parentInShare + `, n.kind, i.key_envelope,
 	FROM share_items i
 	CROSS JOIN nodes n ON n.id = i.node_id AND n.user_id = ?2
 	LEFT JOIN contents c ON c.id = n.content_id
-	WHERE i.share_id = ?1 AND (?3 = '' OR i.node_id = ?3)
-	AND NOT EXISTS (
+	WHERE i.share_id = ?1 AND (?3 = '' OR i.node_id = ?3) AND ` + notTrashed + ` ORDER BY i.node_id`
+
+// notTrashed holds for a node n that is not in the trash, neither itself nor with a folder above it.
+const notTrashed = `NOT EXISTS (
 		WITH RECURSIVE path(parent_id, trashed_at) AS (
 			SELECT n.parent_id, n.trashed_at
 			UNION ALL
 			SELECT p.parent_id, p.trashed_at FROM path CROSS JOIN nodes p ON p.id = path.parent_id
 		) SELECT 1 FROM path WHERE trashed_at IS NOT NULL
-	) ORDER BY i.node_id`
+	)`
 
 type request struct {
 	condition string
@@ -395,8 +435,15 @@ func selectShares(ctx context.Context, tx *sql.Tx, req request) ([]Received, err
 	defer rows.Close()
 	var out []Received
 	for rows.Next() {
-		var r Received
-		if err := rows.Scan(&r.ID, &r.Owner.ID, &r.Owner.Username, &r.Owner.PublicKey, &r.Envelope, &r.CreatedAt, &r.ExpiresAt); err != nil {
+		var (
+			r    Received
+			kdf  *string
+			hash []byte
+		)
+		if err := rows.Scan(&r.ID, &r.Owner.ID, &r.Owner.Username, &r.Owner.PublicKey, &r.Envelope, &r.CreatedAt, &r.ExpiresAt, &kdf, &hash); err != nil {
+			return nil, err
+		}
+		if r.password, err = parsePassword(kdf, hash); err != nil {
 			return nil, err
 		}
 		out = append(out, r)
@@ -473,12 +520,12 @@ func (s *Service) items(ctx context.Context, db *sql.DB, userID, id, nodeID stri
 	return err
 }
 
-// Public passes on a link share, applying the current link policy to old links too.
-func (s *Service) Public(ctx context.Context, id string, to Receiver) error {
-	return s.public(ctx, s.db.Bulk(), id, "", to)
+// Public passes on a link share, applying the current link policy to old links too; access comes from Unlock.
+func (s *Service) Public(ctx context.Context, id string, access []byte, to Receiver) error {
+	return s.public(ctx, s.db.Bulk(), id, "", s.checkAccess(access), to)
 }
 
-func (s *Service) public(ctx context.Context, db *sql.DB, id, nodeID string, to Receiver) error {
+func (s *Service) public(ctx context.Context, db *sql.DB, id, nodeID string, check func(Received) error, to Receiver) error {
 	settings, err := s.settings.Get(ctx)
 	if err != nil {
 		return err
@@ -488,17 +535,18 @@ func (s *Service) public(ctx context.Context, db *sql.DB, id, nodeID string, to 
 	}
 	found, err := s.receive(ctx, db, request{
 		condition: `AND s.type = 'link' AND s.id = ?2`, args: []any{id}, nodeID: nodeID,
-	}, linkReceiver{to, settings})
+	}, linkReceiver{to, settings, check})
 	if err == nil && !found {
 		return errGone
 	}
 	return err
 }
 
-// linkReceiver refuses links that the current policy no longer allows.
+// linkReceiver refuses links that the current policy no longer allows or that the check rejects.
 type linkReceiver struct {
 	Receiver
 	settings admin.Settings
+	check    func(Received) error
 }
 
 func (l linkReceiver) Begin(r Received) error {
@@ -509,6 +557,9 @@ func (l linkReceiver) Begin(r Received) error {
 		if r.ExpiresAt == nil || *r.ExpiresAt > latest {
 			r.ExpiresAt = &latest
 		}
+	}
+	if err := l.check(r); err != nil {
+		return err
 	}
 	return l.Receiver.Begin(r)
 }
@@ -524,9 +575,9 @@ func (s *Service) OpenChunk(ctx context.Context, userID string, c Chunk) (*os.Fi
 	})
 }
 
-func (s *Service) OpenPublicChunk(ctx context.Context, c Chunk) (*os.File, int64, error) {
+func (s *Service) OpenPublicChunk(ctx context.Context, c Chunk, access []byte) (*os.File, int64, error) {
 	return s.open(ctx, c, func(ctx context.Context, to Receiver) error {
-		return s.public(ctx, s.db.Read(), c.ShareID, c.NodeID, to)
+		return s.public(ctx, s.db.Read(), c.ShareID, c.NodeID, s.checkAccess(access), to)
 	})
 }
 

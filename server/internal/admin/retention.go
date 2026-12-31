@@ -21,7 +21,7 @@ const (
 // Event kinds are counted apart, so no kind pushes out another.
 const (
 	eventKind = `CASE WHEN type IN ('login_failed', 'totp_failed', 'recovery_failed', 'passkey_failed', 'credential_check_failed') THEN 1
-		WHEN type IN ('node_deleted', 'trash_emptied', 'share_created', 'share_revoked', 'share_removed') THEN 2 ELSE 0 END`
+		WHEN type IN ('node_deleted', 'trash_emptied', 'trash_expired', 'share_created', 'share_revoked', 'share_removed', 'share_updates_stopped') THEN 2 ELSE 0 END`
 
 	trimPerUser = `DELETE FROM events WHERE id IN (SELECT id FROM (
 		SELECT id, row_number() OVER (PARTITION BY ` + eventKind + `, user_id ORDER BY id DESC) AS place FROM events) WHERE place > ?)`
@@ -42,7 +42,7 @@ func CleanCredentials(ctx context.Context, db *database.DB) error {
 	})
 }
 
-// TrimHistory limits events and API requests by age, and events by count.
+// TrimHistory limits deleted accounts, events and API requests by age, and events by count.
 func TrimHistory(ctx context.Context, db *database.DB) error {
 	return trimHistory(ctx, db, eventsPerUser, eventsShared)
 }
@@ -53,6 +53,7 @@ func trimHistory(ctx context.Context, db *database.DB, perUser, shared int64) er
 		return execAll(ctx, tx,
 			statement{`DELETE FROM api_requests WHERE at < ?`, now.Add(-usageRetention).UnixMilli()},
 			statement{`DELETE FROM events WHERE at < ?`, now.Add(-eventRetention).UnixMilli()},
+			statement{`DELETE FROM account_deletions WHERE coalesce(cancelled_at, finished_at) < ?`, now.Add(-eventRetention).UnixMilli()},
 			statement{trimPerUser, perUser},
 			statement{trimShared, shared},
 		)

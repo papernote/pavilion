@@ -38,6 +38,7 @@ type cloud struct {
 	store    *storage.Store
 	settings *admin.SettingsStore
 	log      *slog.Logger
+	path     string
 	objects  string
 	uploads  string
 }
@@ -67,10 +68,10 @@ func injectCaller(next http.Handler) http.Handler {
 func newCloud(t *testing.T) *cloud {
 	t.Helper()
 	dir := t.TempDir()
-	c := &cloud{t: t, objects: filepath.Join(dir, "objects"), uploads: filepath.Join(dir, "uploads"),
+	c := &cloud{t: t, path: filepath.Join(dir, "db"), objects: filepath.Join(dir, "objects"), uploads: filepath.Join(dir, "uploads"),
 		log: slog.New(slog.NewTextHandler(io.Discard, nil))}
 	var err error
-	if c.db, err = database.Open(t.Context(), filepath.Join(dir, "db"), filepath.Join(dir, "backups")); err != nil {
+	if c.db, err = database.Open(t.Context(), c.path, filepath.Join(dir, "backups")); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { c.db.Close() })
@@ -251,6 +252,14 @@ func (f testFile) commit(revision any) obj {
 		out["revision"] = revision
 	}
 	return out
+}
+
+// setChunk turns a request into the upload of one record.
+func setChunk(r *http.Request, rec []byte) {
+	sum := sha256.Sum256(rec)
+	r.Body, r.ContentLength = io.NopCloser(bytes.NewReader(rec)), int64(len(rec))
+	r.Header.Set("Content-Type", "application/octet-stream")
+	r.Header.Set("X-Chunk-SHA256", hex.EncodeToString(sum[:]))
 }
 
 func (c *cloud) put(u testCaller, id string, index int, rec []byte) cloudReply {

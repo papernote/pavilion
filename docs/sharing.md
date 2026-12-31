@@ -18,16 +18,39 @@ The code check makes sure that you share with the right person. They can view an
 
 1. Choose **Share**, then the **Public link** tab.
 2. Choose when the link ends. The default is 7 days.
-3. Choose **Create link** and copy it.
+3. If you want, turn on **Protect with a password** and enter one with at least 8 characters. The dice button makes a random one.
+4. Choose **Create link** and copy it, together with the password if you set one.
 
-> **Warning:** Anyone who has the link can open the files. The link is shown only once.
+> **Warning:** Anyone who has the link can open the files, unless it has a password. The link is shown only once.
+
+### Links with a password
+
+Visitors have to enter the password before they see any names or files. Send it separately from the link, for example by phone. You cannot look it up or change it later. To use another password, create a new link and revoke the old one.
+
+The password is part of the encryption, and Pavilion never sends it to the server. After several wrong attempts, a visitor has to wait up to a minute before the next one.
+
+## Share new files too
+
+A share normally holds only what is in the folder when you share it. To include what you add later, turn on **Also share new files added to this folder** before you share. It works for people and for links.
+
+| Situation | What happens |
+| --- | --- |
+| You add, copy, move or restore something into the folder | It is shared within a few seconds, and Pavilion tells you. |
+| You add files with the command line or a sync | They are shared the next time you open Pavilion in a browser. |
+| You move something out of the folder or to the trash | It stops being shared. |
+| The share reaches 2000 files and folders | Pavilion tells you how many are left out, and shows the number under **Shared by me**. |
+
+> **Warning:** Everything you put into the folder later can be seen by the person or by anyone with the link. Check the folder before you move private files there.
+
+**Shared by me** and the share dialog show which shares take new files. Choose **Stop sharing new files** there to turn it off. What is shared then stays shared. You cannot turn it on for an existing share, so share the folder again instead.
 
 ## Good to know
 
 | Situation | What happens |
 | --- | --- |
-| You add files to a folder after sharing it | The new files are not shared. Share the folder again. |
+| You add files to a folder after sharing it | The new files are not shared, unless you chose to [share new files too](#share-new-files-too). |
 | You change a file that has a public link | People with the link see the new version. |
+| The server restarts while someone downloads from a link with a password | The page unlocks the link again by itself. |
 | You stop sharing | Access ends, but copies already downloaded stay with the other person. |
 | You have more than 2000 items | Share them in smaller groups. |
 

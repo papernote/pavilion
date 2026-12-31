@@ -123,9 +123,16 @@ func (b *webClient) clone() *webClient {
 func nodesLast(body obj) []byte {
 	fields := maps.Clone(body)
 	delete(fields, "nodes")
+	delete(fields, "shares")
 	head, _ := json.Marshal(fields)
-	nodes, _ := json.Marshal(body["nodes"])
-	return slices.Concat(head[:len(head)-1], []byte(`,"nodes":`), nodes, []byte("}"))
+	out := head[:len(head)-1]
+	for _, name := range []string{"shares", "nodes"} {
+		if body[name] != nil {
+			list, _ := json.Marshal(body[name])
+			out = slices.Concat(out, []byte(`,"`+name+`":`), list)
+		}
+	}
+	return append(out, '}')
 }
 
 func (b *webClient) request(method, path string, body any) *http.Request {

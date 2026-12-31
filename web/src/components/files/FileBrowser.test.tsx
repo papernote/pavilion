@@ -190,6 +190,17 @@ describe('pages', () => {
     expect(server.nodes.size).toBe(1)
   })
 
+  it('says when items in the trash are deleted', async () => {
+    const [folder, file] = server.children(null)
+    if (!folder || !file) throw new Error('No items')
+    server.update(folder.id, { trashed_at: Date.now() - 1000 })
+    server.update(file.id, { trashed_at: Date.now() - 29.5 * 86_400_000 })
+    const { grid } = await openGrid('/trash', 'Trash')
+    expect(screen.getByText(/deleted permanently 30 days after you move them here/)).toBeVisible()
+    expect(within(grid).getByText('30 days left')).toBeVisible()
+    expect(within(grid).getByText('1 day left')).toBeVisible()
+  })
+
   it('renders only the visible part of a large folder', async () => {
     const [template] = server.children(null)
     if (!template) throw new Error('No template')

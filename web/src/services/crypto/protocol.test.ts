@@ -167,6 +167,37 @@ describe('symmetric envelopes', () => {
     expect(await api.openShareKeyFromLink(parsed, envelope, shareId)).toEqual(shareKey)
     expect(() => api.parseLinkFragment('#AAAA')).toThrow(api.FormatError)
   })
+
+  it('keeps a share key for its owner, bound to the account and the share', async () => {
+    const [vault, next, shareKey] = [api.generateVaultKey(), api.generateVaultKey(), api.generateShareKey()]
+    const [userId, shareId] = [api.newId(), api.newId()]
+    const envelope = await api.sealShareKeyForOwner(vault, shareKey, userId, shareId)
+    const resealed = await api.resealShareKeyForOwner(vault, next, envelope, userId, shareId)
+    expect(await api.openShareKeyForOwner(next, resealed, userId, shareId)).toEqual(shareKey)
+    await expect(api.openShareKeyForOwner(vault, resealed, userId, shareId)).rejects.toThrow(api.DecryptionError)
+    await expect(api.openShareKeyForOwner(vault, envelope, api.newId(), shareId)).rejects.toThrow(api.DecryptionError)
+    await expect(api.openShareKeyForOwner(vault, envelope, userId, api.newId())).rejects.toThrow(api.DecryptionError)
+    await expect(api.openNodeKey(vault, envelope, userId, shareId)).rejects.toThrow(api.DecryptionError)
+  })
+
+  it('opens a link with a password only with both secrets', async () => {
+    const [secret, shareKey, shareId] = [api.generateLinkSecret(), api.generateShareKey(), api.newId()]
+    await expect(api.createLinkPasswordKeys(secret, '7 chars')).rejects.toThrow(api.PasswordError)
+    const { kdf, proof, wrapKey } = await api.createLinkPasswordKeys(secret, 'eight ch')
+    const envelope = await api.sealShareKeyForLinkPassword(wrapKey, shareKey, shareId)
+    const same = await api.deriveLinkPasswordKeys(secret, 'eight ch', kdf)
+    expect(same.proof).toEqual(proof)
+    expect(await api.openShareKeyFromLinkPassword(same.wrapKey, envelope, shareId)).toEqual(shareKey)
+    await expect(api.openShareKeyFromLinkPassword(same.wrapKey, envelope, api.newId())).rejects.toThrow(api.DecryptionError)
+    for (const other of [
+      await api.deriveLinkPasswordKeys(secret, 'eight hc', kdf),
+      await api.deriveLinkPasswordKeys(api.generateLinkSecret(), 'eight ch', kdf),
+    ]) {
+      expect(other.proof).not.toEqual(proof)
+      await expect(api.openShareKeyFromLinkPassword(other.wrapKey, envelope, shareId)).rejects.toThrow(api.DecryptionError)
+    }
+    await expect(api.openShareKeyFromLink(secret, envelope, shareId)).rejects.toThrow(api.DecryptionError)
+  })
 })
 
 describe('key pairs', () => {

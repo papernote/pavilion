@@ -73,6 +73,7 @@ After a change to Go code, run `make server` and start the server again.
 | `server/internal/sharing` | Shares with users and public links |
 | `server/internal/safes` | Vaults |
 | `server/internal/admin` | Server settings, invites, usage and events |
+| `server/internal/accounts` | Deletion of whole accounts |
 | `server/internal/database`, `storage` | SQLite database and encrypted files on disk |
 | `server/migrations` | Database changes |
 | `cli/cmd/pavilion` | Command line program |
@@ -124,6 +125,9 @@ Keep these rules in mind:
 | `make test-go` | Runs only the Go tests |
 | `make test-web` | Runs only the web tests |
 | `make vectors` | Checks that Go and TypeScript can read each other's encrypted data |
+| `make test-release` | Checks updating, restoring and going back, before a release |
+
+`make test-release` needs Docker. It runs the commands from [Updating](updating.md) and [Backup and restore](backup.md) on test servers of its own, so a mistake in those pages makes it fail. It starts from the latest release. To start from another version, add `OLD_IMAGE=ghcr.io/papernote/pavilion:v1.0.0`.
 
 Run a single test while you work.
 

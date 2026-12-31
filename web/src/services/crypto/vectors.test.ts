@@ -19,11 +19,14 @@ import {
   assertKeyLength,
   deriveAccountWrapKey,
   deriveAuthKey,
+  deriveLinkPasswordProof,
+  deriveLinkPasswordWrapKey,
   deriveLinkWrapKey,
   deriveNodeWrapKey,
   derivePasswordWrapKey,
   deriveRecoveryAuth,
   deriveRecoveryWrapKey,
+  deriveShareOwnerWrapKey,
   importAesKey,
 } from './keys'
 import { decodeMetadata, encodeMetadata } from './metadata'
@@ -108,6 +111,7 @@ describe('derived keys', () => {
   const secrets = new Map([
     ['auth', deriveAuthKey],
     ['recovery_auth', deriveRecoveryAuth],
+    ['link_password_proof', deriveLinkPasswordProof],
   ])
   const wrapKeys = new Map<string, (input: Bytes) => Promise<CryptoKey>>([
     ['password_wrap', derivePasswordWrapKey],
@@ -115,6 +119,8 @@ describe('derived keys', () => {
     ['node_wrap', (input) => deriveNodeWrapKey(assertKeyLength(input))],
     ['account_wrap', (input) => deriveAccountWrapKey(assertKeyLength(input))],
     ['link_wrap', (input) => deriveLinkWrapKey(assertKeyLength(input))],
+    ['link_password_wrap', deriveLinkPasswordWrapKey],
+    ['share_owner_wrap', (input) => deriveShareOwnerWrapKey(assertKeyLength(input))],
   ])
 
   it('covers every key', () => {

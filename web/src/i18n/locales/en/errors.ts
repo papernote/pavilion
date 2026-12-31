@@ -49,7 +49,7 @@ export const errors = {
   noDeviceKey: 'This browser no longer has its device key. Sign out, sign in with your password and try again.',
   keyStorage:
     'This browser does not allow Pavilion to store its device key. Private windows and blocked site data cause this.',
-  passwordTooShort: 'Use at least 12 characters.',
+  passwordTooShort: { other: 'Use at least {count} characters.' },
   passwordCharacters: 'The password contains characters that cannot be used.',
   pinnedKeyMismatch:
     'The account key sent by the server is not the one this browser trusts. Nothing was opened.',

@@ -123,7 +123,7 @@ export function describeError(error: unknown, overrides: Partial<Record<ApiError
   }
   if (error instanceof AccountError || error instanceof KeyStorageError) return error.message
   if (error instanceof PasswordError) {
-    return error.problem === 'too-short' ? t('errors.passwordTooShort') : t('errors.passwordCharacters')
+    return error.problem === 'too-short' ? t('errors.passwordTooShort', { count: error.minLength }) : t('errors.passwordCharacters')
   }
   if (error instanceof PinnedKeyMismatchError) return t('errors.pinnedKeyMismatch')
   if (error instanceof VaultRollbackError) return t('errors.vaultRolledBack')

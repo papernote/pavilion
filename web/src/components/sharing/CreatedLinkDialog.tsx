@@ -7,7 +7,12 @@ import { ResponsiveDialog } from '@/components/common/ResponsiveDialog'
 import { SecretDisplay } from '@/components/common/SecretDisplay'
 import { useT } from '@/i18n'
 
-export function CreatedLinkDialog({ link, onClose }: { link: string; onClose: () => void }) {
+export interface CreatedLink {
+  link: string
+  password: string | null
+}
+
+export function CreatedLinkDialog({ link, password, onClose }: CreatedLink & { onClose: () => void }) {
   const t = useT()
   const [copied, setCopied] = useState(false)
   const [leaving, setLeaving] = useState(false)
@@ -27,8 +32,9 @@ export function CreatedLinkDialog({ link, onClose }: { link: string; onClose: ()
       >
         <Stack spacing={2}>
           <SecretDisplay label={t('sharing.publicLink')} value={link} onCopied={() => setCopied(true)} />
+          {password !== null && <SecretDisplay label={t('sharing.linkPassword')} value={password} />}
           <Alert severity="info" variant="outlined">
-            {t('sharing.linkCopyNow')}
+            {t(password !== null ? 'sharing.linkCopyNowPassword' : 'sharing.linkCopyNow')}
           </Alert>
         </Stack>
       </ResponsiveDialog>

@@ -1,5 +1,5 @@
 import { argon2InWorker } from './argon2'
-import { fromBase64Url, randomBytes, toBase64Url, utf8, type Bytes } from './bytes'
+import { fromBase64Url, groupByFour, randomBytes, toBase32, toBase64Url, utf8, type Bytes } from './bytes'
 import { KdfParametersError, PasswordError } from './errors'
 import { deriveAuthKey, derivePasswordWrapKey } from './keys'
 
@@ -43,13 +43,19 @@ function normalize(password: string): string {
   return password.normalize('NFKC')
 }
 
-export function checkNewPassword(password: string): void {
+export function checkNewPassword(password: string, minLength = MIN_PASSWORD_LENGTH): void {
   const normalized = normalize(password)
   // Normalization can lengthen or shorten a password, so both forms must be long enough.
-  if (Math.min(Array.from(password).length, Array.from(normalized).length) < MIN_PASSWORD_LENGTH) {
-    throw new PasswordError('too-short')
+  if (Math.min(Array.from(password).length, Array.from(normalized).length) < minLength) {
+    throw new PasswordError('too-short', minLength)
   }
 }
+
+/** Shorter than for accounts, because only someone who also has the secret of the link can guess. */
+export const checkLinkPassword = (password: string) => checkNewPassword(password, 8)
+
+/** 80 random bits in small letters and digits, so that the password is easy to read out and to type on a phone. */
+export const generateLinkPassword = () => groupByFour(toBase32(randomBytes(10))).toLowerCase()
 
 export async function deriveMaster(password: string, kdf: Kdf): Promise<Bytes> {
   const salt = checkedSalt(kdf)

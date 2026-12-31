@@ -312,6 +312,10 @@ func symmetricContext(a contextArgs) (Context, error) {
 		return ContentKeyContext(id(a.NodeID), id(a.ContentID)), nil
 	case "link":
 		return LinkContext(id(a.ShareID)), nil
+	case "link-password":
+		return LinkPasswordContext(id(a.ShareID)), nil
+	case "share-owner":
+		return ShareOwnerContext(id(a.UserID), id(a.ShareID)), nil
 	case "share-item":
 		return ShareItemContext(id(a.ShareID), id(a.NodeID)), nil
 	}
@@ -398,6 +402,10 @@ func buildKeyVectors(v *vectorFile) {
 	derived("node_wrap", vault, "pavilion/v1/node-wrap", NodeWrapKey(Key(vault)))
 	derived("account_wrap", vault, "pavilion/v1/account-wrap", AccountWrapKey(Key(vault)))
 	derived("link_wrap", link, "pavilion/v1/link-wrap", LinkWrapKey(Key(link)))
+	both := slices.Concat(link, master)
+	derived("link_password_wrap", both, "pavilion/v1/link-password-wrap", LinkPasswordWrapKey(Key(link), Key(master)))
+	derived("link_password_proof", both, "pavilion/v1/link-password-proof", LinkPasswordProof(Key(link), Key(master)))
+	derived("share_owner_wrap", vault, "pavilion/v1/share-owner-wrap", ShareOwnerWrapKey(Key(vault)))
 
 	account, device := fakeKeyPair("account"), fakeKeyPair("device")
 	v.PrivateKeys = []privateKeyVector{
@@ -461,6 +469,11 @@ func buildEnvelopeVectors(v *vectorFile) {
 	invalid("unknown version", "unsupported_version", func(e *envelopeVector) { e.Envelope = withByte(e.Envelope, 0, 2) })
 	invalid("unknown algorithm", "unsupported_algorithm", func(e *envelopeVector) { e.Envelope = withByte(e.Envelope, 1, 3) })
 	invalid("HPKE algorithm", "unsupported_algorithm", func(e *envelopeVector) { e.Envelope = withByte(e.Envelope, 1, 2) })
+
+	seal("share key by link and password", "link password wrap key", contextArgs{Kind: "link-password", ShareID: share}, shareKey)
+	base = v.Envelopes[len(v.Envelopes)-1]
+	invalid("link with a password read as a normal link", "decrypt", func(e *envelopeVector) { e.ContextArgs.Kind = "link" })
+	seal("share key for its owner", "share owner wrap key", contextArgs{Kind: "share-owner", UserID: user, ShareID: share}, shareKey)
 
 	sealHPKE := func(name string, to PrivateKey, args contextArgs, plaintext []byte) {
 		context := must(hpkeContext(args)).String()
@@ -766,6 +779,12 @@ func TestVectorKeys(t *testing.T) {
 			got = AccountWrapKey(Key(d.Input))
 		case "link_wrap":
 			got = LinkWrapKey(Key(d.Input))
+		case "link_password_wrap":
+			got = LinkPasswordWrapKey(Key(d.Input[:32]), Key(d.Input[32:]))
+		case "link_password_proof":
+			got = LinkPasswordProof(Key(d.Input[:32]), Key(d.Input[32:]))
+		case "share_owner_wrap":
+			got = ShareOwnerWrapKey(Key(d.Input))
 		default:
 			t.Fatalf("unknown derived key %q", d.Name)
 		}

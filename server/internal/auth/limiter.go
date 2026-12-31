@@ -185,6 +185,40 @@ func (s *Service) begin(c class, username, ip, trustedDevice string) (succeeded 
 	return func() { s.limits.refund(byIP); s.limits.reset(byUser) }, nil
 }
 
+var (
+	linkAddressRule = loginClass.ip
+	linkOwnRule     = Rule{Free: 5, Base: time.Second, Max: time.Minute, Leak: time.Minute}
+	linkRule        = Rule{Free: 50, Base: time.Second, Max: 10 * time.Second, Leak: 10 * time.Second}
+)
+
+// BeginLink charges a guess of the password of a public link.
+func (l *Limiter) BeginLink(share, ip string) (succeeded func(), err error) {
+	address := "ip|" + network(ip)
+	own, all := share+"|"+address, "link|"+share
+	charges := []charge{{address, linkAddressRule}, {own, linkOwnRule}}
+	// Only addresses that failed before wait for others, so an attacker cannot lock new visitors out.
+	if l.failed(own) {
+		charges = append(charges, charge{all, linkRule})
+	}
+	if err := l.attempt(charges...); err != nil {
+		return nil, err
+	}
+	return func() {
+		l.refund(address)
+		l.reset(own)
+		if len(charges) == 3 {
+			l.refund(all)
+		}
+	}, nil
+}
+
+func (l *Limiter) failed(key string) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	e := l.entries[key]
+	return e != nil && e.current(l.now()) > 0
+}
+
 func (s *Service) beginOwn(key string, rule Rule) (succeeded func(), err error) {
 	if err := s.limits.Allow(key, rule); err != nil {
 		return nil, err

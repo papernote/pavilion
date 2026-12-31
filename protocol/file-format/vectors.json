@@ -246,6 +246,24 @@
    "input": "o6WseBFuLCe9SI9kW_52X06RQRRFkbbANTnTh8cy0Xo",
    "info": "pavilion/v1/link-wrap",
    "output": "8JA9rMm6EzFHwctDSaZQH-T5zAnLdRekk5nOYQ1ZlY8"
+  },
+  {
+   "name": "link_password_wrap",
+   "input": "o6WseBFuLCe9SI9kW_52X06RQRRFkbbANTnTh8cy0Xo-87qIKJYRPAq56ytQ6SN6uFAbBthZ4-U3DnsMaXZBwQ",
+   "info": "pavilion/v1/link-password-wrap",
+   "output": "b9c5H8yRLQNoGLw9SryYh40P4Tnzn3-W_qm7J-o4gw4"
+  },
+  {
+   "name": "link_password_proof",
+   "input": "o6WseBFuLCe9SI9kW_52X06RQRRFkbbANTnTh8cy0Xo-87qIKJYRPAq56ytQ6SN6uFAbBthZ4-U3DnsMaXZBwQ",
+   "info": "pavilion/v1/link-password-proof",
+   "output": "u0LHSy2N13NGbCwkERIthDEMSBxIVM8euUFBPUCBhXM"
+  },
+  {
+   "name": "share_owner_wrap",
+   "input": "tATVISrHeEn3hL6kaDPTkUqj6rpvyxNybYnmy7yw2zI",
+   "info": "pavilion/v1/share-owner-wrap",
+   "output": "DR5scq7bB7Tqp9nYwZyum8jBjdns6mUMd9hQd6aaAJE"
   }
  ],
  "private_keys": [
@@ -547,6 +565,42 @@
    "context": "pavilion/v1/vault-key/password|cb39848c44facb4206a6734724858304|1",
    "envelope": "AQJuuEzex18pu52Asq7fD59Mvz_23sWdfRpR6zi1GSNiXewDQwkb08SJWCez2OJ85Lw0x0wilhIEP11L3Cg",
    "error": "unsupported_algorithm"
+  },
+  {
+   "name": "share key by link and password",
+   "key": "-QByKv_BwL4hMyRrIHBUaWZOKMOT2MVsowpU87JDzys",
+   "context_args": {
+    "kind": "link-password",
+    "share_id": "f205b418c77a5d25a1032e81cd309bd4"
+   },
+   "context": "pavilion/v1/link-password|f205b418c77a5d25a1032e81cd309bd4",
+   "nonce": "LhhCfayPskUjTfMP",
+   "plaintext": "He0msyPFet-irWTtASkyRh1cux9KrPXwsvcPBR10Wio",
+   "envelope": "AQEuGEJ9rI-yRSNN8w8s2DpjO2ph9Ol6D5-8rItrtER9S1Vo4v9VjUtcvKKRF_3dMLMCZFd8i_YU9gxw31g"
+  },
+  {
+   "name": "link with a password read as a normal link",
+   "key": "-QByKv_BwL4hMyRrIHBUaWZOKMOT2MVsowpU87JDzys",
+   "context_args": {
+    "kind": "link",
+    "share_id": "f205b418c77a5d25a1032e81cd309bd4"
+   },
+   "context": "pavilion/v1/link|f205b418c77a5d25a1032e81cd309bd4",
+   "envelope": "AQEuGEJ9rI-yRSNN8w8s2DpjO2ph9Ol6D5-8rItrtER9S1Vo4v9VjUtcvKKRF_3dMLMCZFd8i_YU9gxw31g",
+   "error": "decrypt"
+  },
+  {
+   "name": "share key for its owner",
+   "key": "GEWvACKInWiA_F3UVVOl3lCrLyvpz1Z0Fd3cK-Qfcm4",
+   "context_args": {
+    "kind": "share-owner",
+    "user_id": "cb39848c44facb4206a6734724858304",
+    "share_id": "f205b418c77a5d25a1032e81cd309bd4"
+   },
+   "context": "pavilion/v1/share-owner|cb39848c44facb4206a6734724858304|f205b418c77a5d25a1032e81cd309bd4",
+   "nonce": "e1dR5VefHQLIeVDK",
+   "plaintext": "He0msyPFet-irWTtASkyRh1cux9KrPXwsvcPBR10Wio",
+   "envelope": "AQF7V1HlV58dAsh5UMr4tyxcTxLBNPGGIrQuFvmFC_bJOqHrpwjdTp63EE23TvfZ_1M3Y0TuR0-KUiWdBvs"
   }
  ],
  "hpke": [

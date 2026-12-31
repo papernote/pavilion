@@ -5,10 +5,12 @@ import { type FileActionExtension, FileActionExtensionsContext } from '@/feature
 import type { FileItem } from '@/features/files/item'
 import { useT } from '@/i18n'
 import { canShare } from './collectItems'
+import { useShareUpdater } from './useShareUpdater'
 
 export function ShareLayer({ children }: { children: ReactNode }) {
   const t = useT()
   const [items, setItems] = useState<readonly FileItem[] | null>(null)
+  useShareUpdater()
   const extensions = useMemo<FileActionExtension[]>(
     () => [
       {

@@ -3,9 +3,9 @@ import { useT } from '@/i18n'
 import { describeError } from '@/services/auth/errors'
 import { checkNewPassword } from '@/services/crypto'
 
-function findProblem(password: string): string | null {
+export function passwordProblem(password: string, check: (password: string) => void = checkNewPassword): string | null {
   try {
-    checkNewPassword(password)
+    check(password)
     return null
   } catch (error) {
     return describeError(error)
@@ -18,7 +18,7 @@ export function useNewPassword() {
   const [password, setPassword] = useState('')
   const [repeated, setRepeated] = useState('')
   const [showProblems, setShowProblems] = useState(false)
-  const problem = findProblem(password)
+  const problem = passwordProblem(password)
   const mismatch = password !== repeated
   return {
     password,

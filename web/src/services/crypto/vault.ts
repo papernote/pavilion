@@ -1,4 +1,4 @@
-import { equalBytes, fromBase64Url, toBase64Url, utf8, type Bytes } from './bytes'
+import { concat, equalBytes, fromBase64Url, toBase64Url, utf8, type Bytes } from './bytes'
 import { assertId, contexts, type Context } from './contexts'
 import { matchesEnvelope, openEnvelope, sealEnvelope } from './envelope'
 import { PinnedKeyMismatchError } from './errors'
@@ -12,8 +12,11 @@ import {
 import {
   assertKeyLength,
   deriveAccountWrapKey,
+  deriveLinkPasswordProof,
+  deriveLinkPasswordWrapKey,
   deriveLinkWrapKey,
   deriveNodeWrapKey,
+  deriveShareOwnerWrapKey,
   importAesKey,
   type ContentKey,
   type LinkSecret,
@@ -22,6 +25,7 @@ import {
   type VaultKey,
 } from './keys'
 import { decodeMetadata, encodeMetadata, type NodeMetadata } from './metadata'
+import { checkLinkPassword, deriveMaster, newKdf, type Kdf } from './password'
 
 export interface VaultScope {
   userId: string
@@ -223,6 +227,46 @@ export async function sealShareKeyForLink(secret: LinkSecret, shareKey: ShareKey
 
 export async function openShareKeyFromLink(secret: LinkSecret, envelope: Bytes, shareId: string): Promise<ShareKey> {
   return openKey(await deriveLinkWrapKey(secret), contexts.link(shareId), envelope)
+}
+
+export interface LinkPasswordKeys {
+  wrapKey: CryptoKey
+  /** Proves the password to the server, which cannot open anything with it. */
+  proof: Bytes
+}
+
+export async function deriveLinkPasswordKeys(secret: LinkSecret, password: string, kdf: Kdf): Promise<LinkPasswordKeys> {
+  const master = await deriveMaster(password, kdf)
+  const secrets = concat(assertKeyLength(secret), master)
+  const [wrapKey, proof] = await Promise.all([deriveLinkPasswordWrapKey(secrets), deriveLinkPasswordProof(secrets)])
+  master.fill(0)
+  secrets.fill(0)
+  return { wrapKey, proof }
+}
+
+export async function createLinkPasswordKeys(secret: LinkSecret, password: string): Promise<LinkPasswordKeys & { kdf: Kdf }> {
+  checkLinkPassword(password)
+  const kdf = newKdf()
+  return { kdf, ...(await deriveLinkPasswordKeys(secret, password, kdf)) }
+}
+
+export async function sealShareKeyForLinkPassword(wrapKey: CryptoKey, shareKey: ShareKey, shareId: string): Promise<Bytes> {
+  return seal(wrapKey, contexts.linkPassword(shareId), assertKeyLength(shareKey))
+}
+
+export const openShareKeyFromLinkPassword = (wrapKey: CryptoKey, envelope: Bytes, shareId: string): Promise<ShareKey> =>
+  openKey(wrapKey, contexts.linkPassword(shareId), envelope)
+
+export async function sealShareKeyForOwner(vault: VaultKey, shareKey: ShareKey, userId: string, shareId: string): Promise<Bytes> {
+  return seal(await deriveShareOwnerWrapKey(vault), contexts.shareOwner(userId, shareId), assertKeyLength(shareKey))
+}
+
+export async function openShareKeyForOwner(vault: VaultKey, envelope: Bytes, userId: string, shareId: string): Promise<ShareKey> {
+  return openKey(await deriveShareOwnerWrapKey(vault), contexts.shareOwner(userId, shareId), envelope)
+}
+
+export async function resealShareKeyForOwner(from: VaultKey, to: VaultKey, envelope: Bytes, userId: string, shareId: string): Promise<Bytes> {
+  return sealShareKeyForOwner(to, await openShareKeyForOwner(from, envelope, userId, shareId), userId, shareId)
 }
 
 const shareContext = (scope: ShareScope) => contexts.share(scope.shareId, scope.ownerId, scope.recipientId)

@@ -350,7 +350,7 @@ func TestRotationPace(t *testing.T) {
 
 	for _, body := range []string{`{"auth_key":"` + strings.Repeat("A", 1<<20) + `"}`, strings.Repeat(" ", 1<<20)} {
 		in := newRotationReader(w, strings.NewReader(body))
-		if err := in.fields(&rotationBody{}); err == nil || in.source.total > rotationValueLimit+100 {
+		if _, err := in.fields(&rotationBody{}); err == nil || in.source.total > rotationValueLimit+100 {
 			t.Errorf("%d bytes were read: %v", in.source.total, err)
 		}
 	}

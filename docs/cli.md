@@ -70,6 +70,8 @@ Paths on the server start with `/`, which means **My Files**.
 
 Add `-h` after any command to see its options.
 
+The command line cannot share files. If you upload or sync into a folder whose share [takes new files](sharing.md#share-new-files-too), they are shared the next time you open Pavilion in a browser.
+
 ## Sync a folder
 
 Sync keeps a folder on your computer and a folder on the server the same. Both folders must exist.

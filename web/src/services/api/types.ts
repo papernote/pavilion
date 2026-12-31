@@ -18,6 +18,18 @@ export interface User {
   used_bytes: number
 }
 
+/** The account is deleted at due_at unless an administrator cancels it. */
+export interface ScheduledDeletion {
+  scheduled_by: string
+  scheduled_at: Timestamp
+  due_at: Timestamp
+}
+
+export interface SessionUser extends User {
+  trash_days: number
+  deletion: ScheduledDeletion | null
+}
+
 export interface Device {
   id: string
   name: string
@@ -49,7 +61,7 @@ export interface SessionVault {
 }
 
 export interface Session {
-  user: User
+  user: SessionUser
   csrf_token: string
   account_public_key: EncodedBytes
   device: Device | null
@@ -89,6 +101,10 @@ export interface Share {
   recipient: { id: string; username: string } | null
   created_at: Timestamp
   expires_at: Timestamp | null
+  /** Only sent for links that need a password. */
+  has_password?: true
+  /** Only sent for shares that take new files in their folders. */
+  updates?: true
 }
 
 export interface AccountEvent {
@@ -253,6 +269,8 @@ export interface DeleteExactRequest {
 export interface VaultKeysResponse {
   version: number
   safes: SafeHeaderEnvelope[]
+  /** Keys of the shares that take new files, sealed for their owner. */
+  shares: NodeKeyEnvelope[]
   /** Includes trashed nodes. */
   nodes: NodeKeyEnvelope[]
 }
@@ -266,6 +284,7 @@ export interface RotateVaultRequest {
   current_auth_key: EncodedBytes
   from_version: number
   safes: SafeReplacement[]
+  shares: NodeKeyEnvelope[]
   nodes: NodeKeyEnvelope[]
   device_envelope: EncodedBytes
   kdf: Kdf
@@ -360,8 +379,30 @@ export interface CreateShareRequest {
   type: Share['type']
   recipient_id?: string
   envelope: EncodedBytes
-  items: { node_id: string; key_envelope: EncodedBytes }[]
+  items: SharedKey[]
   expires_at?: Timestamp
+  password?: { kdf: Kdf; proof: EncodedBytes }
+  /** Makes the share take new files, together with vault_version. */
+  owner_envelope?: EncodedBytes
+  vault_version?: number
+}
+
+export interface SharedKey {
+  node_id: string
+  key_envelope: EncodedBytes
+}
+
+/** A share that takes new files, with those that its owner still has to add. */
+export interface IncompleteShare extends Pick<Share, 'id' | 'type' | 'recipient'> {
+  owner_envelope: EncodedBytes
+  /** All of them; items holds only what still fits. */
+  missing: number
+  /** Sealed under the vault key. */
+  items: SharedKey[]
+}
+
+export interface IncompleteSharesResponse {
+  shares: IncompleteShare[]
 }
 
 export interface SharedItem {
@@ -383,6 +424,12 @@ export interface IncomingShare {
   file_count: number
   created_at: Timestamp
   expires_at: Timestamp | null
+}
+
+/** All that a link with a password shows before the password is proven. */
+export interface LockedShare {
+  id: string
+  kdf: Kdf
 }
 
 export interface PublicShare {
@@ -430,6 +477,7 @@ export interface AdminStatus {
   users: number
   nodes: number
   stored_bytes: number
+  scheduled_deletions: number
   disk_free_bytes: number
   disk_total_bytes: number
   tls_not_after: Timestamp | null
@@ -439,6 +487,20 @@ export interface AdminUser extends User {
   disabled: boolean
   created_at: Timestamp
   last_login_at: Timestamp | null
+  deletion: ScheduledDeletion | null
+}
+
+/** What deleting an account destroys; files in vaults cannot be counted. */
+export interface AccountLoss {
+  files: number
+  folders: number
+  vaults: number
+  used_bytes: number
+}
+
+export interface ScheduleDeletionRequest {
+  current_auth_key: EncodedBytes
+  username: string
 }
 
 export interface Invite {

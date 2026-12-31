@@ -62,6 +62,8 @@ func randomInterop(t *testing.T) *interopFile {
 		{Kind: "node-meta", NodeID: id()},
 		{Kind: "content-key", NodeID: id(), ContentID: id()},
 		{Kind: "link", ShareID: id()},
+		{Kind: "link-password", ShareID: id()},
+		{Kind: "share-owner", UserID: id(), ShareID: id()},
 		{Kind: "share-item", ShareID: id(), NodeID: id()},
 	} {
 		key, secret, ctx := NewKey(), NewKey(), must(symmetricContext(args))

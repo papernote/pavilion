@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 
@@ -16,7 +17,10 @@ import (
 // maxSafeInteger is the largest integer that JavaScript clients read exactly.
 const maxSafeInteger = 1<<53 - 1
 
-var ErrLastAdmin = errors.New("the last enabled administrator cannot be demoted or disabled")
+var (
+	ErrLastAdmin         = errors.New("the last enabled administrator cannot be demoted or disabled")
+	ErrDeletionScheduled = errors.New("the deletion of this account is scheduled; cancel it first")
+)
 
 // UserPatch holds the changes to a user; nil means unchanged.
 type UserPatch struct {
@@ -39,6 +43,16 @@ func UpdateUser(ctx context.Context, db *database.DB, id string, p UserPatch, ac
 	return db.Write(ctx, func(tx *sql.Tx) error {
 		if err := recheckAdmin(ctx, tx, actor); err != nil {
 			return err
+		}
+		if err := checkDeletion(ctx, tx, id, p); err != nil {
+			return err
+		}
+		if p.Disabled != nil && !*p.Disabled {
+			// The trash was kept meanwhile, so its time starts again instead of ending at once.
+			if _, err := tx.ExecContext(ctx, `UPDATE nodes SET trashed_at = ?1 WHERE user_id = ?2 AND trashed_at IS NOT NULL
+				AND EXISTS (SELECT 1 FROM users WHERE id = ?2 AND disabled = 1)`, time.Now().UnixMilli(), id); err != nil {
+				return err
+			}
 		}
 		res, err := tx.ExecContext(ctx, `UPDATE users SET disabled = coalesce(?, disabled), quota_bytes = coalesce(?, quota_bytes), role = coalesce(?, role)
 			WHERE id = ?`, p.Disabled, p.QuotaBytes, p.Role, id)
@@ -74,6 +88,20 @@ func UpdateUser(ctx context.Context, db *database.DB, id string, p UserPatch, ac
 		}
 		return RecordTx(ctx, tx, Event{UserID: actor.UserID, Type: "user_updated", IP: ip, Detail: detail})
 	})
+}
+
+// checkDeletion keeps an account that waits for its deletion a normal user, and one that is being deleted disabled.
+func checkDeletion(ctx context.Context, tx *sql.Tx, id string, p UserPatch) error {
+	promotes, enables := p.Role != nil && *p.Role == "admin", p.Disabled != nil && !*p.Disabled
+	var refused bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM account_deletions WHERE user_id = ? AND cancelled_at IS NULL
+		AND finished_at IS NULL AND (? OR ? AND started_at IS NOT NULL))`, id, promotes, enables).Scan(&refused); err != nil {
+		return err
+	}
+	if refused {
+		return ErrDeletionScheduled
+	}
+	return nil
 }
 
 // recheckAdmin must run first in every transaction that changes something on behalf of an administrator.

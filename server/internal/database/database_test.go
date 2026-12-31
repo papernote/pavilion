@@ -243,6 +243,53 @@ func TestTwoFactorMigrationKeepsApprovedDevices(t *testing.T) {
 	}
 }
 
+func TestTrashMigrationStartsTheTimeAgain(t *testing.T) {
+	p := newPaths(t)
+	db, err := open(t.Context(), p.db, p.backups, released(t, 6))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Write(t.Context(), func(tx *sql.Tx) error {
+		_, err := tx.Exec(`INSERT INTO users (id, username, role, kdf, auth_hash, recovery_hash, vault_password_envelope, vault_recovery_envelope,
+				account_public_key, account_private_envelope, created_at) VALUES ('u', 'anna', 'user', '', '', x'', x'', x'', x'', x'', 0);
+			INSERT INTO nodes (id, user_id, kind, key_envelope, meta_envelope, created_at, updated_at, trashed_at) VALUES
+				('live', 'u', 'folder', x'00', x'00', 0, 0, NULL), ('old', 'u', 'folder', x'00', x'00', 0, 0, 1)`)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+
+	before := time.Now().UnixMilli()
+	db = mustOpen(t, p)
+	var days, trashed, live int64
+	if err := db.Read().QueryRow(`SELECT (SELECT trash_days FROM users), (SELECT trashed_at FROM nodes WHERE id = 'old'),
+		(SELECT count(*) FROM nodes WHERE id = 'live' AND trashed_at IS NULL)`).Scan(&days, &trashed, &live); err != nil {
+		t.Fatal(err)
+	}
+	if days != 30 || trashed < before-1000 || trashed > time.Now().UnixMilli()+1000 || live != 1 {
+		t.Fatalf("%d days, trashed at %d instead of about %d, %d live", days, trashed, before, live)
+	}
+	// Without the index every hourly run would read all files.
+	var plan string
+	rows, err := db.Read().Query(`EXPLAIN QUERY PLAN SELECT id FROM users u WHERE EXISTS (SELECT 1 FROM nodes n WHERE n.user_id = u.id AND n.trashed_at <= ?1 - u.trash_days * ?2)`, 1, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id, parent, unused int
+		var detail string
+		if err := rows.Scan(&id, &parent, &unused, &detail); err != nil {
+			t.Fatal(err)
+		}
+		plan += detail + "\n"
+	}
+	if !strings.Contains(plan, "nodes_trashed") {
+		t.Fatalf("plan = %s", plan)
+	}
+}
+
 func TestMigrationBacksUpFirst(t *testing.T) {
 	p := newPaths(t)
 	db := mustOpen(t, p)

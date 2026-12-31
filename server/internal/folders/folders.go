@@ -12,6 +12,7 @@ import (
 	"pavilion/server/internal/database"
 	"pavilion/server/internal/files"
 	"pavilion/server/internal/identity"
+	"pavilion/server/internal/sharing"
 	"pavilion/server/internal/storage"
 )
 
@@ -153,10 +154,17 @@ func (s *Service) change(ctx context.Context, p identity.Principal, id string, e
 		} else if err != nil {
 			return err
 		}
+		leave, err := sharing.Follow(ctx, tx, userID, id)
+		if err != nil {
+			return err
+		}
 		_, err = tx.ExecContext(ctx, `UPDATE nodes SET parent_id = ?, meta_envelope = ?, starred = ?, trashed_at = ?,
 			updated_at = ?, revision = revision + 1 WHERE id = ? AND user_id = ?`,
 			n.ParentID, n.MetaEnvelope, n.Starred, n.TrashedAt, n.UpdatedAt, id, userID)
 		if err != nil {
+			return err
+		}
+		if err := leave(n.TrashedAt != nil); err != nil {
 			return err
 		}
 		out, err = files.Load(ctx, tx, userID, id)

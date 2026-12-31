@@ -3,6 +3,7 @@ import { nameKey, toDisplayName, toLocalName, uniqueName } from '@/features/file
 import type { TreeNode } from '@/features/files/operations'
 import { type ByteSink, readContent, type ReadOptions, remoteFile, type RemoteFile } from '@/features/files/remoteFile'
 import { t } from '@/i18n'
+import { ReadAhead } from './readAhead'
 import { createZip, type Zip, type ZipEntry } from './zip'
 
 interface ArchiveEntry extends Omit<ZipEntry, 'read'> {
@@ -54,7 +55,11 @@ export function createArchive(trees: readonly TreeNode[], safeId?: string): { ar
 
 /** The sink completes only after every file in the archive has passed all its checks. */
 export async function readArchive({ entries }: Archive, sink: ByteSink, options: ReadOptions): Promise<void> {
-  const { signal, onProgress } = options
+  const { onProgress } = options
+  const stop = new AbortController()
+  const signal = AbortSignal.any([options.signal, stop.signal])
+  const ahead = new ReadAhead(entries.flatMap(({ file }) => file ?? []), signal)
+  let position = 0
   let done = 0
   const write = async (part: Uint8Array<ArrayBuffer>) => {
     signal.throwIfAborted()
@@ -64,7 +69,8 @@ export async function readArchive({ entries }: Archive, sink: ByteSink, options:
   }
   const read = (file: RemoteFile) => async (pass: typeof write) => {
     try {
-      await readContent(file, { write: pass, complete: () => undefined, abort: () => undefined }, { ...options, onProgress: undefined })
+      const fetched = ahead.open(position++)
+      await readContent(fetched, { write: pass, complete: () => undefined, abort: () => undefined }, { ...options, signal, onProgress: undefined })
     } catch (error) {
       if (signal.aborted || error instanceof DOMException) throw error
       throw new UserError(t('transfers.fileProblem', { name: toDisplayName(file.name), problem: describeError(error) }))
@@ -75,7 +81,11 @@ export async function readArchive({ entries }: Archive, sink: ByteSink, options:
     signal.throwIfAborted()
     await sink.complete()
   } catch (error) {
+    stop.abort()
     await sink.abort(error)
     throw error
+  } finally {
+    stop.abort()
+    ahead.close()
   }
 }

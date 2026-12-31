@@ -8,8 +8,10 @@ import (
 	"sync"
 	"time"
 
+	"pavilion/server/internal/accounts"
 	"pavilion/server/internal/admin"
 	"pavilion/server/internal/auth"
+	"pavilion/server/internal/folders"
 	"pavilion/server/internal/safes"
 	"pavilion/server/internal/uploads"
 )
@@ -64,6 +66,8 @@ func (a *app) jobs() []job {
 		{"upload expiry", 15 * time.Minute, up.Expire},
 		{"upload sweep", 6 * time.Hour, up.Sweep},
 		{"released contents", 15 * time.Minute, up.PurgeReleased},
+		{"trash cleanup", time.Hour, folders.NewService(a.db, a.store, a.log).ExpireTrash},
+		{"account deletion", 15 * time.Minute, accounts.NewService(a.db, a.store, a.settings, a.log).RunDue},
 		{"vault cleanup", 15 * time.Minute, safes.NewService(a.db, a.store, a.log).Purge},
 		{"credential cleanup", 15 * time.Minute, func(ctx context.Context) error { return admin.CleanCredentials(ctx, a.db) }},
 		{"session cleanup", 15 * time.Minute, func(ctx context.Context) error { return auth.Cleanup(ctx, a.db) }},

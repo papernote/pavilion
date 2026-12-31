@@ -30,7 +30,7 @@ Very large files cannot be previewed. The limit is 100 MB for images, 200 MB for
 
 ## Download
 
-Open the menu of a file and choose **Download**. To get several items or a folder as one file, choose **Download as ZIP**.
+Open the menu of a file and choose **Download**. To get several items or a folder as one file, choose **Download as ZIP**. Your browser builds the ZIP file and fetches several small files at the same time. If one file is damaged or missing, Pavilion tells you and saves nothing.
 
 Firefox and Safari may be unable to save files larger than 1 GB. Chrome and other browsers based on it do not have this limit.
 
@@ -46,4 +46,8 @@ You can switch between a list and a grid with the button above your files.
 2. To get an item back, open **Trash** and choose **Restore**.
 3. To remove it for good, choose **Delete permanently** or **Empty trash**.
 
-The trash is never emptied automatically. Items in it still use your storage space.
+Items in the trash are deleted for good after 30 days. The **Trash** page shows how many days each item has left. Until then, items still use your storage space.
+
+To change the time, open **Settings** and choose 1, 7, 30 or 90 days on the **Profile** tab. If a shorter time would delete something right away, Pavilion shows how many items and asks first. [Vaults](vaults.md) have no trash.
+
+After an update from a version without automatic deletion, the time starts on the day of the update.

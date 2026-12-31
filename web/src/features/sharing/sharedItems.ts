@@ -28,14 +28,20 @@ interface SharedSource {
   createdAt: Timestamp
   /** API path of the share, below which its chunks are served. */
   path: string
+  /** Adds what a link with a password needs with every request. */
+  authorize?: Authorize
 }
+
+export type Authorize = <T>(request: (headers: Record<string, string>) => Promise<T>) => Promise<T>
+
+export const withoutAccess: Authorize = (request) => request({})
 
 export const isUnsupported = (error: unknown) =>
   error instanceof UnsupportedVersionError || error instanceof UnsupportedAlgorithmError
 
 async function openSharedItem(shareKey: ShareKey, shared: SharedItem, source: SharedSource): Promise<SharedEntry> {
   const { node_id: id, parent_id: parentId, kind, content, meta_envelope: metaEnvelope } = shared
-  const { shareId, createdAt, path } = source
+  const { shareId, createdAt, path, authorize = withoutAccess } = source
   // Record overhead: a 12 byte nonce and a 16 byte tag.
   const size = content && Math.max(0, content.encrypted_size - content.chunk_count * 28)
   const base = {
@@ -73,7 +79,8 @@ async function openSharedItem(shareKey: ShareKey, shared: SharedItem, source: Sh
         chunkCount: content.chunk_count,
       },
       openKey: () => openContentKey(key, fromBase64Url(content.key_envelope), id, content.id),
-      fetchChunk: (index, signal) => api.getBytes(`${path}/nodes/${id}/chunks/${index}`, { signal, query: { content: content.id } }),
+      fetchChunk: (index, signal) =>
+        authorize((headers) => api.getBytes(`${path}/nodes/${id}/chunks/${index}`, { signal, headers, query: { content: content.id } })),
     }
     return { item, file }
   } catch (error) {
