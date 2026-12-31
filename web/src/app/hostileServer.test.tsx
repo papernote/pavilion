@@ -12,10 +12,12 @@ import { finishRecovery, prepareRecovery, resolveRecovery, startRecovery } from 
 import { prepareRegistration, register, signInWithPassword } from '@/services/auth/registration'
 import {
   createAccountKey,
+  equalBytes,
   fromBase64Url,
   fromHex,
   generateVaultKey,
   PinnedKeyMismatchError,
+  resealAccountKey,
   sealVaultKeyForDevice,
   toBase64Url,
 } from '@/services/crypto'
@@ -46,7 +48,14 @@ function intercept(answer: (path: string, honest: Honest, init: RequestInit) => 
 
 const failure = (status: number, code: string, message = code) => Response.json({ error: { code, message } }, { status })
 const readSession = async (honest: Honest) => (await (await honest()).json()) as Session
-const currentSession = () => api.get<Session>('/session')
+
+/** With the envelope that the honest server keeps back, because a hostile one can always send it. */
+async function currentSession(): Promise<Session> {
+  const session = await api.get<Session>('/session')
+  const account = server.users.get(session.user.id)
+  if (session.vault && account) session.vault.password_envelope = account.register.vault_password_envelope
+  return session
+}
 
 function newGate() {
   let open!: () => void
@@ -149,6 +158,37 @@ describe('a forged vault', () => {
     await controller.refresh()
     expect(server.devices.size).toBe(1)
   })
+})
+
+it.each([2, 3])('refuses a vault key sealed with a stolen account key after a rotation (version %i)', async (version) => {
+  const { userId } = await signUp()
+  const { accountKeyPair, vaultKey: stolen } = getVault()
+  await sendRotation(await prepareRotation(PASSWORD))
+  const honest = getVault().vaultKey
+  const evil = generateVaultKey()
+  const current = fromBase64Url(server.users.get(userId)?.register.account_private_envelope ?? '')
+  // The account key pair never changes, so a thief can seal the stolen one under any vault key.
+  const accountEnvelope = toBase64Url(await resealAccountKey(honest, evil, current, userId, accountKeyPair.publicKey))
+  intercept(async (path, answer) => {
+    if (path !== '/session' && path !== '/vault/unlock') return answer()
+    const session = await readSession(answer)
+    const { device, vault } = session
+    if (!device || !vault) throw new Error('Missing device')
+    const scope = { userId, deviceId: device.id, vaultVersion: version }
+    const envelope = await sealVaultKeyForDevice(accountKeyPair, fromBase64Url(device.public_key), evil, scope)
+    session.vault = { ...vault, version, device_envelope: toBase64Url(envelope), account_private_envelope: accountEnvelope }
+    return Response.json(session)
+  })
+  const browser = await server.open()
+  expect(browser.getState()).toMatchObject({ status: 'locked', reason: 'password' })
+  await browser.unlockWithPassword(PASSWORD)
+  expect(browser.getState()).toMatchObject({ status: 'locked', reason: 'damaged' })
+  expect(peekVault()).toBeNull()
+
+  server.install()
+  expect((await server.open()).getState().status).toBe('authenticated')
+  expect(equalBytes(getVault().vaultKey, honest)).toBe(true)
+  expect(equalBytes(honest, stolen)).toBe(false)
 })
 
 it('refuses the vault from before a rotation, until the new one is back', async () => {

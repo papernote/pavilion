@@ -87,6 +87,22 @@ describe('passwords', () => {
       api.openVaultKeyWithRecovery(again.wrapKey, envelope, scope),
     ).rejects.toThrow(api.DecryptionError)
   })
+
+  it('are tested without the envelope, but only with the vault key', async () => {
+    const vault = api.generateVaultKey()
+    const scope = ids()
+    const [own, other] = await Promise.all([api.createPasswordKeys('correct horse battery'), api.createPasswordKeys('another long password')])
+    const envelope = await api.sealVaultKeyWithPassword(own.wrapKey, vault, scope)
+    const check = concat(envelope.subarray(0, 14), await api.sha256(envelope))
+    expect(await api.isVaultPassword(own.wrapKey, vault, check, scope)).toBe(true)
+    expect(await api.isVaultPassword(other.wrapKey, vault, check, scope)).toBe(false)
+    expect(await api.isVaultPassword(own.wrapKey, api.generateVaultKey(), check, scope)).toBe(false)
+    expect(await api.isVaultPassword(own.wrapKey, vault, check, { ...scope, vaultVersion: 2 })).toBe(false)
+    // An unusable check must not look like a password that differs.
+    for (const broken of [check.subarray(0, 45), new Uint8Array(0), withByte(check, 0, 2)]) {
+      await expect(api.isVaultPassword(own.wrapKey, vault, broken, scope)).rejects.toThrow(api.CryptoError)
+    }
+  })
 })
 
 describe('recovery key', () => {

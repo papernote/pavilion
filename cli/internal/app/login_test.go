@@ -194,9 +194,37 @@ func TestVaultVersionIsPinned(t *testing.T) {
 	f.version = 2
 	f.envelope = f.sealFor(*f.device)
 	for _, args := range [][]string{{"ls"}, {"status"}, {"login"}} {
-		if got := e.expect(ExitIntegrity, args...); !strings.Contains(got.errOut, "different vault version") {
+		if got := e.expect(ExitIntegrity, args...); !strings.Contains(got.errOut, "different vault key") {
 			t.Fatal(got.errOut)
 		}
+	}
+}
+
+func TestVaultKeyIsPinned(t *testing.T) {
+	e, f := setup(t)
+	honest := f.vault
+	// Whoever copied the account key can seal another vault key to this device.
+	f.vault = crypto.NewKey()
+	f.envelope = f.sealFor(*f.device)
+	for _, args := range [][]string{{"ls"}, {"status"}, {"login"}} {
+		if got := e.expect(ExitIntegrity, args...); !strings.Contains(got.errOut, "different vault key") {
+			t.Fatal(got.errOut)
+		}
+	}
+	f.vault = honest
+	f.envelope = f.sealFor(*f.device)
+	e.ok("ls")
+}
+
+func TestLoginRefusesOlderVault(t *testing.T) {
+	f, e := newFakeServer(t), newEnv(t)
+	old := f.vault
+	f.version, f.vault = 2, crypto.NewKey()
+	e.login(f)
+	f.version, f.vault, f.device = 1, old, nil
+	e.vars["PAVILION_PASSWORD"] = testPassword
+	if got := e.expect(ExitIntegrity, "login"); !strings.Contains(got.errOut, "different vault key") {
+		t.Fatal(got.errOut)
 	}
 }
 

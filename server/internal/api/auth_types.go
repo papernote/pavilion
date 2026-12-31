@@ -32,6 +32,7 @@ type vaultView struct {
 	Version                int64   `json:"version"`
 	KDF                    kdfView `json:"kdf"`
 	PasswordEnvelope       Bytes   `json:"password_envelope"`
+	PasswordCheck          Bytes   `json:"password_check"`
 	DeviceEnvelope         Bytes   `json:"device_envelope"`
 	AccountPrivateEnvelope Bytes   `json:"account_private_envelope"`
 }
@@ -50,7 +51,7 @@ func newSessionView(st auth.State) sessionView {
 		v.Device = deviceView(*st.Device, st.Device.ID)
 	}
 	if st.Vault != nil {
-		v.Vault = &vaultView{st.Vault.Version, newKDFView(st.Vault.KDF), st.Vault.PasswordEnvelope, st.Vault.DeviceEnvelope, st.Vault.AccountPrivate}
+		v.Vault = &vaultView{st.Vault.Version, newKDFView(st.Vault.KDF), st.Vault.PasswordEnvelope, st.Vault.PasswordCheck, st.Vault.DeviceEnvelope, st.Vault.AccountPrivate}
 	}
 	return v
 }

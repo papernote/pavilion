@@ -35,3 +35,5 @@ Vaults work in the web app only. You can have up to 20.
 ## Manage a vault
 
 Open **Vault options** to rename the vault, change its password or delete it. Deleting a vault removes everything in it and needs your account password.
+
+A new password does not change the key of the vault. If someone may have known the old one, make a new vault, upload your files there again and delete the old vault.

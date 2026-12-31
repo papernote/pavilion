@@ -34,6 +34,8 @@ type Credentials struct {
 	AccountPublicKey api.Bytes `json:"account_public_key"`
 	// VaultVersion is the vault the password opened, or 0 before it is proven.
 	VaultVersion uint64 `json:"vault_version"`
+	// VaultKeyHash is the SHA-256 of that vault's key.
+	VaultKeyHash api.Bytes `json:"vault_key_hash"`
 }
 
 func (Credentials) String() string   { return "[redacted]" }

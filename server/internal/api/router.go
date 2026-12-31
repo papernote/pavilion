@@ -5,6 +5,7 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"slices"
 	"strings"
@@ -23,9 +24,11 @@ type HandlerFunc func(w http.ResponseWriter, r *http.Request) error
 
 type Options struct {
 	PublicURL *url.URL
-	Log       *slog.Logger
-	Web       http.Handler
-	Health    func(context.Context) error
+	// Proxies may name the client in X-Forwarded-For; the zero value trusts nobody.
+	Proxies netip.Prefix
+	Log     *slog.Logger
+	Web     http.Handler
+	Health  func(context.Context) error
 }
 
 // Router keeps the internal and external APIs in separate groups with separate middleware.
@@ -53,7 +56,7 @@ func (rt *Router) Handler() http.Handler {
 	}))
 	mux.Handle("GET "+healthPath, rt.handle(rt.health))
 	mux.Handle("/", rt.opts.Web)
-	return chain(mux, observe(rt.opts.Log), web.SecurityHeaders, checkHost(rt.opts.PublicURL, rt.opts.Log))
+	return chain(mux, trustProxies(rt.opts.Proxies), observe(rt.opts.Log), web.SecurityHeaders, checkHost(rt.opts.PublicURL, rt.opts.Log))
 }
 
 func (rt *Router) handle(fn HandlerFunc) http.Handler {

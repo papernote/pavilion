@@ -5,6 +5,8 @@ services:
     user: "65532:65532"
     environment:
       PAVILION_PUBLIC_URL: ${PAVILION_PUBLIC_URL:?copy .env.example to .env first}
+      # Passed on only when it is set in .env
+      PAVILION_TRUSTED_PROXY:
     ports:
       - "${PAVILION_PUBLISH}:8443"
     volumes:

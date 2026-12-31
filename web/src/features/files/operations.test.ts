@@ -231,9 +231,13 @@ describe('folder trees', () => {
 
   it('stops reading after a failure', async () => {
     const outer = await server.addFolder('Outer')
-    const [first] = await Promise.all(Array.from({ length: 20 }, (_, index) => server.addFolder(`Inner ${index}`, outer.id)))
-    server.fail('GET', new RegExp(`parent=${first?.id}`), { status: 403, code: 'forbidden', message: 'refused' })
-    await expect(loadTree(await read(outer))).rejects.toThrow('refused')
+    await Promise.all(Array.from({ length: 20 }, (_, index) => server.addFolder(`Inner ${index}`, outer.id)))
+    server.fail('GET', new RegExp(`parent=(?!${outer.id})`), { status: 403, code: 'forbidden', message: 'refused' })
+    const root = await read(outer)
+    // Only the first inner folder gets an answer; the others wait until they are aborted.
+    let inner = 0
+    server.before = ({ path }) => (path.includes('parent=') && !path.includes(outer.id) && inner++ > 0 ? new Promise(() => {}) : undefined)
+    await expect(loadTree(root)).rejects.toThrow('refused')
     await new Promise((resolve) => setTimeout(resolve, 30))
     expect(server.count('GET', /parent=/)).toBeLessThan(12)
   })

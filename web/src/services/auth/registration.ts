@@ -143,12 +143,13 @@ export async function prepareRegistration(password: string): Promise<PreparedReg
   const { account, envelope } = await createAccountKey(vaultKey, scope.userId)
   const device: StoredDevice = { deviceId: newId(), keyPair: await generateDeviceKeyPair() }
   const newDevice = await newDeviceFor(device, account, vaultKey, scope)
-  vaultKey.fill(0)
   await withKeyStore(async (store) => {
     await store.saveCandidateDevice(scope.userId, device)
     await store.activateDevice(scope.userId, device.deviceId)
     await store.pinAccountKey(scope.userId, account.publicKey)
+    await store.pinVault(scope.userId, scope.vaultVersion, vaultKey)
   })
+  vaultKey.fill(0)
   return {
     recoveryKey,
     body: {

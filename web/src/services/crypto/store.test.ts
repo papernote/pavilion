@@ -62,6 +62,33 @@ describe('KeyStore', () => {
     expect(hex(await store.getPinnedAccountKey(userId))).toBe(hex(a.keyPair.publicKey))
   })
 
+  it('knows a vault key only by its version and never goes back', async () => {
+    const store = await api.KeyStore.open()
+    const userId = api.newId()
+    const [first, second] = [api.generateVaultKey(), api.generateVaultKey()]
+    await store.pinAccountKey(userId, (await newDevice()).keyPair.publicKey)
+    expect(await store.isPinnedVault(userId, 1, first)).toBe(false)
+    await store.pinVault(userId, 1, first)
+    expect(await store.isPinnedVault(userId, 1, first)).toBe(true)
+    expect(await store.isPinnedVault(userId, 1, second)).toBe(false)
+    expect(await store.isPinnedVault(userId, 2, first)).toBe(false)
+    await store.pinVault(userId, 2, second)
+    await expect(store.pinVault(userId, 1, first)).rejects.toThrow(api.VaultRollbackError)
+    expect(await store.isPinnedVault(userId, 2, second)).toBe(true)
+  })
+
+  it('keeps the newest revision of a safe until the safe is gone', async () => {
+    const store = await api.KeyStore.open()
+    const [userId, safeId] = [api.newId(), api.newId()]
+    await store.pinAccountKey(userId, (await newDevice()).keyPair.publicKey)
+    for (const revision of [9, 3]) {
+      await store.setSafeRevision(userId, safeId, revision)
+      expect(await store.getSafeRevision(userId, safeId)).toBe(9)
+    }
+    await store.setSafeRevision(userId, safeId, null)
+    expect(await store.getSafeRevision(userId, safeId)).toBe(0)
+  })
+
   it('ties a username to one account until registration or recovery takes it over', async () => {
     const store = await api.KeyStore.open()
     const [ada, eve] = [api.newId(), api.newId()]

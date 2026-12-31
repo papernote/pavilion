@@ -14,12 +14,14 @@ import {
   createPasswordKeys,
   CryptoError,
   DecryptionError,
+  derivePasswordKeys,
   deriveRecoveryKeys,
   equalBytes,
   formatRecoveryKey,
   fromBase64Url,
   generateRecoveryKey,
   generateVaultKey,
+  isVaultPassword,
   openVaultKeyForDevice,
   resealAccountKey,
   resealNodeKey,
@@ -36,7 +38,6 @@ import { getVault, peekVault, setVault, type Vault } from '@/services/vault/sess
 import { ChangeNotAppliedError, NoDeviceKeyError, NotSentError, VaultChangedError, WrongPasswordError } from './errors'
 import { withKeyStore } from './keyStore'
 import { sealCredentials } from './registration'
-import { checkPassword } from './unlock'
 
 type Progress = (done: number, total: number) => void
 
@@ -50,9 +51,14 @@ async function loadOwnSession(): Promise<Session & { vault: SessionVault }> {
 
 /** Returns the auth key after proving the password locally, so a typo never reaches the server. */
 export async function confirmPassword(password: string): Promise<string> {
-  const session = await loadOwnSession()
-  if (session.vault.version !== getVault().vaultVersion) throw new VaultChangedError()
-  return toBase64Url((await checkPassword(session, session.vault, password)).authKey)
+  const { vault: sealed } = await loadOwnSession()
+  const { userId, vaultKey, vaultVersion } = getVault()
+  if (sealed.version !== vaultVersion) throw new VaultChangedError()
+  const { authKey, wrapKey } = await derivePasswordKeys(password, sealed.kdf)
+  if (!(await isVaultPassword(wrapKey, vaultKey, fromBase64Url(sealed.password_check), { userId, vaultVersion }))) {
+    throw new WrongPasswordError()
+  }
+  return toBase64Url(authKey)
 }
 
 export async function postCredentials(path: string, body: unknown, options?: RequestOptions): Promise<void> {
@@ -229,7 +235,7 @@ const ROTATION_TIMEOUT = 10 * 60_000
 /** Does nothing when the user signed out or changed the account in the meantime. */
 async function adoptVault(vault: Vault, fromVersion: number): Promise<void> {
   // The rotation is already in effect, so a failing key store must not report it as failed.
-  await withKeyStore((store) => store.advanceVaultVersion(vault.userId, vault.vaultVersion)).catch(() => undefined)
+  await withKeyStore((store) => store.pinVault(vault.userId, vault.vaultVersion, vault.vaultKey)).catch(() => undefined)
   const current = peekVault()
   if (current?.userId === vault.userId && current.vaultVersion === fromVersion) setVault(vault)
 }

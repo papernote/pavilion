@@ -1,7 +1,8 @@
 import { vi } from 'vitest'
 import { SessionController } from '@/app/sessionController'
 import type * as Api from '@/services/api/types'
-import { newId, toBase64Url } from '@/services/crypto'
+import { fromBase64Url, newId, sha256, toBase64Url } from '@/services/crypto'
+import { concat } from '@/services/crypto/bytes'
 import { FakeIndexedDb, FakeKeyRange } from '@/services/crypto/testing/fakeIndexedDb'
 import { setVault } from '@/services/vault/session'
 
@@ -64,7 +65,7 @@ export class FakeServer {
   private readonly recoveryTokens = new Map<string, string>()
 
   install() {
-    vi.stubGlobal('fetch', async (input: string, init: RequestInit) => Promise.resolve(this.fetch(input, init)))
+    vi.stubGlobal('fetch', async (input: string, init: RequestInit) => this.fetch(input, init))
     vi.stubGlobal('IDBKeyRange', FakeKeyRange)
     vi.stubGlobal('indexedDB', this.browser.database)
     return this
@@ -92,7 +93,7 @@ export class FakeServer {
     return this.requests.findLast((request) => request.path === path)?.body
   }
 
-  private fetch(input: string, init: RequestInit): Response {
+  private async fetch(input: string, init: RequestInit): Promise<Response> {
     const method = init.method ?? 'GET'
     const path = input.replace('/api/v1', '')
     const body = typeof init.body === 'string' ? (JSON.parse(init.body) as unknown) : init.body
@@ -103,7 +104,7 @@ export class FakeServer {
       run()
     }
     try {
-      const result = this.handle(method, path, body, new Headers(init.headers))
+      const result = await this.handle(method, path, body, new Headers(init.headers))
       if (this.loseAnswerTo === path) {
         this.loseAnswerTo = null
         throw new TypeError('Failed to fetch')
@@ -139,29 +140,30 @@ export class FakeServer {
     return { id, name, kind, public_key, created_at, last_seen_at, last_ip, current }
   }
 
-  private toSession(passwordProven = false): Api.Session {
+  private async toSession(passwordProven = false): Promise<Api.Session> {
     const session = this.session()
     const { user, register, version } = this.account(session.userId)
     const device = this.devices.get(session.deviceId ?? '')
-    return {
+    const envelope = fromBase64Url(register.vault_password_envelope)
+    const answer = {
       user,
       csrf_token: session.csrf,
       account_public_key: register.account_public_key,
       device: device ? this.toDevice(device) : null,
-      vault:
-        device || passwordProven
-          ? {
-              version,
-              kdf: register.kdf,
-              password_envelope: register.vault_password_envelope,
-              device_envelope: device?.envelope ?? '',
-              account_private_envelope: register.account_private_envelope,
-            }
-          : null,
     }
+    if (!device && !passwordProven) return { ...answer, vault: null }
+    const vault = {
+      version,
+      kdf: register.kdf,
+      password_envelope: passwordProven ? register.vault_password_envelope : '',
+      device_envelope: device?.envelope ?? '',
+      account_private_envelope: register.account_private_envelope,
+    }
+    const password_check = toBase64Url(concat(envelope.subarray(0, 14), await sha256(envelope)))
+    return { ...answer, vault: { ...vault, password_check } }
   }
 
-  private signIn(userId: string, passwordProven = false): Api.Session {
+  private signIn(userId: string, passwordProven = false): Promise<Api.Session> {
     const deviceId = this.browser.devices.get(userId)
     const id = newId()
     const known = deviceId !== undefined && this.devices.has(deviceId)
@@ -334,7 +336,7 @@ export class FakeServer {
     if (account.register.auth_key !== authKey) throw new Failure(403, 'forbidden')
   }
 
-  private register(request: Api.RegisterRequest): Api.Session {
+  private register(request: Api.RegisterRequest): Promise<Api.Session> {
     const existing = this.users.get(request.user_id)
     if (!existing) {
       if (this.byName(request.username)) throw new Failure(409, 'conflict')

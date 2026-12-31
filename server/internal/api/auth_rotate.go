@@ -161,6 +161,10 @@ type pacedReader struct {
 	allowed int64
 }
 
+func newPacedReader(w http.ResponseWriter, body io.Reader, allowed int64) *pacedReader {
+	return &pacedReader{body: body, control: http.NewResponseController(w), start: time.Now(), allowed: allowed}
+}
+
 func (p *pacedReader) Read(b []byte) (int, error) {
 	if p.total >= p.allowed {
 		return 0, errValueTooLarge
@@ -179,7 +183,7 @@ type rotationReader struct {
 }
 
 func newRotationReader(w http.ResponseWriter, body io.Reader) *rotationReader {
-	source := &pacedReader{body: body, control: http.NewResponseController(w), start: time.Now(), allowed: rotationValueLimit}
+	source := newPacedReader(w, body, rotationValueLimit)
 	return &rotationReader{source, jsontext.NewDecoder(source)}
 }
 

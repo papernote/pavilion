@@ -21,6 +21,7 @@ const SERVER_CODES = [
   'too_large',
   'quota_exceeded',
   'rate_limited',
+  'server_full',
   'internal',
 ] as const
 
@@ -48,9 +49,10 @@ export class ApiError extends Error {
   }
 }
 
-/** True when a write may have been applied although the request failed. */
+/** True when a write may have been applied although the request failed; a full server rolls it back. */
 export function isOutcomeUnknown(error: unknown): boolean {
-  return error instanceof ApiError && (error.status === 0 || error.status >= 500 || error.status < 400)
+  if (!(error instanceof ApiError) || error.code === 'server_full') return false
+  return error.status === 0 || error.status >= 500 || error.status < 400
 }
 
 export interface RequestOptions {

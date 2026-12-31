@@ -187,7 +187,7 @@ func (s *Service) Create(ctx context.Context, actor files.Actor, n New) (Share, 
 			return err
 		}
 		var taken bool
-		if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM shares WHERE id = ?)`, n.ID).Scan(&taken); err != nil {
+		if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM shares WHERE id = ?1) OR EXISTS (SELECT 1 FROM deleted_shares WHERE id = ?1)`, n.ID).Scan(&taken); err != nil {
 			return err
 		}
 		if taken {

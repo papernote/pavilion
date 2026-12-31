@@ -35,7 +35,7 @@ function AddPasskeyDialog({ onClose, onAdded }: { onClose: () => void; onAdded: 
       await addPasskey(await confirmPassword(password), name.trim())
       onAdded()
       onClose()
-    }, { forbidden: t('auth.noPasskeysHere') })
+    }, { forbidden: t('auth.noPasskeysHere'), conflict: t('settings.passkeyLimit') })
 
   return (
     <ResponsiveDialog

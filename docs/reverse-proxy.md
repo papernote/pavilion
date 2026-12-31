@@ -17,7 +17,10 @@ In `.env`, set these lines.
 ```bash
 PAVILION_PUBLIC_URL=https://files.example.com
 PAVILION_PUBLISH=127.0.0.1:8443
+PAVILION_TRUSTED_PROXY=172.30.0.200
 ```
+
+The last line is the address that Caddy gets in step 2. It lets Pavilion see the real address of each visitor.
 
 If you made the certificate for another address, remove it and make a new one.
 
@@ -48,7 +51,7 @@ Create a file named `compose.override.yaml` next to it.
 ```yaml
 services:
   caddy:
-    image: caddy:2
+    image: caddy:2.11.4@sha256:0c994536bddb66445885237f1a5dcc1916bccea922661c76b4e9fc24061f9b52
     restart: unless-stopped
     ports:
       - "80:80"
@@ -57,14 +60,26 @@ services:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - certs:/pavilion-certs:ro
       - caddy:/data
+    networks:
+      default:
+        ipv4_address: 172.30.0.200
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
 
 volumes:
   caddy:
 ```
 
+If your network already uses `172.30.0.0/24`, choose another range here and in `.env`.
+
 ## 3. Start
 
 ```bash
+docker compose down
 docker compose up -d
 ```
 
@@ -81,5 +96,8 @@ You can use another proxy if it does these things.
 | Connects to Pavilion with HTTPS | Pavilion does not accept plain HTTP in Docker |
 | Sends the public domain as the `Host` header | Other names are refused |
 | Serves Pavilion at the root of a domain | A path such as `/pavilion` does not work |
+| Adds the visitor's address as the last `X-Forwarded-For` entry | Pavilion slows down repeated wrong passwords per address |
 
-Behind a proxy, Pavilion sees every visitor as the proxy itself. This means repeated wrong passwords from one person can slow down sign in for others.
+Set `PAVILION_TRUSTED_PROXY` to the address from which your proxy connects, or to a network such as `172.30.0.0/24`. Without it, Pavilion sees every visitor as the proxy itself, so wrong passwords from one person slow down sign in for everyone.
+
+> **Warning:** Trust only the proxy. Anyone else who connects from a trusted address can pretend to be any visitor.

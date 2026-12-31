@@ -40,8 +40,7 @@ type Registration struct {
 // Register creates an account, or opens a session for an exact repeat of a successful registration.
 func (s *Service) Register(ctx context.Context, r Registration, c Client) (Grant, error) {
 	r.Username = users.NormalizeUsername(r.Username)
-	key := "register|ip|" + network(c.IP)
-	if err := s.limits.Allow(key, registerRule); err != nil {
+	if err := s.limits.Allow("register|ip|"+network(c.IP), registerRule); err != nil {
 		return Grant{}, err
 	}
 	g, repeated, err := s.repeatRegistration(ctx, r, c)
@@ -93,7 +92,6 @@ func (s *Service) Register(ctx context.Context, r Registration, c Client) (Grant
 	if err != nil {
 		return Grant{}, err
 	}
-	s.limits.refund(key)
 	return g, nil
 }
 

@@ -1,6 +1,6 @@
 # Pavilion documentation
 
-Pavilion stores your files on your own server. Files are encrypted on your device before they are sent, so the server cannot read them or their names.
+Pavilion stores your files on your own server. Files are encrypted on your device before they are sent, so the files and names stored there are unreadable to the server. Read [what this does not cover](../SECURITY.md#what-encryption-does-not-cover).
 
 ## Using Pavilion
 

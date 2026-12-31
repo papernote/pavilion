@@ -188,6 +188,7 @@ func (a *app) handler(setupToken string) (http.Handler, error) {
 	}
 	router := api.NewRouter(api.Options{
 		PublicURL: a.cfg.Origin(),
+		Proxies:   a.cfg.Proxies(),
 		Log:       a.log,
 		Web:       frontend,
 		Health:    a.db.Ping,

@@ -1,6 +1,7 @@
 package config
 
 import (
+	"net/netip"
 	"os"
 	"path/filepath"
 	"strings"
@@ -63,6 +64,7 @@ func TestInvalid(t *testing.T) {
 		"half TLS":             {env: []string{"PAVILION_TLS_CERT=c"}, want: "together"},
 		"empty path":           {env: []string{"PAVILION_DATABASE_PATH="}, want: "database_path"},
 		"same directories":     {env: []string{"PAVILION_UPLOADS_PATH=./data/objects/"}, want: "different"},
+		"proxy by name":        {env: []string{"PAVILION_TRUSTED_PROXY=caddy"}, want: "trusted_proxy"},
 		"redirect without TLS": {env: []string{"PAVILION_INSECURE_HTTP=1", "PAVILION_HTTP_REDIRECT_LISTEN=:80"}, want: "http_redirect_listen"},
 	}
 	for name, tc := range cases {
@@ -87,6 +89,18 @@ func TestInsecureLoopback(t *testing.T) {
 		}
 		if err := c.RequireTLS(); err != nil {
 			t.Fatal(err)
+		}
+	}
+}
+
+func TestTrustedProxy(t *testing.T) {
+	for value, want := range map[string]bool{"": false, "172.30.0.200": true, "172.30.0.0/24": true, "172.30.0.2": false, "fd00::/8": false} {
+		c, err := Load("", []string{"PAVILION_TRUSTED_PROXY=" + value})
+		if err != nil {
+			t.Fatalf("%s: %v", value, err)
+		}
+		if got := c.Proxies().Contains(netip.MustParseAddr("172.30.0.200")); got != want {
+			t.Errorf("%q trusts the proxy: %v", value, got)
 		}
 	}
 }

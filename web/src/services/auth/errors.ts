@@ -102,6 +102,7 @@ const CODE_MESSAGES: Record<Exclude<ApiErrorCode, 'rate_limited' | 'quota_exceed
   too_large: 'errors.tooLarge',
   network: 'errors.network',
   invalid_response: 'errors.invalidResponse',
+  server_full: 'errors.serverFull',
   internal: 'errors.internal',
 }
 

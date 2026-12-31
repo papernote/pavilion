@@ -8,6 +8,8 @@ Open **Settings** to manage your account. Most options on this page are on the *
 
 Next to **Password**, choose **Change**. Your other browsers are signed out.
 
+Passkeys and API tokens keep working. If someone may have known your password, look through both lists and remove what you do not know. Passkeys are on the **Security** tab, tokens on the **API tokens** tab.
+
 ## Replace your recovery key
 
 Do this if you lost the key or someone may have seen it. Next to **Recovery key**, choose **Replace** and follow the steps. The old key works until you finish.
@@ -36,19 +38,28 @@ There are no backup codes. If you lose your phone, sign in with your recovery ke
 
 A passkey lets you sign in with your fingerprint, face or screen lock. Choose **Add passkey**, give it a name and enter your password.
 
-Passkeys only work if your server has a domain name, and only at that address.
+Passkeys only work if your server has a domain name, and only at that address. You can have up to 20.
 
 ## Lost or stolen device
 
 1. Open the **Devices** tab.
 2. Remove the device, or sign out its browser.
-3. If someone may have opened your files on it, change your password. Then use **Replace** next to **Vault key**.
+3. If someone may know your password, change it.
+4. If someone may have opened your files on it, then use **Replace** next to **Vault key** on the **Security** tab. Do this after step 3, or they can sign in and get the new key.
 
-Despite its name, **Vault key** is the main key of your account and has nothing to do with [vaults](vaults.md). Replacing it protects files that you add from then on.
+Despite its name, **Vault key** is the main key of your account and has nothing to do with [vaults](vaults.md).
+
+| Replacing it | |
+| --- | --- |
+| Protects | Files that you add from then on |
+| Does not protect | Older files. Upload them again as new files. |
+| Does not protect | Shares. The key pair that receives them stays the same, so someone who copied your old keys can still open what others share with you. |
+
+If the vault key was replaced on another device, this browser asks for your password once.
 
 ## Check what happened
 
-The **Activity** tab lists sign ins and security changes. If you see something you did not do, change your password right away.
+The **Activity** tab lists sign ins and security changes. If you see something you did not do, change your password, remove unknown devices, then replace the **Vault key**.
 
 ## Theme and animations
 

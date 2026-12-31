@@ -37,13 +37,30 @@ func RequestID(ctx context.Context) string { return info(ctx).id }
 // Route returns the matched path pattern, or "" when no route matched.
 func Route(ctx context.Context) string { return info(ctx).route }
 
-// ClientIP returns the peer address; proxy headers are ignored because clients can forge them.
+// ClientIP returns the peer address, or the one that a trusted proxy reported.
 func ClientIP(r *http.Request) string {
 	ap, err := netip.ParseAddrPort(r.RemoteAddr)
 	if err != nil {
 		return ""
 	}
 	return ap.Addr().Unmap().WithZone("").String()
+}
+
+// trustProxies uses only the last X-Forwarded-For entry, because clients can forge the ones before it.
+func trustProxies(proxies netip.Prefix) Middleware {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if peer, err := netip.ParseAddr(ClientIP(r)); err == nil && proxies.Contains(peer) {
+				header := strings.Join(r.Header.Values("X-Forwarded-For"), ",")
+				last := header[strings.LastIndex(header, ",")+1:]
+				if client, err := netip.ParseAddr(strings.TrimSpace(last)); err == nil {
+					r = r.WithContext(r.Context())
+					r.RemoteAddr = netip.AddrPortFrom(client, 0).String()
+				}
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
 }
 
 type StatusWriter struct {

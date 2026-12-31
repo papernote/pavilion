@@ -3,8 +3,6 @@ import {
   AccountNameMismatchError,
   type Bytes,
   CryptoError,
-  DecryptionError,
-  derivePasswordKeys,
   equalBytes,
   fromBase64Url,
   openAccountKey,
@@ -16,12 +14,11 @@ import {
 } from '@/services/crypto'
 import type { Vault } from '@/services/vault/session'
 import { registerThisDevice } from './devices'
-import { WrongPasswordError } from './errors'
 import { KeyStorageError, withKeyStore } from './keyStore'
 import type { SignIn } from './registration'
 
 export type LockReason =
-  /** This browser has no usable device key yet, for example after a sign-in with a passkey. */
+  /** This browser has no usable device key yet, or the vault key is not the one it knows. */
   | 'password'
   /** The server announced another account key than the pinned one. */
   | 'key-changed'
@@ -48,7 +45,7 @@ async function openSealedVault(
   await withKeyStore(async (store) => {
     await store.pinAccountKey(userId, accountPublicKey)
     await store.nameAccount(userId, username)
-    await store.advanceVaultVersion(userId, sealed.version)
+    await store.pinVault(userId, sealed.version, vaultKey)
   })
   return { userId, vaultKey, vaultVersion: sealed.version, accountKeyPair, accountPublicKey }
 }
@@ -69,6 +66,8 @@ async function openWithDevice(
     if (error instanceof CryptoError) return null
     throw error
   }
+  // Another vault key can be honest after a rotation elsewhere, but only the password can prove that.
+  if (!(await withKeyStore((store) => store.isPinnedVault(userId, sealed.version, vaultKey)))) return null
   const vault = await openSealedVault(session, sealed, vaultKey, accountPublicKey)
   await withKeyStore((store) => store.activateDevice(userId, local.deviceId))
   return vault
@@ -86,18 +85,6 @@ async function openWithPassword(
   const vault = await openSealedVault(session, sealed, vaultKey, accountPublicKey)
   await registerThisDevice(vault, authKey)
   return vault
-}
-
-export async function checkPassword(session: Session, sealed: SessionVault, password: string) {
-  const keys = await derivePasswordKeys(password, sealed.kdf)
-  const scope = { userId: session.user.id, vaultVersion: sealed.version }
-  try {
-    await openVaultKeyWithPassword(keys.wrapKey, fromBase64Url(sealed.password_envelope), scope)
-  } catch (error) {
-    if (error instanceof DecryptionError) throw new WrongPasswordError()
-    throw error
-  }
-  return keys
 }
 
 async function evaluate(session: Session, password: SignIn['password'] | undefined): Promise<UnlockResult> {

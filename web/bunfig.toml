@@ -1,3 +1,6 @@
+[run]
+bun = true
+
 [install]
 exact = true
 linker = "hoisted"
