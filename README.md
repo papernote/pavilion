@@ -30,7 +30,7 @@
 ## Features
 
 ### Private by design
-* End-to-end encryption with AES-256-GCM, keys protected by Argon2id
+* End-to-end encryption with AES-256-GCM, Argon2id and [post-quantum](SECURITY.md#quantum-computers) ML-KEM-1024 key protection
 * **Vaults** - folders with their own password that lock again after 5 minutes of inactivity
 * A recovery key in case you forget your password
 * Passkeys, two-factor sign-in, and a list of your devices and account activity

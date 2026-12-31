@@ -8,6 +8,10 @@ Please report security problems privately, not in a public issue.
 
 Only the latest release gets security fixes.
 
+## Quantum computers
+
+The keys stored for devices and for shares between users are wrapped with P-256 and ML-KEM-1024 together, so opening them requires breaking both; passkeys and the proof of who sent a key are not protected against quantum computers.
+
 ## What encryption does not cover
 
 * **The web app comes from the server.** A hacked or malicious server can send changed code that steals your password. Use a server that you or someone you trust runs.

@@ -348,7 +348,7 @@ func TestRegistration(t *testing.T) {
 	s.openRegistration()
 	for field, value := range map[string]any{
 		"user_id": "x", "auth_key": "AA", "recovery_auth": "AA", "vault_password_envelope": symmetric(31), "vault_recovery_envelope": hpke(),
-		"account_public_key": b64(make([]byte, 65)), "account_private_envelope": symmetric(0), "extra": 1,
+		"account_public_key": b64(testPoint()), "account_private_envelope": symmetric(0), "extra": 1,
 		"kdf":    obj{"alg": "argon2id", "m": 1024, "t": 3, "p": 1, "salt": testKDF()["salt"]},
 		"device": obj{"id": testID(), "name": "", "public_key": b64(testPublicKey()), "envelope": hpke()},
 	} {

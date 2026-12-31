@@ -9,7 +9,7 @@ import (
 const (
 	envelopeVersion  = 0x01
 	algorithmAESGCM  = 0x01
-	algorithmHPKE    = 0x02
+	algorithmHPKE    = 0x03
 	envelopeOverhead = 2 + sealOverhead
 	sealOverhead     = 12 + 16
 )

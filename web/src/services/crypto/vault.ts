@@ -4,7 +4,7 @@ import { matchesEnvelope, openEnvelope, sealEnvelope } from './envelope'
 import { PinnedKeyMismatchError } from './errors'
 import { openHpke, sealHpke } from './hpke'
 import {
-  generateAccountPkcs8,
+  generateAccountPrivateKey,
   importAccountKeyPair,
   type AccountKeyPair,
   type DeviceKeyPair,
@@ -100,19 +100,19 @@ export async function createAccountKey(
   vault: VaultKey,
   userId: string,
 ): Promise<{ account: AccountKeyPair; envelope: Bytes }> {
-  const pkcs8 = await generateAccountPkcs8()
+  const privateKey = await generateAccountPrivateKey()
   try {
     const wrapKey = await deriveAccountWrapKey(vault)
     return {
-      account: await importAccountKeyPair(pkcs8),
-      envelope: await seal(wrapKey, contexts.accountKey(userId), pkcs8),
+      account: await importAccountKeyPair(privateKey),
+      envelope: await seal(wrapKey, contexts.accountKey(userId), privateKey),
     }
   } finally {
-    pkcs8.fill(0)
+    privateKey.fill(0)
   }
 }
 
-async function openAccountPkcs8(vault: VaultKey, envelope: Bytes, userId: string): Promise<Bytes> {
+async function openAccountPrivateKey(vault: VaultKey, envelope: Bytes, userId: string): Promise<Bytes> {
   const wrapKey = await deriveAccountWrapKey(vault)
   return openEnvelope(wrapKey, utf8(contexts.accountKey(userId)), envelope)
 }
@@ -124,15 +124,15 @@ export async function openAccountKey(
   userId: string,
   pinnedPublicKey: Bytes | null,
 ): Promise<AccountKeyPair> {
-  const pkcs8 = await openAccountPkcs8(vault, envelope, userId)
+  const privateKey = await openAccountPrivateKey(vault, envelope, userId)
   try {
-    const account = await importAccountKeyPair(pkcs8)
+    const account = await importAccountKeyPair(privateKey)
     if (pinnedPublicKey && !equalBytes(account.publicKey, pinnedPublicKey)) {
       throw new PinnedKeyMismatchError('The account key differs from the pinned key')
     }
     return account
   } finally {
-    pkcs8.fill(0)
+    privateKey.fill(0)
   }
 }
 
@@ -143,15 +143,15 @@ export async function resealAccountKey(
   userId: string,
   accountPublicKey: Bytes,
 ): Promise<Bytes> {
-  const pkcs8 = await openAccountPkcs8(from, envelope, userId)
+  const privateKey = await openAccountPrivateKey(from, envelope, userId)
   try {
-    const { publicKey } = await importAccountKeyPair(pkcs8)
+    const { publicKey } = await importAccountKeyPair(privateKey)
     if (!equalBytes(publicKey, accountPublicKey)) {
       throw new PinnedKeyMismatchError('The account key differs from the pinned key')
     }
-    return await seal(await deriveAccountWrapKey(to), contexts.accountKey(userId), pkcs8)
+    return await seal(await deriveAccountWrapKey(to), contexts.accountKey(userId), privateKey)
   } finally {
-    pkcs8.fill(0)
+    privateKey.fill(0)
   }
 }
 

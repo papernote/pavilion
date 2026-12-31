@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/ecdh"
+	"crypto/mlkem"
 	"crypto/rand"
 	"crypto/sha256"
 	"database/sql"
@@ -107,7 +108,7 @@ func symmetric(n int) string {
 	return b64(b)
 }
 
-func testPublicKey() []byte {
+func testPoint() []byte {
 	k, err := ecdh.P256().GenerateKey(rand.Reader)
 	if err != nil {
 		panic(err)
@@ -115,8 +116,16 @@ func testPublicKey() []byte {
 	return k.PublicKey().Bytes()
 }
 
+func testPublicKey() []byte {
+	k, err := mlkem.GenerateKey1024()
+	if err != nil {
+		panic(err)
+	}
+	return append(testPoint(), k.EncapsulationKey().Bytes()...)
+}
+
 func hpke() string {
-	return b64(slices.Concat([]byte{1, 2}, testPublicKey(), make([]byte, 48)))
+	return b64(slices.Concat([]byte{1, 3}, make([]byte, mlkem.CiphertextSize1024), testPoint(), make([]byte, 48)))
 }
 
 func (c *cloud) exec(query string, args ...any) {

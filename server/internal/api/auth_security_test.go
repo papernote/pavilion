@@ -193,7 +193,7 @@ func TestPublicBodiesAreSmall(t *testing.T) {
 		s.browser().wantCode("too_large", "POST", path, obj{"username": strings.Repeat("a", publicBodyLimit)})
 	}
 	raw, _ := json.Marshal(s.person("somebody").registration)
-	if len(raw) > publicBodyLimit/4 {
+	if len(raw) > publicBodyLimit/2 {
 		t.Errorf("a registration takes %d bytes", len(raw))
 	}
 }

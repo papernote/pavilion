@@ -90,7 +90,7 @@ func (a *App) newLogin(ctx context.Context, rawURL, caFile string, insecure bool
 	if err != nil {
 		return nil, err
 	}
-	if c.DevicePrivateKey, err = key.PKCS8(); err != nil {
+	if c.DevicePrivateKey, err = key.Marshal(); err != nil {
 		return nil, err
 	}
 	client, err := a.client(c)

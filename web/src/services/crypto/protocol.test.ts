@@ -9,7 +9,7 @@ import {
   utf8,
 } from './bytes'
 import * as api from './index'
-import { generateAccountPkcs8, importAccountKeyPair, importPublicKey } from './keyPairs'
+import { generateAccountPrivateKey, importAccountKeyPair, importPublicKey, PUBLIC_KEY_LENGTH } from './keyPairs'
 import { decodeMetadata, encodeMetadata } from './metadata'
 import { deriveMaster, newKdf } from './password'
 
@@ -189,7 +189,7 @@ describe('symmetric envelopes', () => {
 describe('key pairs', () => {
   it('creates device keys that cannot be exported', async () => {
     const device = await api.generateDeviceKeyPair()
-    expect(device.publicKey).toHaveLength(65)
+    expect(device.publicKey).toHaveLength(PUBLIC_KEY_LENGTH)
     expect(device.keys.privateKey.extractable).toBe(false)
     await expect(crypto.subtle.exportKey('pkcs8', device.keys.privateKey)).rejects.toThrow()
   })
@@ -213,19 +213,21 @@ describe('key pairs', () => {
     )
   })
 
-  it('rejects PKCS#8 with a foreign or malformed public key', async () => {
-    const pkcs8 = await generateAccountPkcs8()
-    expect(pkcs8).toHaveLength(138)
-    expect((await importAccountKeyPair(pkcs8)).publicKey).toEqual(pkcs8.slice(-65))
-    const foreign = concat(pkcs8.slice(0, -65), (await generateAccountPkcs8()).slice(-65))
-    for (const bad of [foreign, concat(pkcs8, randomBytes(1)), pkcs8.slice(0, -1)]) {
+  it('rejects private keys with a foreign or malformed public key', async () => {
+    const raw = await generateAccountPrivateKey()
+    expect(raw).toHaveLength(64 + 138)
+    expect((await importAccountKeyPair(raw)).publicKey.slice(0, 65)).toEqual(raw.slice(-65))
+    const foreign = concat(raw.slice(0, -65), (await generateAccountPrivateKey()).slice(-65))
+    for (const bad of [foreign, concat(raw, randomBytes(1)), raw.slice(0, -1), raw.slice(64), raw.slice(0, 64)]) {
       await expect(importAccountKeyPair(bad)).rejects.toThrow(api.FormatError)
     }
   })
 
-  it('rejects invalid public points', async () => {
+  it('rejects invalid public keys', async () => {
     const { publicKey } = await api.generateDeviceKeyPair()
-    for (const bad of [flipped(publicKey, 64), publicKey.slice(1), withByte(publicKey, 0, 2)]) {
+    // Both bytes together make the first coefficient larger than the modulus.
+    const unreduced = withByte(withByte(publicKey, 65, 0xff), 66, 0xff)
+    for (const bad of [flipped(publicKey, 64), publicKey.slice(1), publicKey.slice(0, 65), withByte(publicKey, 0, 2), unreduced]) {
       await expect(importPublicKey(bad)).rejects.toThrow(api.FormatError)
     }
   })
@@ -238,7 +240,7 @@ describe('HPKE envelopes', () => {
     const { account } = await api.createAccountKey(vault, scope.userId)
     const [device, other] = [await api.generateDeviceKeyPair(), await api.generateDeviceKeyPair()]
     const envelope = await api.sealVaultKeyForDevice(account, device.publicKey, vault, scope)
-    expect(envelope).toHaveLength(115)
+    expect(envelope).toHaveLength(1683)
     const open = (bytes = envelope, to = device, from = account.publicKey, at = scope) =>
       api.openVaultKeyForDevice(to, from, bytes, at)
     expect(await open()).toEqual(vault)
@@ -247,8 +249,10 @@ describe('HPKE envelopes', () => {
     await expect(
       open(envelope, device, account.publicKey, { ...scope, vaultVersion: 2 }),
     ).rejects.toThrow(api.DecryptionError)
-    await expect(open(flipped(envelope, 114))).rejects.toThrow(api.DecryptionError)
-    await expect(open(flipped(envelope, 66))).rejects.toThrow(api.DecryptionError)
+    await expect(open(flipped(envelope, 1682))).rejects.toThrow(api.DecryptionError)
+    // The ML-KEM ciphertext and the P-256 point.
+    await expect(open(flipped(envelope, 2))).rejects.toThrow(api.DecryptionError)
+    await expect(open(flipped(envelope, 1634))).rejects.toThrow(api.DecryptionError)
     await expect(open(envelope.slice(0, -1))).rejects.toThrow(api.FormatError)
     await expect(open(withByte(envelope, 0, 2))).rejects.toThrow(api.UnsupportedVersionError)
     await expect(open(withByte(envelope, 1, 1))).rejects.toThrow(api.UnsupportedAlgorithmError)

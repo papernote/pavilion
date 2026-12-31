@@ -1,7 +1,7 @@
 import { equalBytes, sha256, type Bytes } from './bytes'
 import { assertId } from './contexts'
 import { AccountNameMismatchError, CryptoError, FormatError, PinnedKeyMismatchError, VaultRollbackError } from './errors'
-import type { DeviceKeyPair } from './keyPairs'
+import { PUBLIC_KEY_LENGTH, type DeviceKeyPair } from './keyPairs'
 import type { VaultKey } from './keys'
 import type { UploadState } from './upload'
 
@@ -188,7 +188,7 @@ export class KeyStore {
 
   async pinAccountKey(userId: string, publicKey: Bytes): Promise<void> {
     assertId(userId)
-    if (publicKey.length !== 65) throw new FormatError('Invalid public key')
+    if (publicKey.length !== PUBLIC_KEY_LENGTH) throw new FormatError('Invalid public key')
     await this.run(['accountPins'], 'readwrite', async (store) => {
       const pins = store('accountPins')
       const pin = await request(pins.get(userId) as IDBRequest<PinRecord | undefined>)

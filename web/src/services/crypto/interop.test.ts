@@ -11,13 +11,13 @@ import {
 import { newId } from './contexts'
 import { openEnvelope, sealEnvelope } from './envelope'
 import { openHpke, sealHpke } from './hpke'
-import { generateAccountPkcs8, importAccountKeyPair } from './keyPairs'
+import { generateAccountPrivateKey, importAccountKeyPair } from './keyPairs'
 import { assertKeyLength, generateContentKey, generateNodeKey, importAesKey } from './keys'
 import { deriveMaster, newKdf } from './password'
 import { nodeFiles } from './testing/nodeFiles'
 import {
   buildContext,
-  deviceFromPkcs8,
+  deviceFromPrivateKey,
   MemorySink,
   patternBytes,
   type ContextArgs,
@@ -52,7 +52,7 @@ async function produce(): Promise<Interop> {
     symmetric.map(async (args) => {
       const key = randomBytes(32)
       const context = buildContext(args)
-      const plaintext = args.kind === 'account-key' ? await generateAccountPkcs8() : randomBytes(32)
+      const plaintext = args.kind === 'account-key' ? await generateAccountPrivateKey() : randomBytes(32)
       const aes = await importAesKey(assertKeyLength(key))
       const envelope = await sealEnvelope(aes, utf8(context), plaintext)
       return {
@@ -77,20 +77,20 @@ async function produce(): Promise<Interop> {
   ]
   const hpke = await Promise.all(
     asymmetric.map(async (args) => {
-      const [senderPkcs8, recipientPkcs8] = [
-        await generateAccountPkcs8(),
-        await generateAccountPkcs8(),
+      const [senderPrivate, recipientPrivate] = [
+        await generateAccountPrivateKey(),
+        await generateAccountPrivateKey(),
       ]
-      const sender = await importAccountKeyPair(senderPkcs8)
-      const recipient = await importAccountKeyPair(recipientPkcs8)
+      const sender = await importAccountKeyPair(senderPrivate)
+      const recipient = await importAccountKeyPair(recipientPrivate)
       const context = buildContext(args)
       const plaintext = randomBytes(32)
       const envelope = await sealHpke(sender, recipient.publicKey, context, plaintext)
       return {
         name: args.kind,
-        recipient_private_pkcs8: toBase64Url(recipientPkcs8),
+        recipient_private: toBase64Url(recipientPrivate),
         recipient_public: toBase64Url(recipient.publicKey),
-        sender_private_pkcs8: toBase64Url(senderPkcs8),
+        sender_private: toBase64Url(senderPrivate),
         sender_public: toBase64Url(sender.publicKey),
         context_args: args,
         context,
@@ -177,7 +177,7 @@ async function verify(data: Interop): Promise<void> {
   for (const entry of data.hpke) {
     const context = buildContext(entry.context_args)
     expect(context).toBe(entry.context)
-    const recipient = await deviceFromPkcs8(entry.recipient_private_pkcs8)
+    const recipient = await deviceFromPrivateKey(entry.recipient_private)
     expect(toBase64Url(recipient.publicKey)).toBe(entry.recipient_public)
     const opened = await openHpke(recipient, b64(entry.sender_public), context, b64(entry.envelope))
     expect(toBase64Url(opened)).toBe(entry.plaintext)

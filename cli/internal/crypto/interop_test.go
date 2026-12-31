@@ -69,7 +69,7 @@ func randomInterop(t *testing.T) *interopFile {
 		key, secret, ctx := NewKey(), NewKey(), must(symmetricContext(args))
 		plaintext := secret[:]
 		if args.Kind == "account-key" {
-			plaintext = must(account.PKCS8())
+			plaintext = must(account.Marshal())
 		}
 		f.Envelopes = append(f.Envelopes, envelopeVector{
 			Name: args.Kind, Key: key[:], ContextArgs: args, Context: ctx.String(),
@@ -82,7 +82,7 @@ func randomInterop(t *testing.T) *interopFile {
 	} {
 		secret, ctx := NewKey(), must(hpkeContext(args))
 		f.HPKE = append(f.HPKE, hpkeVector{
-			Name: args.Kind, RecipientPrivate: must(device.PKCS8()), RecipientPublic: device.Public().Bytes(),
+			Name: args.Kind, RecipientPrivate: must(device.Marshal()), RecipientPublic: device.Public().Bytes(),
 			SenderPublic: account.Public().Bytes(), ContextArgs: args, Context: ctx.String(),
 			Plaintext: secret[:], Envelope: must(SealKeyTo(device.Public(), account, ctx, secret)),
 		})
@@ -141,7 +141,7 @@ func openInterop(t *testing.T, f *interopFile) {
 		ctx, err := hpkeContext(e.ContextArgs)
 		checkError(t, err, "")
 		equal(t, e.Name, []byte(ctx.String()), []byte(e.Context))
-		recipient, err := ParsePKCS8(e.RecipientPrivate)
+		recipient, err := ParsePrivateKey(e.RecipientPrivate)
 		checkError(t, err, "")
 		equal(t, e.Name, recipient.Public().Bytes(), e.RecipientPublic)
 		key, err := OpenKeyFrom(recipient, must(ParsePublicKey(e.SenderPublic)), ctx, e.Envelope)
