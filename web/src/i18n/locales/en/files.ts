@@ -15,6 +15,7 @@ export const files = {
     one: 'Items are deleted permanently {count} day after you move them here. You can change this in Settings.',
     other: 'Items are deleted permanently {count} days after you move them here. You can change this in Settings.',
   },
+  trashKeptHint: 'Items stay here until you delete them. You can change this in Settings.',
   trashDaysLeft: { one: '{count} day left', other: '{count} days left' },
   trashDeletedSoon: 'Deleted within the hour',
   timeLeft: 'Time left',

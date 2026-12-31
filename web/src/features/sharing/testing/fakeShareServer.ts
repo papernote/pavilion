@@ -54,6 +54,8 @@ const defaults: Api.ServerSettings = {
   max_file_bytes: 0,
   backup_interval_hours: 24,
   backup_keep: 7,
+  trash_never_allowed: true,
+  trash_quota_percent: 100,
 }
 
 /** Implements the server API; the active vault decides who is signed in. */

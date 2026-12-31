@@ -141,6 +141,15 @@ export const admin = {
   publicLinksOffText:
     'All existing links stop working at once, and nobody can create new ones. Files that were already downloaded stay where they are.',
   publicLinksOff: 'Switch off',
+  keptTrash: 'Keeping trash forever',
+  keptTrashHelp: 'Lets users choose never to delete their trash automatically.',
+  keptTrashOnTitle: 'Let users keep their trash forever?',
+  keptTrashOnText: 'Users can choose never to delete their trash automatically. It still counts towards their storage.',
+  keptTrashOn: 'Allow',
+  keptTrashOffTitle: 'Stop users keeping their trash forever?',
+  keptTrashOffText:
+    'Users who chose never are set to 90 days. Their trash is deleted 90 days from now unless they restore it.',
+  keptTrashOff: 'Switch off',
   limitsAndBackups: 'Limits and backups',
   linkLifetime: 'Longest life of public links, in days',
   linkLifetimeHelp: 'Empty means no limit. A limit also applies to existing links.',
@@ -152,6 +161,9 @@ export const admin = {
   backupIntervalHelp: 'Empty switches scheduled backups off.',
   backupKeep: 'Scheduled backups to keep',
   backupKeepHelp: 'Empty keeps all of them. Backups you make by hand are never deleted.',
+  trashWeight: 'Share of trash that counts towards storage',
+  trashWeightHelp: 'From 0 to 1. For example, 0.5 counts a 2 GB file in the trash as 1 GB.',
+  trashWeightInvalid: 'Enter a number from 0 to 1, for example 0.5.',
   wholeNumberInvalid: 'Enter a whole number up to {max}, or leave it empty.',
   sizeInvalid: 'Enter a number, for example 50, or leave it empty.',
 

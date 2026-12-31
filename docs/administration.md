@@ -18,9 +18,11 @@ You can manage people and limits, but you cannot read anyone's files.
 | --- | --- | --- |
 | **Open registration** | Off | Anyone who can reach the server can make an account |
 | **Public links** | On | Users can share with a link. Turning it off pauses all links. |
+| **Keeping trash forever** | On | Users can choose never to delete their trash. Turning it off sets those users to 90 days, counted from that moment. |
 | **Longest life of public links, in days** | No limit | Ends links after this time, including existing ones |
 | **Storage limit of new users, in GB** | No limit | Space for each new account |
 | **Largest file, in GB** | No limit | Biggest file that can be uploaded |
+| **Share of trash that counts towards storage** | 1 | From 0 to 1. At 0.5, a 2 GB file in the trash uses 1 GB. Restoring is refused if the file no longer fits. |
 | **Database backup every, in hours** | 24 | How often the database is backed up. Empty turns it off. |
 | **Scheduled backups to keep** | 7 | Older scheduled backups are removed |
 

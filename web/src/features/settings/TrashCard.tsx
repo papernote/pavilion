@@ -22,7 +22,7 @@ export function TrashCard() {
   const t = useT()
   const notify = useNotify()
   const { refresh } = useSession()
-  const { trash_days: current } = useCurrentUser()
+  const { trash_days: current, trash_never_allowed: neverAllowed } = useCurrentUser()
   const { busy, error, run } = useAction()
   const [pending, setPending] = useState<Shortening | null>(null)
   const shown = useRetained(pending)
@@ -35,7 +35,8 @@ export function TrashCard() {
 
   const choose = (days: number) =>
     void run(async () => {
-      const items = days < current ? await countExpired(days) : 0
+      const shorter = days !== 0 && (current === 0 || days < current)
+      const items = shorter ? await countExpired(days) : 0
       if (items > 0) setPending({ days, items })
       else await save({ days, items })
     })
@@ -60,7 +61,10 @@ export function TrashCard() {
           <CompactSelect
             label={t('settings.trashDays')}
             value={String(current)}
-            options={TRASH_DAYS.map((count) => ({ value: String(count), label: t('settings.trashAfterDays', { count }) }))}
+            options={[...TRASH_DAYS, ...(neverAllowed || current === 0 ? [0] : [])].map((count) => ({
+              value: String(count),
+              label: count === 0 ? t('settings.trashNever') : t('settings.trashAfterDays', { count }),
+            }))}
             disabled={busy}
             error={error !== null}
             onChange={(days) => choose(Number(days))}

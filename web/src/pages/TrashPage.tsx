@@ -24,7 +24,7 @@ export function Component() {
       header={({ startEmptyTrash }) => (
         <PageHeader
           title={t('common.trash')}
-          description={t('files.trashHint', { count })}
+          description={count === 0 ? t('files.trashKeptHint') : t('files.trashHint', { count })}
           actions={
             state && state.items.length > 0 ? (
               <Button variant="outlined" color="error" onClick={startEmptyTrash}>

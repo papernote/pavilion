@@ -346,7 +346,7 @@ export class FakeServer {
       const isClosed = this.status.initialized && !this.status.registration_open
       if (isClosed && !this.invites.delete(request.invite ?? '')) throw new Failure(403, 'forbidden')
       const role = this.users.size === 0 ? 'admin' : 'user'
-      const user = { id: request.user_id, username: request.username, role, quota_bytes: 0, used_bytes: 0, trash_days: 30, deletion: null } as const
+      const user = { id: request.user_id, username: request.username, role, quota_bytes: 0, used_bytes: 0, trash_days: 30, trash_never_allowed: true, deletion: null } as const
       this.users.set(user.id, { user, register: { ...request }, version: 1, hasTotp: false })
       this.status = { ...this.status, initialized: true }
       this.addDevice(user.id, request.device)

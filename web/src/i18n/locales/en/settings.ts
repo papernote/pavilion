@@ -16,6 +16,7 @@ export const settings = {
   trashDays: 'Delete items permanently',
   trashDaysHelp: 'Items in the trash use storage until then.',
   trashAfterDays: { one: 'After {count} day', other: 'After {count} days' },
+  trashNever: 'Never',
   trashSaved: 'Trash setting saved.',
   trashShorterTitle: { one: 'Delete {count} item permanently?', other: 'Delete {count} items permanently?' },
   trashShorterText: {

@@ -526,3 +526,22 @@ func TestEventsPaging(t *testing.T) {
 		t.Errorf("%s %s %s", a, b, c)
 	}
 }
+
+func TestRefusingKeptTrashRestartsIt(t *testing.T) {
+	db := openForTest(t)
+	admin := addUser(t, db, "a", "admin")
+	addUser(t, db, "u", "user")
+	exec(t, db, `UPDATE users SET trash_days = 0 WHERE id = 'u'`)
+	exec(t, db, `INSERT INTO nodes (id, user_id, kind, key_envelope, meta_envelope, created_at, updated_at, trashed_at)
+		VALUES ('kept', 'u', 'folder', x'', x'', 0, 0, 5), ('other', 'a', 'folder', x'', x'', 0, 0, 5)`)
+	no := false
+	if _, err := NewSettingsStore(db).Patch(t.Context(), SettingsPatch{TrashNeverAllowed: &no}, admin, ""); err != nil {
+		t.Fatal(err)
+	}
+	if days := scalar[int](t, db, `SELECT trash_days FROM users WHERE id = 'u'`); days != 90 {
+		t.Errorf("trash days = %d", days)
+	}
+	if scalar[int64](t, db, `SELECT trashed_at FROM nodes WHERE id = 'kept'`) <= 5 || scalar[int64](t, db, `SELECT trashed_at FROM nodes WHERE id = 'other'`) != 5 {
+		t.Error("the wrong trash was restarted")
+	}
+}

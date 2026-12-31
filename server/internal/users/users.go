@@ -36,6 +36,8 @@ type User struct {
 	QuotaBytes int64  `json:"quota_bytes"`
 	UsedBytes  int64  `json:"used_bytes"`
 	TrashDays  int64  `json:"trash_days"`
+	// TrashNeverAllowed tells whether TrashDays may be 0.
+	TrashNeverAllowed bool `json:"trash_never_allowed"`
 	// Deletion is set while the account waits for its deletion.
 	Deletion *Deletion `json:"deletion"`
 }
@@ -58,11 +60,17 @@ func FindDeletion(ctx context.Context, q Querier, userID string) (*Deletion, err
 
 func Get(ctx context.Context, q Querier, id string) (User, error) {
 	u := User{ID: id}
-	err := q.QueryRowContext(ctx, `SELECT username, role, quota_bytes, used_bytes, trash_days FROM users WHERE id = ?`, id).
-		Scan(&u.Username, &u.Role, &u.QuotaBytes, &u.UsedBytes, &u.TrashDays)
+	err := q.QueryRowContext(ctx, `SELECT username, role, quota_bytes, used_bytes, trash_days,
+		coalesce((SELECT json_extract(value, '$.trash_never_allowed') FROM settings WHERE key = 'settings'), 1)
+		FROM users WHERE id = ?`, id).Scan(&u.Username, &u.Role, &u.QuotaBytes, &u.UsedBytes, &u.TrashDays, &u.TrashNeverAllowed)
 	if err != nil {
 		return u, notFound(err)
 	}
+	discount, err := TrashDiscount(ctx, q, id)
+	if err != nil {
+		return u, err
+	}
+	u.UsedBytes -= discount
 	u.Deletion, err = FindDeletion(ctx, q, id)
 	return u, err
 }

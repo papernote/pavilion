@@ -11,10 +11,16 @@ import { useAction } from '@/hooks/useAction'
 import { type PlainMessageKey, type Translate, useT } from '@/i18n'
 import type { ServerSettings } from '@/services/api/types'
 import { SettingSwitch } from './SettingSwitch'
-import { parseGigabytes, parseWhole, toGigabytes } from './sizes'
+import { parseGigabytes, parseShare, parseWhole, toGigabytes } from './sizes'
 import { useServerSettings } from './useServerSettings'
 
-type NumberKey = 'max_link_ttl_days' | 'default_quota_bytes' | 'max_file_bytes' | 'backup_interval_hours' | 'backup_keep'
+type NumberKey =
+  | 'max_link_ttl_days'
+  | 'default_quota_bytes'
+  | 'max_file_bytes'
+  | 'backup_interval_hours'
+  | 'backup_keep'
+  | 'trash_quota_percent'
 
 interface NumberField {
   key: NumberKey
@@ -37,10 +43,17 @@ const gigabytes = {
   problem: (t: Translate) => t('admin.sizeInvalid'),
 }
 
+const share = {
+  format: (percent: number) => String(percent / 100),
+  parse: parseShare,
+  problem: (t: Translate) => t('admin.trashWeightInvalid'),
+}
+
 const FIELDS: NumberField[] = [
   { key: 'max_link_ttl_days', label: 'admin.linkLifetime', help: 'admin.linkLifetimeHelp', ...whole(3650) },
   { key: 'default_quota_bytes', label: 'admin.defaultQuota', help: 'admin.defaultQuotaHelp', ...gigabytes },
   { key: 'max_file_bytes', label: 'admin.maxFileSize', help: 'admin.maxFileSizeHelp', ...gigabytes },
+  { key: 'trash_quota_percent', label: 'admin.trashWeight', help: 'admin.trashWeightHelp', ...share },
   { key: 'backup_interval_hours', label: 'admin.backupInterval', help: 'admin.backupIntervalHelp', ...whole(8760) },
   { key: 'backup_keep', label: 'admin.backupKeep', help: 'admin.backupKeepHelp', ...whole(1000) },
 ]
@@ -150,6 +163,22 @@ export function SettingsSection() {
             label: t('admin.publicLinksOff'),
           }}
           onChange={(public_links_enabled) => update({ public_links_enabled })}
+        />
+        <SettingSwitch
+          label={t('admin.keptTrash')}
+          description={t('admin.keptTrashHelp')}
+          checked={settings.trash_never_allowed}
+          confirmOn={{
+            title: t('admin.keptTrashOnTitle'),
+            text: t('admin.keptTrashOnText'),
+            label: t('admin.keptTrashOn'),
+          }}
+          confirmOff={{
+            title: t('admin.keptTrashOffTitle'),
+            text: t('admin.keptTrashOffText'),
+            label: t('admin.keptTrashOff'),
+          }}
+          onChange={(trash_never_allowed) => update({ trash_never_allowed })}
         />
       </SectionCard>
       <SectionCard title={t('admin.limitsAndBackups')}>

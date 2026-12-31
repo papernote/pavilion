@@ -197,6 +197,18 @@ describe('settings', () => {
     await waitFor(() => expect(server.sent('PATCH', '/admin/settings')[0]?.body).toEqual({ max_link_ttl_days: 30 }))
   })
 
+  it('sends the trash share as a percentage', async () => {
+    open('settings')
+    const field = await screen.findByRole('textbox', { name: 'Share of trash that counts towards storage' }, find)
+    await userEvent.clear(field)
+    await userEvent.type(field, '1.5')
+    expect(field).toBeInvalid()
+    await userEvent.clear(field)
+    await userEvent.type(field, '0.85')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(server.sent('PATCH', '/admin/settings')[0]?.body).toEqual({ trash_quota_percent: 85 }))
+  })
+
   it('enables the external API and shows its usage', async () => {
     open('api')
     await userEvent.click(await screen.findByRole('switch', { name: 'External API' }, find))

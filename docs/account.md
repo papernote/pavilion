@@ -61,6 +61,10 @@ If the vault key was replaced on another device, this browser asks for your pass
 
 The **Activity** tab lists sign ins and security changes. If you see something you did not do, change your password, remove unknown devices, then replace the **Vault key**.
 
+## Your account is scheduled for deletion
+
+An [administrator](administration.md) can schedule your account for deletion. Every page then shows a notice with the date. Before that date, download what you want to keep, or ask an administrator to cancel the deletion.
+
 ## Theme and animations
 
-The **Profile** tab lets you pick a dark or light theme and turn animations off.
+The **Profile** tab lets you pick a dark, light or system theme and turn animations off.

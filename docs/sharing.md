@@ -17,7 +17,7 @@ The code check makes sure that you share with the right person. They can view an
 ## Create a public link
 
 1. Choose **Share**, then the **Public link** tab.
-2. Choose when the link ends. The default is 7 days.
+2. Choose when the link ends: after 1 to 365 days, on a date, or never. The default is 7 days. Your administrator can set a maximum.
 3. If you want, turn on **Protect with a password** and enter one with at least 8 characters. The dice button makes a random one.
 4. Choose **Create link** and copy it, together with the password if you set one.
 

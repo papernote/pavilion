@@ -14,6 +14,7 @@ import (
 	"pavilion/server/internal/identity"
 	"pavilion/server/internal/sharing"
 	"pavilion/server/internal/storage"
+	"pavilion/server/internal/users"
 )
 
 type Service struct {
@@ -124,23 +125,30 @@ func (s *Service) Trash(ctx context.Context, p identity.Principal, id string) (f
 
 // Restore returns a node to its folder, or to the root when that folder is not available.
 func (s *Service) Restore(ctx context.Context, p identity.Principal, id string) (files.Node, error) {
-	return s.change(ctx, p, id, func(tx *sql.Tx, n *files.Node) error {
+	var discount int64
+	restore := func(tx *sql.Tx, n *files.Node) (err error) {
 		if n.TrashedAt == nil {
 			return errUnchanged
 		}
+		if discount, err = users.TrashDiscount(ctx, tx, p.UserID); err != nil {
+			return err
+		}
 		n.TrashedAt = nil
-		err := files.CheckParent(ctx, tx, p.UserID, n.ParentID, id)
+		err = files.CheckParent(ctx, tx, p.UserID, n.ParentID, id)
 		if files.Is(err, files.Conflict) || files.Is(err, files.NotFound) {
 			n.ParentID = nil
 			return nil
 		}
 		return err
+	}
+	return s.change(ctx, p, id, restore, func(tx *sql.Tx) error {
+		return files.CheckRestore(ctx, tx, p.UserID, discount)
 	})
 }
 
 var errUnchanged = errors.New("node is already in the requested state")
 
-func (s *Service) change(ctx context.Context, p identity.Principal, id string, edit func(*sql.Tx, *files.Node) error) (files.Node, error) {
+func (s *Service) change(ctx context.Context, p identity.Principal, id string, edit func(*sql.Tx, *files.Node) error, checks ...func(*sql.Tx) error) (files.Node, error) {
 	var out files.Node
 	userID := p.UserID
 	err := files.Write(ctx, s.db, p, func(tx *sql.Tx) error {
@@ -166,6 +174,11 @@ func (s *Service) change(ctx context.Context, p identity.Principal, id string, e
 		}
 		if err := leave(n.TrashedAt != nil); err != nil {
 			return err
+		}
+		for _, check := range checks {
+			if err := check(tx); err != nil {
+				return err
+			}
 		}
 		out, err = files.Load(ctx, tx, userID, id)
 		return err

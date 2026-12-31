@@ -26,7 +26,7 @@ export function setViewport(size: 'desktop' | 'mobile', systemDark = false) {
 }
 
 export function testUser(overrides: Partial<SessionUser> = {}): SessionUser {
-  return { id: 'a'.repeat(32), username: 'ada', role: 'user', quota_bytes: 0, used_bytes: 0, trash_days: 30, deletion: null, ...overrides }
+  return { id: 'a'.repeat(32), username: 'ada', role: 'user', quota_bytes: 0, used_bytes: 0, trash_days: 30, trash_never_allowed: true, deletion: null, ...overrides }
 }
 
 const vaultKey = generateVaultKey()

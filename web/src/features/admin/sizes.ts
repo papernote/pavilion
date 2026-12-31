@@ -20,3 +20,9 @@ export function parseWhole(text: string, max: number): number | null {
   if (value === '') return 0
   return /^\d+$/.test(value) && Number(value) <= max ? Number(value) : null
 }
+
+/** A factor from 0 to 1 with at most two decimals, which the API writes as a percentage. */
+export function parseShare(text: string): number | null {
+  const value = text.trim().replace(',', '.')
+  return /^(?:0(?:\.\d{1,2})?|1(?:\.0{1,2})?)$/.test(value) ? Math.round(Number(value) * 100) : null
+}

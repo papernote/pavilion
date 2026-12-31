@@ -150,7 +150,7 @@ Format Go code with `gofmt -w server cli`.
 
 ## Change the database
 
-Add a file to `server/migrations` with the next number, such as `0006_short_name.sql`. Numbers must have no gaps.
+Until the first release, edit `server/migrations/0001_init.sql` and start with a new database. After that, add a file with the next number, such as `0002_short_name.sql`. Numbers must have no gaps.
 
 The server applies new migrations when it starts, and backs up an existing database first. Never edit a migration that was released, because servers that already ran it will not run it again.
 

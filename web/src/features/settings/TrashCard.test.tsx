@@ -44,6 +44,14 @@ describe('trash setting', () => {
     expect(sent()).toEqual([{ days: 1, items: 3 }, { days: 1, items: 4 }])
   })
 
+  it('keeps the trash forever without asking', async () => {
+    server.expiredItems = 3
+    renderApp('/settings')
+    await choose('Never')
+    await waitFor(() => expect(sent()).toEqual([{ days: 0, items: 0 }]))
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+  })
+
   it('changes nothing when the user cancels', async () => {
     server.expiredItems = 3
     renderApp('/settings')

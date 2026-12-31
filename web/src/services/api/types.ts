@@ -26,7 +26,9 @@ export interface ScheduledDeletion {
 }
 
 export interface SessionUser extends User {
+  /** 0 keeps the trash forever. */
   trash_days: number
+  trash_never_allowed: boolean
   deletion: ScheduledDeletion | null
 }
 
@@ -527,6 +529,8 @@ export interface ServerSettings {
   max_file_bytes: number
   backup_interval_hours: number
   backup_keep: number
+  trash_never_allowed: boolean
+  trash_quota_percent: number
 }
 
 export interface UsageDay {

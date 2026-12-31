@@ -43,7 +43,17 @@ func Accounts(ctx context.Context, db *database.DB, id string) ([]Account, error
 		}
 		out = append(out, a)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	for i := range out {
+		discount, err := users.TrashDiscount(ctx, db.Read(), out[i].ID)
+		if err != nil {
+			return nil, err
+		}
+		out[i].UsedBytes -= discount
+	}
+	return out, nil
 }
 
 type Counts struct {

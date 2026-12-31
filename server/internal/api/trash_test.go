@@ -8,6 +8,7 @@ import (
 	"pavilion/server/internal/files"
 	"pavilion/server/internal/folders"
 	"pavilion/server/internal/instance"
+	"pavilion/server/internal/users"
 )
 
 const testDay = 24 * time.Hour
@@ -62,7 +63,7 @@ func TestTrashDays(t *testing.T) {
 			t.Errorf("%s days = %v items, want %v", tc.days, got, tc.want)
 		}
 	}
-	for _, days := range []string{"", "2", "0", "-1", "x"} {
+	for _, days := range []string{"", "2", "-1", "x"} {
 		c.want(400, u, "GET", "/trash/cleanup?days="+days, nil)
 	}
 	c.want(400, u, "POST", "/trash/cleanup", obj{"days": 365, "items": 0})
@@ -139,5 +140,58 @@ func TestTrashExpires(t *testing.T) {
 	if n := c.count(`SELECT count(*) FROM events WHERE type = 'trash_expired'`); n != 2 {
 		t.Errorf("%d events", n)
 	}
+	c.wantConsistent()
+}
+
+func TestTrashKeptForever(t *testing.T) {
+	c := newCloud(t)
+	u := c.user("anna")
+	f := c.file(u, nil)
+	c.trashedFor(u, f.node, 400*testDay)
+	c.want(204, u, "POST", "/trash/cleanup", obj{"days": 0, "items": 0})
+	if err := c.folders().ExpireTrash(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	c.wantIDs(u, "view=trash", f.node)
+	c.want(409, u, "POST", "/trash/cleanup", obj{"days": 90, "items": 0})
+	c.want(204, u, "POST", "/trash/cleanup", obj{"days": 90, "items": 1})
+
+	c.exec(`INSERT INTO settings (key, value) VALUES ('settings', '{"trash_never_allowed":false}')`)
+	c.want(400, u, "POST", "/trash/cleanup", obj{"days": 0, "items": 0})
+}
+
+func TestTrashCountsPartlyTowardsQuota(t *testing.T) {
+	c := newCloud(t)
+	u := c.user("anna")
+	f, copied := c.file(u, c.folder(u, nil)), c.file(u, nil)
+	c.want(200, u, "POST", "/nodes/"+copied.node+"/copy", copyBody(copied, nil))
+	charged := func() int64 {
+		t.Helper()
+		user, err := users.Get(t.Context(), c.db.Read(), u.id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return user.UsedBytes
+	}
+	full := c.used(u)
+	c.trashedFor(u, f.node, 0)
+	c.trashedFor(u, copied.node, 0)
+	if charged() != full {
+		t.Fatalf("by default the trash counts in full: %d of %d", charged(), full)
+	}
+	c.exec(`INSERT INTO settings (key, value) VALUES ('settings', '{"trash_quota_percent":0}')`)
+	free := full - charged()
+	// The shared content still counts, because one copy of it is live.
+	if free <= 4096 || free >= 2*4096 {
+		t.Fatalf("%d bytes are free", free)
+	}
+
+	c.exec(`UPDATE users SET quota_bytes = ?`, charged()+1500)
+	c.folder(u, nil)
+	if r := c.call(u, "POST", "/nodes/"+f.node+"/restore", nil); r.code() != "quota_exceeded" {
+		t.Fatalf("restore = %d %s", r.status, r.body)
+	}
+	c.exec(`UPDATE users SET quota_bytes = 0`)
+	c.want(200, u, "POST", "/nodes/"+f.node+"/restore", nil)
 	c.wantConsistent()
 }

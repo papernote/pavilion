@@ -5,7 +5,8 @@
 | Kind | Contains | Made by |
 | --- | --- | --- |
 | Full backup | Files, database and certificate | You, with the commands below |
-| Database backup | Accounts, names, shares and settings | Pavilion, every 24 hours |
+| Database backup | Accounts, names, shares and settings | Pavilion, every 24 hours by default |
+| Pre-update backup | The same as a database backup | Pavilion, before an update changes the database. It is never removed automatically. |
 
 Run all commands in your `pavilion` folder.
 
