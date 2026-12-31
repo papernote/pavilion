@@ -19,11 +19,14 @@ import {
   assertKeyLength,
   deriveAccountWrapKey,
   deriveAuthKey,
+  deriveLinkPasswordProof,
+  deriveLinkPasswordWrapKey,
   deriveLinkWrapKey,
   deriveNodeWrapKey,
   derivePasswordWrapKey,
   deriveRecoveryAuth,
   deriveRecoveryWrapKey,
+  deriveShareOwnerWrapKey,
   importAesKey,
 } from './keys'
 import { decodeMetadata, encodeMetadata } from './metadata'
@@ -31,7 +34,7 @@ import { deriveMaster } from './password'
 import { formatRecoveryKey, parseRecoveryKey } from './recoveryKey'
 import {
   buildContext,
-  deviceFromPkcs8,
+  deviceFromPrivateKey,
   MemorySink,
   patternBytes,
   type ContentVector,
@@ -108,6 +111,7 @@ describe('derived keys', () => {
   const secrets = new Map([
     ['auth', deriveAuthKey],
     ['recovery_auth', deriveRecoveryAuth],
+    ['link_password_proof', deriveLinkPasswordProof],
   ])
   const wrapKeys = new Map<string, (input: Bytes) => Promise<CryptoKey>>([
     ['password_wrap', derivePasswordWrapKey],
@@ -115,6 +119,8 @@ describe('derived keys', () => {
     ['node_wrap', (input) => deriveNodeWrapKey(assertKeyLength(input))],
     ['account_wrap', (input) => deriveAccountWrapKey(assertKeyLength(input))],
     ['link_wrap', (input) => deriveLinkWrapKey(assertKeyLength(input))],
+    ['link_password_wrap', deriveLinkPasswordWrapKey],
+    ['share_owner_wrap', (input) => deriveShareOwnerWrapKey(assertKeyLength(input))],
   ])
 
   it('covers every key', () => {
@@ -140,11 +146,11 @@ describe('derived keys', () => {
 })
 
 describe('private keys', () => {
-  it.each(vectors.private_keys)('$name', async ({ pkcs8, valid, public_key }) => {
+  it.each(vectors.private_keys)('$name', async ({ private_key, valid, public_key }) => {
     if (valid) {
-      expect(toBase64Url((await importAccountKeyPair(b64(pkcs8))).publicKey)).toBe(public_key)
+      expect(toBase64Url((await importAccountKeyPair(b64(private_key))).publicKey)).toBe(public_key)
     } else {
-      await expectRejection(() => importAccountKeyPair(b64(pkcs8)), 'malformed')
+      await expectRejection(() => importAccountKeyPair(b64(private_key)), 'malformed')
     }
   })
 })
@@ -171,7 +177,7 @@ describe('HPKE envelopes', () => {
   it.each(vectors.hpke)('$name', async (entry) => {
     const context = buildContext(entry.context_args)
     expect(context).toBe(entry.context)
-    const recipient = await deviceFromPkcs8(entry.recipient_private_pkcs8)
+    const recipient = await deviceFromPrivateKey(entry.recipient_private)
     expect(toBase64Url(recipient.publicKey)).toBe(entry.recipient_public)
     const open = (envelope: Bytes) =>
       openHpke(recipient, b64(entry.sender_public), context, envelope)
@@ -179,12 +185,12 @@ describe('HPKE envelopes', () => {
       await expectRejection(() => open(b64(entry.envelope)), entry.error)
       return
     }
-    const { plaintext, sender_private_pkcs8 } = entry
-    if (plaintext === undefined || sender_private_pkcs8 === undefined) {
+    const { plaintext, sender_private } = entry
+    if (plaintext === undefined || sender_private === undefined) {
       throw new Error('Incomplete vector')
     }
     expect(toBase64Url(await open(b64(entry.envelope)))).toBe(plaintext)
-    const sender = await importAccountKeyPair(b64(sender_private_pkcs8))
+    const sender = await importAccountKeyPair(b64(sender_private))
     expect(toBase64Url(sender.publicKey)).toBe(entry.sender_public)
     const sealed = await sealHpke(sender, recipient.publicKey, context, b64(plaintext))
     expect(toBase64Url(await open(sealed))).toBe(plaintext)

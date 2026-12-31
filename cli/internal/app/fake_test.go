@@ -59,7 +59,7 @@ func (o *owner) sealFor(device api.Device) []byte {
 }
 
 func (o *owner) accountEnvelope() []byte {
-	return must(crypto.Seal(crypto.AccountWrapKey(o.vault), crypto.AccountKeyContext(o.userID), must(o.account.PKCS8())))
+	return must(crypto.Seal(crypto.AccountWrapKey(o.vault), crypto.AccountKeyContext(o.userID), must(o.account.Marshal())))
 }
 
 func (o *owner) nodeKey(n api.Node) crypto.Key {

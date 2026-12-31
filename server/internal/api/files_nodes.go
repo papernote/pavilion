@@ -130,10 +130,13 @@ func (l *jsonList) add(v any) error {
 	return err
 }
 
-func (l *jsonList) end() error {
-	after := "]}"
+func (l *jsonList) end() error { return l.endWith("") }
+
+// endWith adds more encoded members after the list.
+func (l *jsonList) endWith(members string) error {
+	after := "]" + members + "}"
 	if !l.any {
-		after = `{"` + l.name + `":[]}`
+		after = `{"` + l.name + `":[` + after
 	}
 	_, err := io.WriteString(l.out, after)
 	return err
@@ -331,6 +334,30 @@ func (h nodeHandlers) emptyTrash(w http.ResponseWriter, r *http.Request) error {
 		return BadRequest("before is required")
 	}
 	return noContent(w, h.folders.EmptyTrash(r.Context(), actor(r), *in.Before))
+}
+
+func (h nodeHandlers) countExpired(w http.ResponseWriter, r *http.Request) error {
+	days, err := strconv.ParseInt(r.URL.Query().Get("days"), 10, 64)
+	if err != nil {
+		return BadRequest("days must be a number")
+	}
+	items, err := h.folders.CountExpired(r.Context(), caller(r).UserID, days)
+	if err != nil {
+		return err
+	}
+	return WriteJSON(w, http.StatusOK, map[string]int64{"items": items})
+}
+
+func (h nodeHandlers) setTrashDays(w http.ResponseWriter, r *http.Request) error {
+	var in struct {
+		Days int64 `json:"days"`
+		// Items is how many deletions the user has agreed to.
+		Items int64 `json:"items"`
+	}
+	if err := DecodeJSON(w, r, &in, DefaultBodyLimit); err != nil {
+		return err
+	}
+	return noContent(w, h.folders.SetTrashDays(r.Context(), actor(r), in.Days, in.Items))
 }
 
 func (h nodeHandlers) chunk(w http.ResponseWriter, r *http.Request) error {

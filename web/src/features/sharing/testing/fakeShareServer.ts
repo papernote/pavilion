@@ -54,6 +54,8 @@ const defaults: Api.ServerSettings = {
   max_file_bytes: 0,
   backup_interval_hours: 24,
   backup_keep: 7,
+  trash_never_allowed: true,
+  trash_quota_percent: 100,
 }
 
 /** Implements the server API; the active vault decides who is signed in. */
@@ -67,6 +69,9 @@ export class FakeShareServer {
   invites: Api.Invite[] = []
   backups: Api.Backup[] = []
   users: Api.AdminUser[] = []
+  /** What unlocked links have to send; a new value ends the access of all visitors. */
+  linkAccess = 'first-access'
+  maxShareItems = 2000
   /** Changes an answer, as a hostile server could. */
   tamper: ((path: string, answer: unknown) => unknown) | null = null
   private readonly accounts: Account[]
@@ -130,11 +135,21 @@ export class FakeShareServer {
   }
 
   private toShare({ request, createdAt }: StoredShare): Api.Share {
-    const { id, type, items, recipient_id, expires_at } = request
+    const { id, type, items, recipient_id, expires_at, password } = request
     const ids = new Set(items.map(({ node_id }) => node_id))
     const roots = Array.from(ids).filter((node) => !ids.has(this.files.nodes.get(node)?.parent_id ?? ''))
     const recipient = recipient_id === undefined ? null : { id: recipient_id, username: this.account(recipient_id).username }
-    return { id, node_ids: roots, item_count: ids.size, type, recipient, created_at: createdAt, expires_at: expires_at ?? null }
+    return {
+      id,
+      node_ids: roots,
+      item_count: ids.size,
+      type,
+      recipient,
+      created_at: createdAt,
+      expires_at: expires_at ?? null,
+      ...(password && { has_password: true }),
+      ...(request.owner_envelope && { updates: true }),
+    }
   }
 
   private isTrashed(node: Api.Node): boolean {
@@ -180,6 +195,16 @@ export class FakeShareServer {
       const share = this.shares.get(shareId)
       const gone = new Refusal(410, 'gone')
       const usable = this.settings.public_links_enabled && share?.request.type === 'link' ? share : undefined
+      const password = usable?.request.password
+      if (kind === 'unlock') {
+        if (!password) throw gone
+        if ((body as { proof: string }).proof !== password.proof) throw new Refusal(403, 'forbidden')
+        return { access: this.linkAccess }
+      }
+      if (password && new Headers(JSON.parse(this.requests.at(-1)?.headers ?? '[]') as [string, string][]).get('X-Link-Access') !== this.linkAccess) {
+        if (kind === 'nodes') throw new Refusal(401, 'unauthorized')
+        return { id: shareId, kdf: password.kdf } satisfies Api.LockedShare
+      }
       if (kind === 'nodes') return this.chunk(usable, sharedId, Number(chunkIndex), query.get('content'), gone)
       const received = usable && this.received(usable)
       if (!received) throw gone
@@ -189,6 +214,7 @@ export class FakeShareServer {
     if (area === 'status') return { initialized: true, registration_open: false, version: 'test' }
     const userId = this.userId()
     if (area === 'nodes' && query.has('parent')) return { nodes: this.files.children(query.get('parent') === 'root' ? null : query.get('parent')) }
+    if (area === 'nodes' && this.files.nodes.has(id)) return this.files.nodes.get(id)
     if (area === 'nodes') return { nodes: Array.from(this.files.nodes.values()).filter((node) => node.trashed_at === null) }
     if (area === 'users') {
       const account = this.accounts.find(({ username }) => username === query.get('username'))
@@ -197,11 +223,52 @@ export class FakeShareServer {
     }
     if (area === 'shares') {
       if (action === 'nodes') return this.chunk(this.shares.get(id), nodeId, Number(index), query.get('content'), new Refusal(404, 'not_found'))
+      if (id === 'incomplete') return { shares: this.incomplete(userId) } satisfies Api.IncompleteSharesResponse
+      if (action === 'items' || action === 'updates') {
+        const share = this.shares.get(id)
+        if (share?.ownerId !== userId || !share.request.owner_envelope) throw new Refusal(404, 'not_found')
+        if (action === 'items') return { added: this.addItems(share, (body as { items: Api.SharedKey[] }).items) }
+        delete share.request.owner_envelope
+        return undefined
+      }
       return this.routeShares(method, id, userId, body)
     }
     if (area === 'tokens') return this.routeTokens(method, id, body)
-    if (area === 'admin') return this.routeAdmin(method, id, action ?? '', query, body)
+    if (area === 'admin') return this.routeAdmin(method, id, action ?? '', nodeId, query, body)
     return {}
+  }
+
+  private incomplete(userId: string): Api.IncompleteShare[] {
+    return Array.from(this.shares.values()).flatMap(({ ownerId, request }) => {
+      if (ownerId !== userId || !request.owner_envelope) return []
+      const { id, type, items, owner_envelope } = request
+      const ids = new Set(items.map(({ node_id }) => node_id))
+      const depthOf = (node: Api.Node): number => {
+        const parent = this.files.nodes.get(node.parent_id ?? '')
+        return !parent ? NaN : ids.has(parent.id) ? 1 : depthOf(parent) + 1
+      }
+      const missing = Array.from(this.files.nodes.values())
+        .filter((node) => !ids.has(node.id) && !this.isTrashed(node) && !Number.isNaN(depthOf(node)))
+        .sort((a, b) => depthOf(a) - depthOf(b))
+      const fitting = missing.slice(0, Math.max(0, this.maxShareItems - items.length))
+      return {
+        id,
+        type,
+        recipient: request.recipient_id === undefined ? null : { id: request.recipient_id, username: this.account(request.recipient_id).username },
+        owner_envelope,
+        missing: missing.length,
+        items: fitting.map(({ id: node_id, key_envelope }) => ({ node_id, key_envelope })),
+      }
+    })
+  }
+
+  private addItems({ request }: StoredShare, items: Api.SharedKey[]): number {
+    const before = request.items.length
+    for (const item of items) {
+      const parent = this.files.nodes.get(item.node_id)?.parent_id
+      if (request.items.length < this.maxShareItems && request.items.some(({ node_id }) => node_id === parent)) request.items.push(item)
+    }
+    return request.items.length - before
   }
 
   private routeShares(method: string, id: string, userId: string, body: unknown): unknown {
@@ -264,7 +331,7 @@ export class FakeShareServer {
     return { token, secret: `pvl_${token.id}_secret_part` } satisfies Api.CreatedToken
   }
 
-  private routeAdmin(method: string, area: string, id: string, query: URLSearchParams, body: unknown): unknown {
+  private routeAdmin(method: string, area: string, id: string, detail: string, query: URLSearchParams, body: unknown): unknown {
     switch (`${method} ${area}`) {
       case 'GET status':
         return {
@@ -275,11 +342,23 @@ export class FakeShareServer {
           users: this.users.length,
           nodes: 12,
           stored_bytes: 2048,
+          scheduled_deletions: this.users.filter(({ deletion }) => deletion).length,
           disk_free_bytes: 50,
           disk_total_bytes: 100,
           tls_not_after: null,
         } satisfies Api.AdminStatus
+      case 'POST users': {
+        const { username } = body as Api.ScheduleDeletionRequest
+        const now = Date.now()
+        const deletion = { scheduled_by: 'ada', scheduled_at: now, due_at: now + 14 * 86_400_000 }
+        this.users = this.users.map((user) => (user.id === id && user.username === username ? { ...user, deletion } : user))
+        return undefined
+      }
+      case 'DELETE users':
+        this.users = this.users.map((user) => (user.id === id ? { ...user, deletion: null } : user))
+        return undefined
       case 'GET users':
+        if (detail === 'deletion') return { files: 12, folders: 3, vaults: 1, used_bytes: 1024 } satisfies Api.AccountLoss
         return id
           ? { days: [{ day: new Date().toISOString().slice(0, 10), requests: 7, denied: 3 }] satisfies Api.UsageDay[] }
           : { users: this.users }

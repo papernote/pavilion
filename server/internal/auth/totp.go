@@ -88,7 +88,7 @@ func (s *Service) EnableTOTP(ctx context.Context, p identity.Principal, authKey,
 	if !ok {
 		return ErrTOTPInvalid
 	}
-	return s.proven(ctx, p, proof, func(tx *sql.Tx) error {
+	return s.Proven(ctx, p, proof, func(tx *sql.Tx) error {
 		if err := updateOne(ctx, tx, ErrTOTPEnabled, `UPDATE users SET totp_secret = ?, totp_last_step = ? WHERE id = ? AND totp_secret IS NULL`,
 			secret, step, p.UserID); err != nil {
 			return err
@@ -102,7 +102,7 @@ func (s *Service) DisableTOTP(ctx context.Context, p identity.Principal, authKey
 	if err != nil {
 		return err
 	}
-	return s.proven(ctx, p, proof, func(tx *sql.Tx) error {
+	return s.Proven(ctx, p, proof, func(tx *sql.Tx) error {
 		if err := updateOne(ctx, tx, ErrTOTPDisabled, `UPDATE users SET totp_secret = NULL WHERE id = ? AND totp_secret IS NOT NULL`, p.UserID); err != nil {
 			return err
 		}

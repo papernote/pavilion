@@ -14,7 +14,10 @@ import (
 	"pavilion/cli/internal/crypto"
 )
 
-const credentialsFile = "credentials.json"
+const (
+	credentialsFile    = "credentials.json"
+	credentialsVersion = 2
+)
 
 var (
 	ErrNotLoggedIn = errors.New("not logged in; run pavilion login")
@@ -133,14 +136,14 @@ func (d *Dir) LoadCredentials() (*Credentials, error) {
 		// The decoder error could quote part of a secret.
 		return nil, fmt.Errorf("%s is damaged; run pavilion logout and log in again", d.Path(credentialsFile))
 	}
-	if c.Version != 1 {
+	if c.Version != credentialsVersion {
 		return nil, fmt.Errorf("%s was written by a different version of pavilion", d.Path(credentialsFile))
 	}
 	return &c, nil
 }
 
 func (d *Dir) SaveCredentials(c *Credentials) error {
-	c.Version = 1
+	c.Version = credentialsVersion
 	data, err := json.MarshalIndent(c, "", "  ")
 	if err != nil {
 		return err

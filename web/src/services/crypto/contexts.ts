@@ -42,6 +42,10 @@ export const contexts = {
   localChunk: (contentId: string, index: number) => build('local-chunk', assertId(contentId), String(index)),
   /** For the key of a share, sealed under the secret of its link. */
   link: (shareId: string) => build('link', assertId(shareId)),
+  /** For the key of a share whose link also needs a password. */
+  linkPassword: (shareId: string) => build('link-password', assertId(shareId)),
+  /** For the copy of a share key that lets its owner add items later. */
+  shareOwner: (userId: string, shareId: string) => build('share-owner', assertId(userId), assertId(shareId)),
   /** For a node key, sealed under the key of a share. */
   shareItem: (shareId: string, nodeId: string) => build('share-item', assertId(shareId), assertId(nodeId)),
   device: (userId: string, deviceId: string, vaultVersion: number) =>

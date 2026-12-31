@@ -9,7 +9,7 @@ import (
 const (
 	envelopeVersion  = 0x01
 	algorithmAESGCM  = 0x01
-	algorithmHPKE    = 0x02
+	algorithmHPKE    = 0x03
 	envelopeOverhead = 2 + sealOverhead
 	sealOverhead     = 12 + 16
 )
@@ -53,6 +53,16 @@ func ContentKeyContext(nodeID, contentID ID) Context {
 // LinkContext is for the key of a share, sealed under the secret of its link.
 func LinkContext(shareID ID) Context {
 	return Context{fmt.Sprintf("pavilion/v1/link|%s", shareID)}
+}
+
+// LinkPasswordContext is for the key of a share whose link also needs a password.
+func LinkPasswordContext(shareID ID) Context {
+	return Context{fmt.Sprintf("pavilion/v1/link-password|%s", shareID)}
+}
+
+// ShareOwnerContext is for the copy of a share key that lets its owner add items later.
+func ShareOwnerContext(userID, shareID ID) Context {
+	return Context{fmt.Sprintf("pavilion/v1/share-owner|%s|%s", userID, shareID)}
 }
 
 // ShareItemContext is for a node key, sealed under the key of a share.

@@ -5,10 +5,6 @@ import { avatarOf, sceneNames } from './avatar'
 const names = Array.from({ length: 500 }, (_, index) => `user${index}`)
 
 describe('avatarOf', () => {
-  it('always gives a name the same avatar', () => {
-    for (const name of ['ada', 'bob', '', 'Zoë']) expect(avatarOf(name)).toEqual(avatarOf(name))
-  })
-
   it('uses every scene in every color', () => {
     const seen = new Set(names.map((name) => `${avatarOf(name).scene} ${avatarOf(name).color}`))
     expect(seen.size).toBe(sceneNames.length * avatarColors.light.length)

@@ -13,6 +13,19 @@ export const settings = {
   fingerprint: 'Account fingerprint',
   fingerprintHelp: 'Others can compare this code to check that it is you.',
 
+  trashDays: 'Delete items permanently',
+  trashDaysHelp: 'Items in the trash use storage until then.',
+  trashAfterDays: { one: 'After {count} day', other: 'After {count} days' },
+  trashNever: 'Never',
+  trashSaved: 'Trash setting saved.',
+  trashShorterTitle: { one: 'Delete {count} item permanently?', other: 'Delete {count} items permanently?' },
+  trashShorterText: {
+    one: 'This is how much has been in the trash for more than {count} day, counting everything inside folders. It is deleted within the next hour and cannot be restored.',
+    other:
+      'This is how much has been in the trash for more than {count} days, counting everything inside folders. It is deleted within the next hour and cannot be restored.',
+  },
+  trashMoreItems: 'By now this would delete more items. Check the new number and confirm again.',
+
   passwordAndRecovery: 'Password and recovery',
   passwordHelp: 'Signs you in and unlocks your files on new devices.',
   change: 'Change',
@@ -124,6 +137,10 @@ export const settings = {
   noActivity: 'No activity yet.',
   eventFrom: '{time} from {address}',
 
+  eventAccountDeleted: 'Account deleted',
+  eventAccountDeletionCancelled: 'Account deletion cancelled',
+  eventAccountDeletionPostponed: 'Missed account deletion postponed',
+  eventAccountDeletionScheduled: 'Account deletion scheduled',
   eventAccountRecovered: 'Account recovered',
   eventBackupCreated: 'Database backup created',
   eventCredentialCheckFailed: 'Wrong password entered',
@@ -151,8 +168,10 @@ export const settings = {
   eventShareCreated: 'Share created',
   eventShareRemoved: 'Received share removed',
   eventShareRevoked: 'Share revoked',
+  eventShareUpdatesStopped: 'New files no longer added to a share',
   eventTokenCreated: 'API token created',
   eventTokenDeleted: 'API token deleted',
+  eventTrashDaysChanged: 'Trash setting changed',
   eventTotpDisabled: 'Two-factor sign-in turned off',
   eventTotpEnabled: 'Two-factor sign-in turned on',
   eventTotpFailed: 'Wrong two-factor code entered',

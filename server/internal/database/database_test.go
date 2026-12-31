@@ -137,14 +137,11 @@ func TestConcurrentWritersAndReaders(t *testing.T) {
 	}
 }
 
-func released(t *testing.T, count int) fstest.MapFS {
+func released(t *testing.T) fstest.MapFS {
 	t.Helper()
 	names, err := fs.Glob(migrations.FS, "*.sql")
 	if err != nil {
 		t.Fatal(err)
-	}
-	if count > 0 {
-		names = names[:count]
 	}
 	m := fstest.MapFS{}
 	for _, name := range names {
@@ -159,87 +156,32 @@ func released(t *testing.T, count int) fstest.MapFS {
 
 func withMigrations(t *testing.T, extra ...string) fstest.MapFS {
 	t.Helper()
-	m := released(t, 0)
+	m := released(t)
 	for _, body := range extra {
 		m[fmt.Sprintf("%04d_next.sql", len(m)+1)] = &fstest.MapFile{Data: []byte(body)}
 	}
 	return m
 }
 
-func TestShareItemsMigrationKeepsFiles(t *testing.T) {
-	p := newPaths(t)
-	db, err := open(t.Context(), p.db, p.backups, released(t, 1))
+func TestExpiryUsesIndex(t *testing.T) {
+	db := mustOpen(t, newPaths(t))
+	// Without the index every hourly run would read all files.
+	var plan string
+	rows, err := db.Read().Query(`EXPLAIN QUERY PLAN SELECT id FROM users u WHERE EXISTS (SELECT 1 FROM nodes n WHERE n.user_id = u.id AND n.trashed_at <= ?1 - u.trash_days * ?2)`, 1, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
-	usage := func(db *DB) (used, nodes, shares int64) {
-		t.Helper()
-		if err := db.Read().QueryRow(`SELECT used_bytes, (SELECT count(*) FROM nodes), (SELECT count(*) FROM shares) FROM users`).
-			Scan(&used, &nodes, &shares); err != nil {
+	defer rows.Close()
+	for rows.Next() {
+		var id, parent, unused int
+		var detail string
+		if err := rows.Scan(&id, &parent, &unused, &detail); err != nil {
 			t.Fatal(err)
 		}
-		return used, nodes, shares
+		plan += detail + "\n"
 	}
-	exec := func(query string) {
-		t.Helper()
-		if err := db.Write(t.Context(), func(tx *sql.Tx) error {
-			_, err := tx.Exec(query)
-			return err
-		}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	exec(`INSERT INTO users (id, username, role, kdf, auth_hash, recovery_hash, vault_password_envelope, vault_recovery_envelope,
-		account_public_key, account_private_envelope, created_at) VALUES ('u', 'anna', 'user', '', '', x'', x'', x'', x'', x'', 0)`)
-	exec(`INSERT INTO nodes (id, user_id, kind, key_envelope, meta_envelope, created_at, updated_at) VALUES ('n', 'u', 'folder', x'00', x'00', 0, 0)`)
-	before, _, _ := usage(db)
-	exec(`INSERT INTO shares (id, owner_id, node_id, type, envelope, created_at) VALUES ('s', 'u', 'n', 'link', x'0000', 0)`)
-	db.Close()
-
-	used, nodes, shares := usage(mustOpen(t, p))
-	if used != before || nodes != 1 || shares != 0 {
-		t.Fatalf("used %d of %d, %d nodes, %d shares", used, before, nodes, shares)
-	}
-}
-
-func TestTwoFactorMigrationKeepsApprovedDevices(t *testing.T) {
-	p := newPaths(t)
-	db, err := open(t.Context(), p.db, p.backups, released(t, 2))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := db.Write(t.Context(), func(tx *sql.Tx) error {
-		_, err := tx.Exec(`INSERT INTO users (id, username, role, kdf, auth_hash, recovery_hash, vault_password_envelope, vault_recovery_envelope,
-				account_public_key, account_private_envelope, created_at) VALUES ('u', 'anna', 'user', '', '', x'', x'', x'', x'', x'', 0);
-			INSERT INTO devices (id, user_id, name, kind, status, public_key, secret_hash, envelope, created_at, last_seen_at, last_ip) VALUES
-				('old', 'u', 'Laptop', 'web', 'approved', x'01', x'02', x'03', 4, 5, '192.0.2.1'), ('new', 'u', 'Phone', 'web', 'pending', x'01', x'02', NULL, 4, 5, '');
-			INSERT INTO sessions (id, token_hash, csrf_token, user_id, device_id, created_at, last_seen_at, expires_at, ip, user_agent)
-				SELECT id, CAST(id AS BLOB), '', 'u', id, 0, 0, 0, '', '' FROM devices;
-			INSERT INTO api_tokens (id, user_id, device_id, name, secret_hash, created_at) SELECT id, 'u', id, '', x'', 0 FROM devices`)
-		return err
-	}); err != nil {
-		t.Fatal(err)
-	}
-	db.Close()
-
-	db = mustOpen(t, p)
-	var got string
-	if err := db.Read().QueryRow(`SELECT group_concat(id || name || kind || hex(public_key) || hex(secret_hash) || hex(envelope) || created_at || last_seen_at || last_ip)
-		FROM devices`).Scan(&got); err != nil || got != "oldLaptopweb01020345192.0.2.1" {
-		t.Errorf("devices = %q, %v", got, err)
-	}
-	for _, table := range []string{"sessions", "api_tokens"} {
-		if err := db.Read().QueryRow(`SELECT group_concat(id || ':' || coalesce(device_id, '') ORDER BY id) FROM ` + table).Scan(&got); err != nil || got != "new:,old:old" {
-			t.Errorf("%s = %q, %v", table, got, err)
-		}
-	}
-	// The rebuilt table must still end what depends on it.
-	if err := db.Write(t.Context(), func(tx *sql.Tx) error { _, err := tx.Exec(`DELETE FROM devices`); return err }); err != nil {
-		t.Fatal(err)
-	}
-	var left int
-	if err := db.Read().QueryRow(`SELECT (SELECT count(*) FROM sessions) + (SELECT count(*) FROM api_tokens)`).Scan(&left); err != nil || left != 2 {
-		t.Errorf("%d rows left, %v", left, err)
+	if !strings.Contains(plan, "nodes_trashed") {
+		t.Fatalf("plan = %s", plan)
 	}
 }
 
@@ -254,7 +196,7 @@ func TestMigrationBacksUpFirst(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	if db.SchemaVersion() != len(released(t, 0))+2 || get(t, db, "k") != "" {
+	if db.SchemaVersion() != len(released(t))+2 || get(t, db, "k") != "" {
 		t.Fatal("migrations not applied")
 	}
 	list, err := ListBackups(p.backups)
@@ -262,7 +204,7 @@ func TestMigrationBacksUpFirst(t *testing.T) {
 		t.Fatalf("backups = %v, err = %v", list, err)
 	}
 	old := mustOpen(t, paths{filepath.Join(p.backups, list[0].Name), p.backups})
-	if old.SchemaVersion() != len(released(t, 0)) || get(t, old, "k") != "v" {
+	if old.SchemaVersion() != len(released(t)) || get(t, old, "k") != "v" {
 		t.Fatal("backup does not hold the previous state")
 	}
 }

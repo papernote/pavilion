@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
-import { SettingRow } from '@/components/common/SectionCard'
-import { TouchSwitch } from '@/components/common/TouchSwitch'
+import { SwitchRow } from '@/components/common/SwitchRow'
 import { useRetained } from '@/hooks/useRetained'
 import { explained } from '@/utils/explained'
 
@@ -26,11 +25,7 @@ export function SettingSwitch({ label, description, checked, confirmOn, confirmO
   const { title, text, label: confirmLabel } = useRetained(wanted) ? confirmOn : confirmOff
   return (
     <>
-      <SettingRow
-        label={label}
-        description={description}
-        control={<TouchSwitch label={label} checked={checked} onChange={setWanted} />}
-      />
+      <SwitchRow label={label} description={description} checked={checked} onChange={setWanted} />
       <ConfirmDialog
         open={wanted !== null}
         title={title}

@@ -12,7 +12,7 @@
   <a href="#common-issues">Common issues</a>
 </p>
 
-<p align="center">Self-hosted, end-to-end encrypted cloud storage.<br>Your files are encrypted on your device before they reach the server, so the files and names it stores are unreadable to it.<br>This has <a href="SECURITY.md#what-encryption-does-not-cover">limits</a> that you should know.</p>
+<p align="center">Self-hosted, end-to-end encrypted cloud storage.<br>Your files are encrypted on your device before they reach the server, <br>so the files and names it stores are unreadable to it</p>
 
 <p align="center"><img src="docs/images/files.png" width="650px" alt="Files in Pavilion"></p>
 
@@ -30,7 +30,7 @@
 ## Features
 
 ### Private by design
-* End-to-end encryption with AES-256-GCM, keys protected by Argon2id
+* End-to-end encryption with AES-256-GCM, Argon2id and [post-quantum](SECURITY.md#quantum-computers) ML-KEM-1024 key protection
 * **Vaults** - folders with their own password that lock again after 5 minutes of inactivity
 * A recovery key in case you forget your password
 * Passkeys, two-factor sign-in, and a list of your devices and account activity
@@ -39,7 +39,7 @@
 * Upload files and whole folders, download them one by one or as a ZIP
 * Previews for images, video, audio, PDF and text
 * Starred and recent files, trash, search, list and grid views
-* Share with other users or through public links that expire
+* Share with other users or through public links with optional expiry and password
 
 ### For the administrator
 * Invites, open or closed registration and per-user quotas

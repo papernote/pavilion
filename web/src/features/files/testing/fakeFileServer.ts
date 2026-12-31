@@ -88,6 +88,8 @@ export class FakeFileServer {
   readonly chunks = new Map<string, Map<number, Bytes>>()
   readonly safes = new Map<string, FakeSafe>()
   maxFileBytes = 0
+  /** What the server would count for a shorter time in the trash. */
+  expiredItems = 0
   readonly requests: SentRequest[] = []
   /** Every record body in the order it was sent, also for requests that failed. */
   readonly sentRecords: { index: number; record: Bytes }[] = []
@@ -172,6 +174,11 @@ export class FakeFileServer {
 
   private async route(method: string, path: string, query: URLSearchParams, body: unknown, headers: Headers): Promise<unknown> {
     const [, area, id = '', action, , , index] = path.split('/')
+    if (area === 'trash' && id === 'cleanup') {
+      if (method === 'GET') return { items: this.expiredItems }
+      if ((body as { items: number }).items < this.expiredItems) throw conflict()
+      return undefined
+    }
     if (area === 'trash') {
       const { before } = (body ?? {}) as { before?: number }
       if (before === undefined) throw new Refusal(400, 'bad_request')

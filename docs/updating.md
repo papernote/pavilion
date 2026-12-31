@@ -23,7 +23,12 @@ PAVILION_IMAGE=ghcr.io/papernote/pavilion:v1.0.0
 
 ## Go back to an older version
 
-An older version cannot open a newer database. Set the old version in `.env`, then [restore the full backup](backup.md) you made before updating.
+> **Warning:** Everything added or changed after the update is lost.
+
+An older version refuses to open a newer database, so it also needs the data from before the update.
+
+1. Set the old version in `.env`, as described above.
+2. [Restore the full backup](backup.md#restore-a-full-backup) you made before updating.
 
 ## Update the command line program
 

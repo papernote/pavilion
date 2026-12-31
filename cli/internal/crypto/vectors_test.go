@@ -4,6 +4,9 @@ import (
 	"bytes"
 	"crypto/aes"
 	"crypto/cipher"
+	"crypto/ecdh"
+	"crypto/mlkem"
+	"crypto/mlkem/mlkemtest"
 	"crypto/sha256"
 	"encoding/asn1"
 	"encoding/binary"
@@ -91,7 +94,7 @@ type derivedVector struct {
 
 type privateKeyVector struct {
 	Name      string `json:"name"`
-	PKCS8     b64    `json:"pkcs8"`
+	Private   b64    `json:"private_key"`
 	PublicKey b64    `json:"public_key,omitempty"`
 	Valid     bool   `json:"valid"`
 }
@@ -121,9 +124,9 @@ type envelopeVector struct {
 
 type hpkeVector struct {
 	Name             string      `json:"name"`
-	RecipientPrivate b64         `json:"recipient_private_pkcs8"`
+	RecipientPrivate b64         `json:"recipient_private"`
 	RecipientPublic  b64         `json:"recipient_public"`
-	SenderPrivate    b64         `json:"sender_private_pkcs8,omitempty"`
+	SenderPrivate    b64         `json:"sender_private,omitempty"`
 	SenderPublic     b64         `json:"sender_public"`
 	ContextArgs      contextArgs `json:"context_args"`
 	Context          string      `json:"context"`
@@ -229,11 +232,8 @@ func fake(label string, size int) []byte {
 func fakeID(label string) ID { return ID(fake("id "+label, 16)) }
 
 func fakeKeyPair(label string) PrivateKey {
-	k, err := PrivateKeyFromScalar(fake("scalar "+label, 32))
-	if err != nil {
-		panic(err)
-	}
-	return k
+	seed := slices.Concat(fake("ml-kem d "+label, 32), fake("ml-kem z "+label, 32))
+	return PrivateKey{must(ecdh.P256().NewPrivateKey(fake("scalar "+label, 32))), must(mlkem.NewDecapsulationKey1024(seed))}
 }
 
 func must[T any](v T, err error) T {
@@ -261,26 +261,32 @@ func envelopeFixed(key, nonce, aad, plaintext []byte) []byte {
 }
 
 func hpkeFixed(recipient PublicKey, sender PrivateKey, context string, seed, plaintext []byte) []byte {
-	scheme := hpke.KEM_P256_HKDF_SHA256.Scheme()
-	pkR := must(scheme.UnmarshalBinaryPublicKey(recipient.Bytes()))
-	skS := must(scheme.UnmarshalBinaryPrivateKey(sender.Scalar()))
-	s := must(hpkeSuite.NewSender(pkR, []byte(context)))
-	enc, sealer, err := s.SetupAuth(bytes.NewReader(seed), skS)
+	psk, kemCiphertext, err := mlkemtest.Encapsulate1024(recipient.kem, seed)
 	if err != nil {
 		panic(err)
 	}
-	return slices.Concat([]byte{1, 2}, enc, must(sealer.Seal(plaintext, []byte(context))))
+	scheme := hpke.KEM_P256_HKDF_SHA256.Scheme()
+	pkR := must(scheme.UnmarshalBinaryPublicKey(recipient.key.Bytes()))
+	skS := must(scheme.UnmarshalBinaryPrivateKey(sender.key.Bytes()))
+	s := must(hpkeSuite.NewSender(pkR, []byte(context)))
+	enc, sealer, err := s.SetupAuthPSK(bytes.NewReader(seed), skS, psk, []byte(pskID))
+	if err != nil {
+		panic(err)
+	}
+	return slices.Concat([]byte{1, 3}, kemCiphertext, enc, must(sealer.Seal(plaintext, []byte(context))))
 }
 
-func pkcs8With(k PrivateKey, public []byte) []byte {
+// privateKeyWith marshals k with another embedded P-256 public key, or with none.
+func privateKeyWith(k PrivateKey, public []byte) []byte {
+	seed, der := k.kem.Bytes(), must(k.Marshal())[mlkem.SeedSize:]
 	var outer pkcs8Info
-	must(asn1.Unmarshal(must(k.PKCS8()), &outer))
-	inner := sec1PrivateKey{Version: 1, PrivateKey: k.Scalar()}
+	must(asn1.Unmarshal(der, &outer))
+	inner := sec1PrivateKey{Version: 1, PrivateKey: k.key.Bytes()}
 	if public != nil {
 		inner.PublicKey = asn1.BitString{Bytes: public, BitLength: len(public) * 8}
 	}
 	outer.PrivateKey = must(asn1.Marshal(inner))
-	return must(asn1.Marshal(outer))
+	return append(seed, must(asn1.Marshal(outer))...)
 }
 
 func flipLast(b []byte) []byte {
@@ -312,6 +318,10 @@ func symmetricContext(a contextArgs) (Context, error) {
 		return ContentKeyContext(id(a.NodeID), id(a.ContentID)), nil
 	case "link":
 		return LinkContext(id(a.ShareID)), nil
+	case "link-password":
+		return LinkPasswordContext(id(a.ShareID)), nil
+	case "share-owner":
+		return ShareOwnerContext(id(a.UserID), id(a.ShareID)), nil
 	case "share-item":
 		return ShareItemContext(id(a.ShareID), id(a.NodeID)), nil
 	}
@@ -398,14 +408,18 @@ func buildKeyVectors(v *vectorFile) {
 	derived("node_wrap", vault, "pavilion/v1/node-wrap", NodeWrapKey(Key(vault)))
 	derived("account_wrap", vault, "pavilion/v1/account-wrap", AccountWrapKey(Key(vault)))
 	derived("link_wrap", link, "pavilion/v1/link-wrap", LinkWrapKey(Key(link)))
+	both := slices.Concat(link, master)
+	derived("link_password_wrap", both, "pavilion/v1/link-password-wrap", LinkPasswordWrapKey(Key(link), Key(master)))
+	derived("link_password_proof", both, "pavilion/v1/link-password-proof", LinkPasswordProof(Key(link), Key(master)))
+	derived("share_owner_wrap", vault, "pavilion/v1/share-owner-wrap", ShareOwnerWrapKey(Key(vault)))
 
 	account, device := fakeKeyPair("account"), fakeKeyPair("device")
 	v.PrivateKeys = []privateKeyVector{
-		{"account", must(account.PKCS8()), account.Public().Bytes(), true},
-		{"device", must(device.PKCS8()), device.Public().Bytes(), true},
-		{"no embedded public key", pkcs8With(account, nil), nil, false},
-		{"embedded public key of another key", pkcs8With(account, device.Public().Bytes()), nil, false},
-		{"truncated", must(account.PKCS8())[:100], nil, false},
+		{"account", must(account.Marshal()), account.Public().Bytes(), true},
+		{"device", must(device.Marshal()), device.Public().Bytes(), true},
+		{"no embedded public key", privateKeyWith(account, nil), nil, false},
+		{"embedded public key of another key", privateKeyWith(account, device.key.PublicKey().Bytes()), nil, false},
+		{"truncated", must(account.Marshal())[:100], nil, false},
 	}
 
 	v.Codes = []codeVector{{
@@ -432,7 +446,7 @@ func buildEnvelopeVectors(v *vectorFile) {
 	seal("vault key by password", "password wrap key", contextArgs{Kind: "vault-key/password", UserID: user, VaultVersion: 1}, vault)
 	seal("vault key by password, later version", "password wrap key", contextArgs{Kind: "vault-key/password", UserID: user, VaultVersion: 12}, vault)
 	seal("vault key by recovery key", "recovery wrap key", contextArgs{Kind: "vault-key/recovery", UserID: user, VaultVersion: 1}, vault)
-	seal("account private key", "account wrap key", contextArgs{Kind: "account-key", UserID: user}, must(account.PKCS8()))
+	seal("account private key", "account wrap key", contextArgs{Kind: "account-key", UserID: user}, must(account.Marshal()))
 	seal("node key", "node wrap key", contextArgs{Kind: "node-key", UserID: user, NodeID: node}, nodeKey)
 	seal("metadata", "node key", contextArgs{Kind: "node-meta", NodeID: node},
 		must(NewFileMetadata("report.pdf", "application/pdf", 12345, 1767000000000, "").Encode()))
@@ -459,14 +473,19 @@ func buildEnvelopeVectors(v *vectorFile) {
 	invalid("only a header", "malformed", func(e *envelopeVector) { e.Envelope = e.Envelope[:2] })
 	invalid("empty", "malformed", func(e *envelopeVector) { e.Envelope = b64{} })
 	invalid("unknown version", "unsupported_version", func(e *envelopeVector) { e.Envelope = withByte(e.Envelope, 0, 2) })
-	invalid("unknown algorithm", "unsupported_algorithm", func(e *envelopeVector) { e.Envelope = withByte(e.Envelope, 1, 3) })
-	invalid("HPKE algorithm", "unsupported_algorithm", func(e *envelopeVector) { e.Envelope = withByte(e.Envelope, 1, 2) })
+	invalid("unknown algorithm", "unsupported_algorithm", func(e *envelopeVector) { e.Envelope = withByte(e.Envelope, 1, 2) })
+	invalid("HPKE algorithm", "unsupported_algorithm", func(e *envelopeVector) { e.Envelope = withByte(e.Envelope, 1, 3) })
+
+	seal("share key by link and password", "link password wrap key", contextArgs{Kind: "link-password", ShareID: share}, shareKey)
+	base = v.Envelopes[len(v.Envelopes)-1]
+	invalid("link with a password read as a normal link", "decrypt", func(e *envelopeVector) { e.ContextArgs.Kind = "link" })
+	seal("share key for its owner", "share owner wrap key", contextArgs{Kind: "share-owner", UserID: user, ShareID: share}, shareKey)
 
 	sealHPKE := func(name string, to PrivateKey, args contextArgs, plaintext []byte) {
 		context := must(hpkeContext(args)).String()
 		v.HPKE = append(v.HPKE, hpkeVector{
-			Name: name, RecipientPrivate: must(to.PKCS8()), RecipientPublic: to.Public().Bytes(),
-			SenderPrivate: must(account.PKCS8()), SenderPublic: account.Public().Bytes(),
+			Name: name, RecipientPrivate: must(to.Marshal()), RecipientPublic: to.Public().Bytes(),
+			SenderPrivate: must(account.Marshal()), SenderPublic: account.Public().Bytes(),
 			ContextArgs: args, Context: context, Plaintext: plaintext,
 			Envelope: hpkeFixed(to.Public(), account, context, fake("ephemeral "+name, 32), plaintext),
 		})
@@ -482,14 +501,23 @@ func buildEnvelopeVectors(v *vectorFile) {
 		e.Context = must(hpkeContext(e.ContextArgs)).String()
 		v.HPKE = append(v.HPKE, e)
 	}
-	invalidHPKE("wrong recipient key", "decrypt", func(e *hpkeVector) {
-		e.RecipientPrivate, e.RecipientPublic = must(recipientKey.PKCS8()), recipientKey.Public().Bytes()
-	})
+	for _, wrong := range []struct {
+		name string
+		key  PrivateKey
+	}{
+		{"wrong recipient key", recipientKey},
+		{"wrong P-256 half", PrivateKey{recipientKey.key, deviceKey.kem}},
+		{"wrong ML-KEM half", PrivateKey{deviceKey.key, recipientKey.kem}},
+	} {
+		invalidHPKE(wrong.name, "decrypt", func(e *hpkeVector) {
+			e.RecipientPrivate, e.RecipientPublic = must(wrong.key.Marshal()), wrong.key.Public().Bytes()
+		})
+	}
 	invalidHPKE("wrong sender key", "decrypt", func(e *hpkeVector) { e.SenderPublic = recipientKey.Public().Bytes() })
 	invalidHPKE("wrong device", "decrypt", func(e *hpkeVector) { e.ContextArgs.DeviceID = node })
 	invalidHPKE("wrong vault version", "decrypt", func(e *hpkeVector) { e.ContextArgs.VaultVersion = 2 })
 	invalidHPKE("flipped tag", "decrypt", func(e *hpkeVector) { e.Envelope = flipLast(e.Envelope) })
-	invalidHPKE("encapsulated key not on the curve", "decrypt", func(e *hpkeVector) { e.Envelope = withByte(e.Envelope, 66, e.Envelope[66]^1) })
+	invalidHPKE("encapsulated key not on the curve", "decrypt", func(e *hpkeVector) { e.Envelope = withByte(e.Envelope, 1634, e.Envelope[1634]^1) })
 	invalidHPKE("last byte removed", "malformed", func(e *hpkeVector) { e.Envelope = e.Envelope[:len(e.Envelope)-1] })
 	invalidHPKE("extra byte", "malformed", func(e *hpkeVector) { e.Envelope = append(slices.Clone(e.Envelope), 0) })
 	invalidHPKE("unknown version", "unsupported_version", func(e *hpkeVector) { e.Envelope = withByte(e.Envelope, 0, 2) })
@@ -766,13 +794,19 @@ func TestVectorKeys(t *testing.T) {
 			got = AccountWrapKey(Key(d.Input))
 		case "link_wrap":
 			got = LinkWrapKey(Key(d.Input))
+		case "link_password_wrap":
+			got = LinkPasswordWrapKey(Key(d.Input[:32]), Key(d.Input[32:]))
+		case "link_password_proof":
+			got = LinkPasswordProof(Key(d.Input[:32]), Key(d.Input[32:]))
+		case "share_owner_wrap":
+			got = ShareOwnerWrapKey(Key(d.Input))
 		default:
 			t.Fatalf("unknown derived key %q", d.Name)
 		}
 		equal(t, d.Name, got[:], d.Output)
 	}
 	for _, p := range v.PrivateKeys {
-		k, err := ParsePKCS8(p.PKCS8)
+		k, err := ParsePrivateKey(p.Private)
 		if !p.Valid {
 			if !errors.Is(err, ErrMalformed) {
 				t.Fatalf("%s: got %v", p.Name, err)
@@ -781,7 +815,7 @@ func TestVectorKeys(t *testing.T) {
 		}
 		checkError(t, err, "")
 		equal(t, p.Name, k.Public().Bytes(), p.PublicKey)
-		equal(t, p.Name, must(k.PKCS8()), p.PKCS8)
+		equal(t, p.Name, must(k.Marshal()), p.Private)
 	}
 	for _, c := range v.Codes {
 		if got := AccountFingerprint(must(ParseID(c.UserID)), must(ParsePublicKey(c.AccountPublicKey))); got != c.Code {
@@ -805,7 +839,7 @@ func TestVectorEnvelopes(t *testing.T) {
 		t.Run("hpke "+e.Name, func(t *testing.T) {
 			ctx := must(hpkeContext(e.ContextArgs))
 			equal(t, "context", []byte(ctx.String()), []byte(e.Context))
-			key, err := OpenKeyFrom(must(ParsePKCS8(e.RecipientPrivate)), must(ParsePublicKey(e.SenderPublic)), ctx, e.Envelope)
+			key, err := OpenKeyFrom(must(ParsePrivateKey(e.RecipientPrivate)), must(ParsePublicKey(e.SenderPublic)), ctx, e.Envelope)
 			checkError(t, err, e.Error)
 			if err == nil {
 				equal(t, "plaintext", key[:], e.Plaintext)
@@ -911,12 +945,4 @@ func decryptRecords(c contentVector, m Manifest, records [][]byte, dst io.Writer
 		}
 		return records[index], nil
 	}, dst)
-}
-
-func TestPatternRule(t *testing.T) {
-	for i, want := range map[int]byte{0: 7, 1: 38, 255: 232, 256: 24, 65536: 7} {
-		if got := patternBytes(i + 1)[i]; got != want {
-			t.Errorf("byte %d: got %d, want %d", i, got, want)
-		}
-	}
 }

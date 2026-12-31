@@ -1,9 +1,9 @@
 import { createContext, use } from 'react'
-import type { ServerStatus, Session, User } from '@/services/api/types'
+import type { ServerStatus, Session, SessionUser } from '@/services/api/types'
 import type { SignIn } from '@/services/auth/registration'
 import type { LockReason } from '@/services/auth/unlock'
 
-export type SessionUser = User
+export type { SessionUser }
 
 export type SessionState =
   | { status: 'loading' }

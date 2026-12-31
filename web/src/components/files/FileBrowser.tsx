@@ -3,6 +3,7 @@ import Box from '@mui/material/Box'
 import { type ReactNode, useDeferredValue, useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { paths } from '@/app/paths'
+import { useCurrentUser } from '@/app/session'
 import { ActionMenu } from '@/components/common/ActionMenu'
 import { SearchField } from '@/components/common/SearchField'
 import { GridSkeleton, ListSkeleton } from '@/components/common/Skeletons'
@@ -17,6 +18,7 @@ import { type FileItem, updateItem } from '@/features/files/item'
 import { nodeStore, type NodeQuery } from '@/features/files/nodeStore'
 import { clear, emptySelection, prune, selectOnly } from '@/features/files/selection'
 import { searchItems, type Sort, sortItems, type SortKey } from '@/features/files/sort'
+import { describeTimeLeft } from '@/features/files/trash'
 import { type FileActions, useFileActions } from '@/features/files/useFileActions'
 import { useNodes } from '@/features/files/useNodes'
 import { useStoredSort } from '@/features/files/useStoredSort'
@@ -137,6 +139,8 @@ export function FileBrowser({
   }, [sized, showsVaults, vaults.items, isSearch, searchText, sort, t])
   const selection = useMemo(() => prune(rawSelection, items.map((item) => item.id)), [rawSelection, items])
   const selected = useMemo(() => items.filter((item) => selection.ids.has(item.id)), [items, selection])
+  const { trash_days: trashDays } = useCurrentUser()
+  const timeLeft = (item: FileItem) => describeTimeLeft(item.node.trashed_at, trashDays) ?? ''
   const locationOf = useMemo(() => (searchesAll ? locationNames(listed ?? [], t('common.myFiles')) : undefined), [searchesAll, listed, t])
 
   const find = (id: string | null) => (id === null ? null : (items.find((item) => item.id === id) ?? null))
@@ -219,7 +223,7 @@ export function FileBrowser({
           sort={sort}
           onSort={changeSort}
           autoFocus={(location.state as { focusFiles?: boolean } | null)?.focusFiles ?? false}
-          {...(locationOf && { detailOf: locationOf })}
+          {...(isTrash ? { detailOf: timeLeft } : locationOf && { detailOf: locationOf })}
         />
       </>
     )
@@ -246,6 +250,7 @@ export function FileBrowser({
       <DetailsPanel
         item={panelItem}
         location={panelItem ? locationOf?.(panelItem) : undefined}
+        timeLeft={panelItem && isTrash ? timeLeft(panelItem) : undefined}
         isTrash={isTrash}
         showPreview={viewerItem === null}
         onOpen={open}

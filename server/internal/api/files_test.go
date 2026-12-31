@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/ecdh"
+	"crypto/mlkem"
 	"crypto/rand"
 	"crypto/sha256"
 	"database/sql"
@@ -38,6 +39,7 @@ type cloud struct {
 	store    *storage.Store
 	settings *admin.SettingsStore
 	log      *slog.Logger
+	path     string
 	objects  string
 	uploads  string
 }
@@ -67,10 +69,10 @@ func injectCaller(next http.Handler) http.Handler {
 func newCloud(t *testing.T) *cloud {
 	t.Helper()
 	dir := t.TempDir()
-	c := &cloud{t: t, objects: filepath.Join(dir, "objects"), uploads: filepath.Join(dir, "uploads"),
+	c := &cloud{t: t, path: filepath.Join(dir, "db"), objects: filepath.Join(dir, "objects"), uploads: filepath.Join(dir, "uploads"),
 		log: slog.New(slog.NewTextHandler(io.Discard, nil))}
 	var err error
-	if c.db, err = database.Open(t.Context(), filepath.Join(dir, "db"), filepath.Join(dir, "backups")); err != nil {
+	if c.db, err = database.Open(t.Context(), c.path, filepath.Join(dir, "backups")); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { c.db.Close() })
@@ -106,7 +108,7 @@ func symmetric(n int) string {
 	return b64(b)
 }
 
-func testPublicKey() []byte {
+func testPoint() []byte {
 	k, err := ecdh.P256().GenerateKey(rand.Reader)
 	if err != nil {
 		panic(err)
@@ -114,8 +116,16 @@ func testPublicKey() []byte {
 	return k.PublicKey().Bytes()
 }
 
+func testPublicKey() []byte {
+	k, err := mlkem.GenerateKey1024()
+	if err != nil {
+		panic(err)
+	}
+	return append(testPoint(), k.EncapsulationKey().Bytes()...)
+}
+
 func hpke() string {
-	return b64(slices.Concat([]byte{1, 2}, testPublicKey(), make([]byte, 48)))
+	return b64(slices.Concat([]byte{1, 3}, make([]byte, mlkem.CiphertextSize1024), testPoint(), make([]byte, 48)))
 }
 
 func (c *cloud) exec(query string, args ...any) {
@@ -251,6 +261,14 @@ func (f testFile) commit(revision any) obj {
 		out["revision"] = revision
 	}
 	return out
+}
+
+// setChunk turns a request into the upload of one record.
+func setChunk(r *http.Request, rec []byte) {
+	sum := sha256.Sum256(rec)
+	r.Body, r.ContentLength = io.NopCloser(bytes.NewReader(rec)), int64(len(rec))
+	r.Header.Set("Content-Type", "application/octet-stream")
+	r.Header.Set("X-Chunk-SHA256", hex.EncodeToString(sum[:]))
 }
 
 func (c *cloud) put(u testCaller, id string, index int, rec []byte) cloudReply {

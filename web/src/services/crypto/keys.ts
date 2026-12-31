@@ -68,6 +68,10 @@ export function deriveNodeWrapKey(vaultKey: VaultKey): Promise<CryptoKey> {
 
 export const deriveAccountWrapKey = (vaultKey: VaultKey) => deriveWrapKey(vaultKey, 'account-wrap')
 export const deriveLinkWrapKey = (secret: LinkSecret) => deriveWrapKey(secret, 'link-wrap')
+export const deriveShareOwnerWrapKey = (vaultKey: VaultKey) => deriveWrapKey(vaultKey, 'share-owner-wrap')
+/** Both take the secret of the link followed by the master of its password. */
+export const deriveLinkPasswordWrapKey = (secrets: Bytes) => deriveWrapKey(secrets, 'link-password-wrap')
+export const deriveLinkPasswordProof = (secrets: Bytes) => deriveSecret(secrets, 'link-password-proof')
 export const deriveSafeHeaderKey = (vaultKey: VaultKey) => deriveWrapKey(vaultKey, 'safe-header')
 export const deriveSafePasswordKey = (master: Bytes) => deriveWrapKey(master, 'safe-password')
 export const deriveSafeIndexKey = (safeKey: SafeKey) => deriveWrapKey(safeKey, 'safe-index')

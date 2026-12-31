@@ -6,6 +6,7 @@ import (
 
 	"pavilion/server/internal/database"
 	"pavilion/server/internal/identity"
+	"pavilion/server/internal/users"
 )
 
 const (
@@ -37,7 +38,31 @@ func CheckQuota(ctx context.Context, tx *sql.Tx, userID string, bytes, nodes int
 		return Errorf(QuotaExceeded, "an account can hold at most 1000000 files and folders")
 	}
 	if quota > 0 && bytes > 0 && bytes > quota-used {
-		return Errorf(QuotaExceeded, "not enough storage space left")
+		discount, err := users.TrashDiscount(ctx, tx, userID)
+		if err != nil {
+			return err
+		}
+		if bytes > quota-used+discount {
+			return errNoSpace
+		}
+	}
+	return nil
+}
+
+var errNoSpace = Errorf(QuotaExceeded, "not enough storage space left")
+
+// CheckRestore refuses a restore that lowered the trash discount so far that the account is over its quota.
+func CheckRestore(ctx context.Context, tx *sql.Tx, userID string, before int64) error {
+	var quota, used int64
+	if err := tx.QueryRowContext(ctx, `SELECT quota_bytes, used_bytes FROM users WHERE id = ?`, userID).Scan(&quota, &used); err != nil {
+		return err
+	}
+	after, err := users.TrashDiscount(ctx, tx, userID)
+	if err != nil {
+		return err
+	}
+	if quota > 0 && after < before && used-after > quota {
+		return errNoSpace
 	}
 	return nil
 }

@@ -8,7 +8,7 @@ These assets are reserved under their respective copyright and intellectual prop
 
 You may not copy, redistribute, modify, reproduce, or use these assets in other projects without obtaining explicit written permission from the copyright holder.
 
-The fonts in `web/src/assets/fonts` are third-party works and are not covered by the terms above. They are licensed under the SIL Open Font License, Version 1.1 (https://scripts.sil.org/OFL):
+The fonts in `web/src/assets/fonts` are third-party works and are not covered by the terms above. They are licensed under the SIL Open Font License, Version 1.1, included in `web/public/font-licences.txt`:
 
 - Mako: Copyright 2007 The Mako Project Authors (https://github.com/googlefonts/MakoFont)
 - Oxygen Mono: Copyright (c) 2012, Vernon Adams, with Reserved Font Names 'Oxygen'

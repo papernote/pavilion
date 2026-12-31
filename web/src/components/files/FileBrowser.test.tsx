@@ -86,22 +86,6 @@ describe.each(['list', 'grid'])('%s view', (view) => {
     await waitFor(() => expect(labels(grid)).toEqual(['Folder', 'alpha.txt', 'gamma.txt']))
   })
 
-  it('offers a ZIP file for folders and several items, but not for one file', async () => {
-    const { grid } = await openGrid()
-    const labelsFor = async (name: string) => {
-      fireEvent.contextMenu(itemNamed(name), { clientX: 10, clientY: 10 })
-      const entries = within(await screen.findByRole('menu')).getAllByRole('menuitem').map((entry) => entry.textContent)
-      await userEvent.keyboard('{Escape}')
-      await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
-      return entries
-    }
-    expect(await labelsFor('beta.txt')).not.toContain('Download as ZIP')
-    expect(await labelsFor('Folder')).toContain('Download as ZIP')
-    grid.focus()
-    await userEvent.keyboard('{Control>}a{/Control}')
-    expect(await labelsFor('beta.txt')).toContain('Download as ZIP')
-  })
-
   it('offers the same actions in the context menu', async () => {
     const { grid } = await openGrid()
     fireEvent.contextMenu(itemNamed('beta.txt'), { clientX: 10, clientY: 10 })
@@ -145,6 +129,22 @@ describe('mobile', () => {
 })
 
 describe('pages', () => {
+  it('offers a ZIP file for folders and several items, but not for one file', async () => {
+    const { grid } = await openGrid()
+    const labelsFor = async (name: string) => {
+      fireEvent.contextMenu(itemNamed(name), { clientX: 10, clientY: 10 })
+      const entries = within(await screen.findByRole('menu')).getAllByRole('menuitem').map((entry) => entry.textContent)
+      await userEvent.keyboard('{Escape}')
+      await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
+      return entries
+    }
+    expect(await labelsFor('beta.txt')).not.toContain('Download as ZIP')
+    expect(await labelsFor('Folder')).toContain('Download as ZIP')
+    grid.focus()
+    await userEvent.keyboard('{Control>}a{/Control}')
+    expect(await labelsFor('beta.txt')).toContain('Download as ZIP')
+  })
+
   it('moves items with the folder picker, which cannot enter the moved folder', async () => {
     const { grid } = await openGrid()
     await userEvent.click(within(grid).getByRole('checkbox', { name: 'Select all' }))
@@ -190,6 +190,17 @@ describe('pages', () => {
     expect(server.nodes.size).toBe(1)
   })
 
+  it('says when items in the trash are deleted', async () => {
+    const [folder, file] = server.children(null)
+    if (!folder || !file) throw new Error('No items')
+    server.update(folder.id, { trashed_at: Date.now() - 1000 })
+    server.update(file.id, { trashed_at: Date.now() - 29.5 * 86_400_000 })
+    const { grid } = await openGrid('/trash', 'Trash')
+    expect(screen.getByText(/deleted permanently 30 days after you move them here/)).toBeVisible()
+    expect(within(grid).getByText('30 days left')).toBeVisible()
+    expect(within(grid).getByText('1 day left')).toBeVisible()
+  })
+
   it('renders only the visible part of a large folder', async () => {
     const [template] = server.children(null)
     if (!template) throw new Error('No template')
@@ -202,7 +213,7 @@ describe('pages', () => {
     expect(grid.querySelectorAll('[data-id]').length).toBeLessThan(80)
   })
 
-  it('explains a missing folder and a failed request', async () => {
+  it('explains a missing folder', async () => {
     renderApp(`/files/${'f'.repeat(32)}`)
     expect(await screen.findByText('Folder not found')).toBeVisible()
   })

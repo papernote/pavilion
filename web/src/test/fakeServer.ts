@@ -15,7 +15,7 @@ interface StoredDevice extends Omit<Api.Device, 'current'> {
 }
 
 interface StoredUser {
-  user: Api.User
+  user: Api.SessionUser
   register: Api.RegisterRequest
   version: number
   hasTotp: boolean
@@ -53,6 +53,8 @@ export class FakeServer {
   readonly sessions = new Map<string, StoredSession>()
   readonly nodes = new Map<string, Api.NodeKeyEnvelope>()
   readonly safes = new Map<string, Api.SafeHeaderEnvelope>()
+  /** Keys of shares that take new files. */
+  readonly shareKeys = new Map<string, Api.NodeKeyEnvelope>()
   readonly requests: { method: string; path: string; body: unknown; headers: Headers }[] = []
   status: Api.ServerStatus = { initialized: false, registration_open: true, version: 'test' }
   /** Codes for one account each, used while registration is closed. */
@@ -314,6 +316,7 @@ export class FakeServer {
         return {
           version: account.version,
           safes: Array.from(this.safes.values()),
+          shares: Array.from(this.shareKeys.values()),
           nodes: Array.from(this.nodes.values()),
         } satisfies Api.VaultKeysResponse
       }
@@ -343,7 +346,7 @@ export class FakeServer {
       const isClosed = this.status.initialized && !this.status.registration_open
       if (isClosed && !this.invites.delete(request.invite ?? '')) throw new Failure(403, 'forbidden')
       const role = this.users.size === 0 ? 'admin' : 'user'
-      const user = { id: request.user_id, username: request.username, role, quota_bytes: 0, used_bytes: 0 } as const
+      const user = { id: request.user_id, username: request.username, role, quota_bytes: 0, used_bytes: 0, trash_days: 30, trash_never_allowed: true, deletion: null } as const
       this.users.set(user.id, { user, register: { ...request }, version: 1, hasTotp: false })
       this.status = { ...this.status, initialized: true }
       this.addDevice(user.id, request.device)
@@ -353,13 +356,15 @@ export class FakeServer {
 
   private rotate(request: Api.RotateVaultRequest): void {
     const { account, device } = this.registered()
-    const { current_auth_key, from_version, nodes, safes, device_envelope, ...fields } = request
+    const { current_auth_key, from_version, nodes, safes, shares, device_envelope, ...fields } = request
     this.checkPassword(account, current_auth_key)
     this.checkVersion(account, from_version)
     const sameSet = nodes.length === this.nodes.size && nodes.every((node) => this.nodes.has(node.id))
     const sameSafes = safes.length === this.safes.size && safes.every((safe) => this.safes.has(safe.id))
-    if (!sameSet || !sameSafes) throw new Failure(409, 'conflict')
+    const sameShares = shares.length === this.shareKeys.size && shares.every((share) => this.shareKeys.has(share.id))
+    if (!sameSet || !sameSafes || !sameShares) throw new Failure(409, 'conflict')
     nodes.forEach((node) => this.nodes.set(node.id, node))
+    shares.forEach((share) => this.shareKeys.set(share.id, share))
     safes.forEach((safe) => this.safes.set(safe.id, safe))
     Object.assign(account.register, fields)
     account.version++

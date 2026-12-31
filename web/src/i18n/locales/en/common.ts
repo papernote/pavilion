@@ -25,6 +25,7 @@ export const common = {
   loadingPage: 'Loading page',
   open: 'Open',
   refresh: 'Refresh',
+  randomPassword: 'Random password',
   remove: 'Remove',
   save: 'Save',
   settings: 'Settings',

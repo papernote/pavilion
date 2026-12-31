@@ -62,6 +62,36 @@ func TestLimiterMemoryIsBounded(t *testing.T) {
 	}
 }
 
+func TestLinkGuessesFromManyAddresses(t *testing.T) {
+	now := time.Unix(1000, 0)
+	l := NewLimiter()
+	l.now = func() time.Time { return now }
+	checked := 0
+	for i := range 200 {
+		for range 3 {
+			if _, err := l.BeginLink("share", fmt.Sprintf("192.0.2.%d", i)); err == nil {
+				checked++
+			}
+		}
+	}
+	if checked > 260 {
+		t.Fatalf("%d guesses at once", checked)
+	}
+	succeeded, err := l.BeginLink("share", "198.51.100.1")
+	if err != nil {
+		t.Fatal("a new visitor is locked out")
+	}
+	succeeded()
+	if _, err := l.BeginLink("share", "192.0.2.1"); err == nil {
+		t.Fatal("an address that failed before is not slowed down")
+	} else if limit, _ := errors.AsType[*LimitError](err); limit.RetryAfter > 10*time.Second {
+		t.Fatalf("waits %s", limit.RetryAfter)
+	}
+	if _, err := l.BeginLink("another share", "192.0.2.1"); err != nil {
+		t.Fatal("another link is affected")
+	}
+}
+
 func TestNetwork(t *testing.T) {
 	for ip, want := range map[string]string{"192.0.2.1": "192.0.2.1", "2001:db8:1:2:3::4": "2001:db8:1:2::/64", "": ""} {
 		if got := network(ip); got != want {

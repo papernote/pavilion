@@ -20,7 +20,7 @@ function compare(a: Key, b: Key): number {
     }
     return a.length - b.length
   }
-  if (rank(a) !== rank(b)) return rank(a) - rank(b)
+  if (Array.isArray(a) || Array.isArray(b) || typeof a !== typeof b) return rank(a) - rank(b)
   return a < b ? -1 : a > b ? 1 : 0
 }
 

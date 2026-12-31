@@ -21,13 +21,16 @@ import {
   fromBase64Url,
   generateDeviceKeyPair,
   generateNodeKey,
+  generateShareKey,
   generateVaultKey,
   type NodeKey,
   newId,
   openNodeKey,
   openSafeHeader,
+  openShareKeyForOwner,
   sealNodeKey,
   sealSafeHeader,
+  sealShareKeyForOwner,
   sha256,
   toBase64Url,
 } from '@/services/crypto'
@@ -395,6 +398,21 @@ describe('vault rotation', () => {
     const hash = toBase64Url(await sha256(fromBase64Url(sealed)))
     const { safes } = server.sent('/vault/rotate') as RotateVaultRequest
     expect(safes.map(({ previous_sha256 }) => previous_sha256)).toEqual([hash, hash])
+  })
+
+  it('seals the keys of shares that take new files again', async () => {
+    await signUp()
+    const { userId, vaultKey } = getVault()
+    const [shareId, damagedId] = [newId(), newId()]
+    const key = generateShareKey()
+    const sealed = toBase64Url(await sealShareKeyForOwner(vaultKey, key, userId, shareId))
+    server.shareKeys.set(shareId, { id: shareId, key_envelope: sealed })
+    server.shareKeys.set(damagedId, { id: damagedId, key_envelope: sealed })
+    await sendRotation(await prepareRotation(PASSWORD))
+    const moved = fromBase64Url(server.shareKeys.get(shareId)?.key_envelope ?? '')
+    expect(equalBytes(await openShareKeyForOwner(getVault().vaultKey, moved, userId, shareId), key)).toBe(true)
+    expect(server.shareKeys.get(damagedId)?.key_envelope).toBe(sealed)
+    expect(Object.keys(server.sent('/vault/rotate') as RotateVaultRequest).slice(-2)).toEqual(['shares', 'nodes'])
   })
 
   it('keeps the envelope of a damaged item as it is', async () => {

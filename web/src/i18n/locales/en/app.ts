@@ -20,6 +20,9 @@ export const app = {
   pageNotFound: 'Page not found',
   pageNotFoundDescription: 'The address may be wrong, or the page may have moved.',
 
+  accountDeletion:
+    'This account and all its files will be deleted on {time}. The administrator {name} scheduled this. Download what you want to keep before then, or ask an administrator to cancel it.',
+
   accountOf: 'Account of {name}',
   closePanel: 'Close panel',
   collapseSidebar: 'Collapse sidebar',

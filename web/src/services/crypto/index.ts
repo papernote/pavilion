@@ -27,9 +27,11 @@ export {
   type VaultKey,
 } from './keys'
 export {
+  checkLinkPassword,
   checkNewPassword,
   createPasswordKeys,
   derivePasswordKeys,
+  generateLinkPassword,
   type Kdf,
 } from './password'
 export {
